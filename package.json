@@ -1,0 +1,11 @@
+{
+  "name": "maxxfit",
+  "version": "1.0.0",
+  "description": "MaxxFit MVP - Train Smarter. Eat Better. Achieve More.",
+  "scripts": {
+    "dev": "concurrently \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\""
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}

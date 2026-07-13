@@ -1,0 +1,104 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-navy: 10 24 40;
+  --color-navy-light: 23 42 69;
+  --color-navy-card: 30 45 74;
+  --color-snow: 248 249 250;
+  --color-snow-dim: 168 178 209;
+  --border-color: rgba(191, 161, 129, 0.1);
+  --glass-panel-bg: rgba(30, 45, 74, 0.4);
+  --glass-input-bg: rgba(10, 24, 40, 0.6);
+  --color-accent: 191 161 129;
+  --color-accent-hover: 169 143 112;
+  --color-accent-light: 230 220 210;
+}
+
+[data-theme='light'] {
+  --color-navy: 248 250 252;
+  --color-navy-light: 241 245 249;
+  --color-navy-card: 255 255 255;
+  --color-snow: 17 24 39;
+  --color-snow-dim: 107 114 128;
+  --border-color: #E5E7EB;
+  --glass-panel-bg: #FFFFFF;
+  --glass-input-bg: #FFFFFF;
+  --color-accent: 191 161 129;
+  --color-accent-hover: 169 143 112;
+  --color-accent-light: 230 220 210;
+}
+
+@layer base {
+  body {
+    @apply bg-navy text-snow font-sans antialiased;
+    background-color: rgb(var(--color-navy));
+    color: rgb(var(--color-snow));
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  /* Custom Premium Scrollbar */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: rgb(var(--color-navy));
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgb(var(--color-navy-light));
+    border-radius: 4px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(var(--color-accent));
+  }
+}
+
+/* Glassmorphism Classes */
+.glass-panel {
+  background: var(--glass-panel-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border-color);
+  transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.glass-panel-hover:hover {
+  border: 1px solid rgba(var(--color-accent), 0.3);
+  box-shadow: 0 8px 32px 0 rgba(var(--color-accent), 0.05);
+}
+
+.glass-input {
+  background: var(--glass-input-bg);
+  border: 1px solid var(--border-color);
+  color: rgb(var(--color-snow));
+  transition: all 0.2s ease-in-out;
+}
+
+.glass-input:focus {
+  outline: none;
+  border-color: rgb(var(--color-accent));
+  box-shadow: 0 0 0 2px rgba(var(--color-accent), 0.2);
+}
+
+/* Custom scrollbar utility */
+.scrollbar-thin::-webkit-scrollbar {
+  width: 4px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: rgba(var(--color-accent), 0.2);
+  border-radius: 2px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background: rgba(var(--color-accent), 0.4);
+}

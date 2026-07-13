@@ -1,0 +1,285 @@
+const Food = require('../models/Food');
+const DailyLog = require('../models/DailyLog');
+const { calculateMetrics } = require('./profileController');
+
+// @desc    Search foods in database
+// @route   GET /api/foods/search
+// @access  Private
+const searchFoods = async (req, res, next) => {
+  try {
+    const { q } = req.query;
+    if (!q) {
+      return res.status(200).json({ success: true, foods: [] });
+    }
+
+    const foods = await Food.find({
+      name: { $regex: q, $options: 'i' }
+    }).limit(15);
+
+    res.status(200).json({ success: true, foods });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Create a custom food item in database
+// @route   POST /api/foods/custom
+// @access  Private
+const createCustomFood = async (req, res, next) => {
+  try {
+    const { name, category, calories, protein, carbs, fat, servingSize, servingUnit } = req.body;
+
+    if (!name || !calories) {
+      return res.status(400).json({ success: false, error: 'Please provide food name and calories' });
+    }
+
+    const food = await Food.create({
+      name,
+      category: category || 'Custom',
+      calories: Number(calories),
+      protein: Number(protein) || 0,
+      carbs: Number(carbs) || 0,
+      fat: Number(fat) || 0,
+      servingSize: Number(servingSize) || 100,
+      servingUnit: servingUnit || 'g',
+      isSeed: false
+    });
+
+    res.status(201).json({ success: true, food });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Helper: Recalculate totals for a log
+const recalculateTotals = (log) => {
+  let calories = 0;
+  let protein = 0;
+  let carbs = 0;
+  let fat = 0;
+
+  log.foods.forEach((item) => {
+    calories += Math.round(item.calories * item.quantity);
+    protein += Math.round(item.protein * item.quantity);
+    carbs += Math.round(item.carbs * item.quantity);
+    fat += Math.round(item.fat * item.quantity);
+  });
+
+  log.totals = { calories, protein, carbs, fat };
+};
+
+// @desc    Get or initialize daily calorie log
+// @route   GET /api/calorie/log
+// @access  Private
+const getDailyLog = async (req, res, next) => {
+  try {
+    const { date } = req.query; // Expects YYYY-MM-DD
+    if (!date) {
+      return res.status(400).json({ success: false, error: 'Please provide a date' });
+    }
+
+    let log = await DailyLog.findOne({ user: req.user.id, date }).populate('foods.food');
+
+    if (!log) {
+      // Calculate defaults using user's profile
+      const metrics = calculateMetrics(req.user.profile) || {};
+      const targets = metrics.targets || { calories: 2000, protein: 120, carbs: 250, fat: 65 };
+
+      log = await DailyLog.create({
+        user: req.user.id,
+        date,
+        goals: {
+          calories: targets.calories,
+          protein: targets.protein,
+          carbs: targets.carbs,
+          fat: targets.fat
+        },
+        totals: { calories: 0, protein: 0, carbs: 0, fat: 0 },
+        foods: []
+      });
+    }
+
+    res.status(200).json({ success: true, log });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Add food item to daily log
+// @route   POST /api/calorie/log
+// @access  Private
+const addFoodToLog = async (req, res, next) => {
+  try {
+    const { date, foodId, quantity, customFood } = req.body;
+
+    if (!date) {
+      return res.status(400).json({ success: false, error: 'Please provide a date' });
+    }
+
+    let log = await DailyLog.findOne({ user: req.user.id, date });
+    if (!log) {
+      // Initialize if doesn't exist
+      const metrics = calculateMetrics(req.user.profile) || {};
+      const targets = metrics.targets || { calories: 2000, protein: 120, carbs: 250, fat: 65 };
+      log = new DailyLog({
+        user: req.user.id,
+        date,
+        goals: {
+          calories: targets.calories,
+          protein: targets.protein,
+          carbs: targets.carbs,
+          fat: targets.fat
+        },
+        totals: { calories: 0, protein: 0, carbs: 0, fat: 0 },
+        foods: []
+      });
+    }
+
+    let foodItem = {};
+
+    if (foodId) {
+      const food = await Food.findById(foodId);
+      if (!food) {
+        return res.status(404).json({ success: false, error: 'Food item not found' });
+      }
+      foodItem = {
+        food: food._id,
+        name: food.name,
+        calories: food.calories,
+        protein: food.protein,
+        carbs: food.carbs,
+        fat: food.fat,
+        quantity: Number(quantity) || 1
+      };
+    } else if (customFood) {
+      // Log manual food details directly
+      foodItem = {
+        name: customFood.name,
+        calories: Number(customFood.calories),
+        protein: Number(customFood.protein) || 0,
+        carbs: Number(customFood.carbs) || 0,
+        fat: Number(customFood.fat) || 0,
+        quantity: Number(quantity) || 1
+      };
+    } else {
+      return res.status(400).json({ success: false, error: 'Please provide a foodId or custom food details' });
+    }
+
+    log.foods.push(foodItem);
+    recalculateTotals(log);
+    await log.save();
+
+    // Populate food reference if it was selected
+    const updatedLog = await DailyLog.findById(log._id).populate('foods.food');
+
+    res.status(200).json({ success: true, log: updatedLog });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Update food item quantity in log
+// @route   PUT /api/calorie/log/item/:itemId
+// @access  Private
+const updateLogItem = async (req, res, next) => {
+  try {
+    const { itemId } = req.params;
+    const { date, quantity } = req.body;
+
+    if (!date || !quantity) {
+      return res.status(400).json({ success: false, error: 'Please provide date and quantity' });
+    }
+
+    const log = await DailyLog.findOne({ user: req.user.id, date });
+    if (!log) {
+      return res.status(404).json({ success: false, error: 'Daily log not found' });
+    }
+
+    const item = log.foods.id(itemId);
+    if (!item) {
+      return res.status(404).json({ success: false, error: 'Logged item not found' });
+    }
+
+    item.quantity = Number(quantity);
+    recalculateTotals(log);
+    await log.save();
+
+    const updatedLog = await DailyLog.findById(log._id).populate('foods.food');
+
+    res.status(200).json({ success: true, log: updatedLog });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Delete food item from log
+// @route   DELETE /api/calorie/log/item/:itemId
+// @access  Private
+const deleteLogItem = async (req, res, next) => {
+  try {
+    const { itemId } = req.params;
+    const { date } = req.query;
+
+    if (!date) {
+      return res.status(400).json({ success: false, error: 'Please provide a date query' });
+    }
+
+    const log = await DailyLog.findOne({ user: req.user.id, date });
+    if (!log) {
+      return res.status(404).json({ success: false, error: 'Daily log not found' });
+    }
+
+    log.foods.pull({ _id: itemId });
+    recalculateTotals(log);
+    await log.save();
+
+    const updatedLog = await DailyLog.findById(log._id).populate('foods.food');
+
+    res.status(200).json({ success: true, log: updatedLog });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Update daily goals
+// @route   PUT /api/calorie/log/goals
+// @access  Private
+const updateDailyGoals = async (req, res, next) => {
+  try {
+    const { date, calories, protein, carbs, fat } = req.body;
+
+    if (!date) {
+      return res.status(400).json({ success: false, error: 'Please provide a date' });
+    }
+
+    let log = await DailyLog.findOne({ user: req.user.id, date });
+    if (!log) {
+      return res.status(404).json({ success: false, error: 'Daily log not found to update goals' });
+    }
+
+    log.goals = {
+      calories: Number(calories) || log.goals.calories,
+      protein: Number(protein) || log.goals.protein,
+      carbs: Number(carbs) || log.goals.carbs,
+      fat: Number(fat) || log.goals.fat
+    };
+
+    await log.save();
+
+    const updatedLog = await DailyLog.findById(log._id).populate('foods.food');
+
+    res.status(200).json({ success: true, log: updatedLog });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = {
+  searchFoods,
+  createCustomFood,
+  getDailyLog,
+  addFoodToLog,
+  updateLogItem,
+  deleteLogItem,
+  updateDailyGoals
+};
