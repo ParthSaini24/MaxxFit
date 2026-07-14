@@ -12,8 +12,15 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import BrandedLoader from '../components/BrandedLoader';
+import { useAuth } from '../context/AuthContext';
 
 export default function WaterIntake() {
+  const { user } = useAuth();
+
+  const isSupplementAdjustmentActive =
+    user?.profile?.includeSupplements !== false &&
+    (user?.profile?.waterGoalOverride === undefined || user?.profile?.waterGoalOverride === null);
+
   const getLocalDateString = (d) => {
     const offset = d.getTimezoneOffset();
     const localDate = new Date(d.getTime() - (offset * 60 * 1000));
@@ -419,6 +426,11 @@ export default function WaterIntake() {
                 <p className="text-xs text-snow-dim">
                   {percent}% of daily hydration target consumed
                 </p>
+                {isSupplementAdjustmentActive && (
+                  <p className="text-[10px] text-gold font-medium mt-2">
+                    * includes +500ml for supplement intake
+                  </p>
+                )}
               </div>
             </div>
 

@@ -44,7 +44,7 @@ const defaultExercises = [
     "difficulty": "beginner",
     "isSeed": true,
     "animationType": "push",
-    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/0975-ufaxB52.gif",
+    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/0662-I4hDWkc.gif",
     "formCues": [
       "Place hands slightly wider than shoulders.",
       "Maintain a straight plank body line.",
@@ -78,7 +78,7 @@ const defaultExercises = [
     "difficulty": "intermediate",
     "isSeed": true,
     "animationType": "pull",
-    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/0015-vrhHa6D.gif",
+    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/0652-lBDjFxJ.gif",
     "formCues": [
       "Hang with arms fully extended.",
       "Pull your chest up towards the bar.",
@@ -112,7 +112,7 @@ const defaultExercises = [
     "difficulty": "beginner",
     "isSeed": true,
     "animationType": "pull",
-    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/2330-LEprlgG.gif",
+    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/0198-RVwzP10.gif",
     "formCues": [
       "Sit upright and secure thighs under pads.",
       "Pull the bar down to your upper chest.",
@@ -265,7 +265,7 @@ const defaultExercises = [
     "difficulty": "beginner",
     "isSeed": true,
     "animationType": "squat",
-    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/1460-IZVHb27.gif",
+    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/0336-RRWFUcw.gif",
     "formCues": [
       "Step forward with one leg, lower hips.",
       "Keep front knee aligned with your ankle.",
@@ -316,7 +316,7 @@ const defaultExercises = [
     "difficulty": "beginner",
     "isSeed": true,
     "animationType": "press",
-    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/0092-5uFK1xr.gif",
+    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/2188-kont8Ut.gif",
     "formCues": [
       "Sit or stand, hold dumbbell overhead with both hands.",
       "Lower weight behind your head by bending elbows.",
@@ -333,7 +333,7 @@ const defaultExercises = [
     "difficulty": "beginner",
     "isSeed": true,
     "animationType": "push",
-    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/0241-gAwDzB3.gif",
+    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/0200-dU605di.gif",
     "formCues": [
       "Stand facing pulley, keep elbows tucked to sides.",
       "Push rope down until arms are fully extended.",
@@ -350,7 +350,7 @@ const defaultExercises = [
     "difficulty": "beginner",
     "isSeed": true,
     "animationType": "core",
-    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/0464-CosupLu.gif",
+    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/2135-VBAWRPG.gif",
     "formCues": [
       "Keep body in a straight line head to heels.",
       "Engage core, glutes, and thighs.",
@@ -384,7 +384,7 @@ const defaultExercises = [
     "difficulty": "beginner",
     "isSeed": true,
     "animationType": "core",
-    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/0014-r7cT9YD.gif",
+    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/0687-XVDdcoj.gif",
     "formCues": [
       "Sit with knees bent, lean back slightly.",
       "Raise feet off the floor to balance on tailbone.",

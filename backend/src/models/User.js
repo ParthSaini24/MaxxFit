@@ -125,10 +125,19 @@ userSchema.pre('save', async function(next) {
         // Round to nearest 50ml, ensure at least 1500ml minimum target
         target = Math.max(1500, Math.round(target / 50) * 50);
 
+        // Add supplement adjustment (+500ml) if includeSupplements is true/enabled
+        if (this.profile.includeSupplements !== false) {
+          target += 500;
+        }
+
         this.profile.waterGoal = target;
       } else {
         // Fallback to 3000 if weight or height are not filled yet
-        this.profile.waterGoal = 3000;
+        let target = 3000;
+        if (this.profile.includeSupplements !== false) {
+          target += 500;
+        }
+        this.profile.waterGoal = target;
       }
     }
   }
