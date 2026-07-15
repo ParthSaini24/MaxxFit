@@ -43,9 +43,8 @@ export default function ProgressTracking() {
     date: new Date().toISOString().split('T')[0],
     weight: '',
     chest: '',
+    biceps: '',
     waist: '',
-    hips: '',
-    arms: '',
     thighs: '',
     photoUrl: ''
   });
@@ -95,9 +94,8 @@ export default function ProgressTracking() {
       date: new Date().toISOString().split('T')[0],
       weight: '',
       chest: '',
+      biceps: '',
       waist: '',
-      hips: '',
-      arms: '',
       thighs: '',
       photoUrl: ''
     });
@@ -115,9 +113,8 @@ export default function ProgressTracking() {
       date: dateStr,
       weight: log.weight || '',
       chest: log.measurements?.chest || '',
+      biceps: log.measurements?.biceps || '',
       waist: log.measurements?.waist || '',
-      hips: log.measurements?.hips || '',
-      arms: log.measurements?.arms || '',
       thighs: log.measurements?.thighs || '',
       photoUrl: log.photoUrl || ''
     });
@@ -143,15 +140,22 @@ export default function ProgressTracking() {
       return;
     }
 
+    // Find the log being edited to preserve historical fields (hips, arms) if they exist
+    const editingLog = editingId ? logs.find(l => l._id === editingId) : null;
+    const historicalHips = editingLog?.measurements?.hips;
+    const historicalArms = editingLog?.measurements?.arms;
+
     const payload = {
       date: formData.date,
       weight: Number(formData.weight),
       measurements: {
         chest: formData.chest ? Number(formData.chest) : undefined,
+        biceps: formData.biceps ? Number(formData.biceps) : undefined,
         waist: formData.waist ? Number(formData.waist) : undefined,
-        hips: formData.hips ? Number(formData.hips) : undefined,
-        arms: formData.arms ? Number(formData.arms) : undefined,
-        thighs: formData.thighs ? Number(formData.thighs) : undefined
+        thighs: formData.thighs ? Number(formData.thighs) : undefined,
+        // Preserve historical data if editing
+        ...(historicalHips !== undefined ? { hips: historicalHips } : {}),
+        ...(historicalArms !== undefined ? { arms: historicalArms } : {})
       },
       photoUrl: formData.photoUrl || undefined
     };
@@ -256,9 +260,8 @@ export default function ProgressTracking() {
     return {
       date: new Date(log.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
       Chest: ms.chest || null,
+      Biceps: ms.biceps || null,
       Waist: ms.waist || null,
-      Hips: ms.hips || null,
-      Arms: ms.arms || null,
       Thighs: ms.thighs || null,
       rawDate: log.date
     };
@@ -413,7 +416,7 @@ export default function ProgressTracking() {
                       initial={{ opacity: 0, height: 0 }}
                       animate={{ opacity: 1, height: 'auto' }}
                       exit={{ opacity: 0, height: 0 }}
-                      className="grid grid-cols-2 sm:grid-cols-5 gap-4 mt-4"
+                      className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-4"
                     >
                       <div>
                         <label className="block text-[9px] font-semibold text-snow-dim mb-1">Chest</label>
@@ -428,6 +431,18 @@ export default function ProgressTracking() {
                         />
                       </div>
                       <div>
+                        <label className="block text-[9px] font-semibold text-snow-dim mb-1">Biceps</label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          name="biceps"
+                          placeholder="cm"
+                          value={formData.biceps}
+                          onChange={handleInputChange}
+                          className="w-full bg-navy/35 border border-gold/10 px-3 py-2 rounded-lg text-snow text-xs"
+                        />
+                      </div>
+                      <div>
                         <label className="block text-[9px] font-semibold text-snow-dim mb-1">Waist</label>
                         <input
                           type="number"
@@ -435,30 +450,6 @@ export default function ProgressTracking() {
                           name="waist"
                           placeholder="cm"
                           value={formData.waist}
-                          onChange={handleInputChange}
-                          className="w-full bg-navy/35 border border-gold/10 px-3 py-2 rounded-lg text-snow text-xs"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[9px] font-semibold text-snow-dim mb-1">Hips</label>
-                        <input
-                          type="number"
-                          step="0.1"
-                          name="hips"
-                          placeholder="cm"
-                          value={formData.hips}
-                          onChange={handleInputChange}
-                          className="w-full bg-navy/35 border border-gold/10 px-3 py-2 rounded-lg text-snow text-xs"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[9px] font-semibold text-snow-dim mb-1">Arms</label>
-                        <input
-                          type="number"
-                          step="0.1"
-                          name="arms"
-                          placeholder="cm"
-                          value={formData.arms}
                           onChange={handleInputChange}
                           className="w-full bg-navy/35 border border-gold/10 px-3 py-2 rounded-lg text-snow text-xs"
                         />
@@ -667,9 +658,8 @@ export default function ProgressTracking() {
                     />
                     <Legend wrapperStyle={{ fontSize: '10px', marginTop: '10px' }} />
                     <Line type="monotone" connectNulls={true} dataKey="Chest" stroke="rgb(var(--color-accent))" strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 5 }} />
+                    <Line type="monotone" connectNulls={true} dataKey="Biceps" stroke="#3b82f6" strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 5 }} />
                     <Line type="monotone" connectNulls={true} dataKey="Waist" stroke="#10b981" strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 5 }} />
-                    <Line type="monotone" connectNulls={true} dataKey="Hips" stroke="#60A5FA" strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 5 }} />
-                    <Line type="monotone" connectNulls={true} dataKey="Arms" stroke="#a855f7" strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 5 }} />
                     <Line type="monotone" connectNulls={true} dataKey="Thighs" stroke="#f97316" strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 5 }} />
                   </LineChart>
                 </ResponsiveContainer>
@@ -689,7 +679,7 @@ export default function ProgressTracking() {
                   <tr className="border-b border-gold/10 text-snow-dim font-bold">
                     <th className="pb-3 pr-2">Date</th>
                     <th className="pb-3 pr-2">Weight</th>
-                    <th className="pb-3 pr-2 hidden sm:table-cell">Measurements (Chest/Waist/Hips/Arms/Thighs)</th>
+                    <th className="pb-3 pr-2 hidden sm:table-cell">Measurements (Chest/Biceps/Waist/Thighs)</th>
                     <th className="pb-3 text-right">Actions</th>
                   </tr>
                 </thead>
@@ -719,6 +709,7 @@ export default function ProgressTracking() {
                           {hasMs ? (
                             <span className="bg-navy-light/45 border border-gold/5 px-2.5 py-1 rounded-md text-[10px]">
                               {ms.chest ? `Ch: ${ms.chest} ` : ''}
+                              {ms.biceps ? `Bi: ${ms.biceps} ` : ''}
                               {ms.waist ? `Wa: ${ms.waist} ` : ''}
                               {ms.hips ? `Hi: ${ms.hips} ` : ''}
                               {ms.arms ? `Ar: ${ms.arms} ` : ''}

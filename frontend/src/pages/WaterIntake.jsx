@@ -66,6 +66,14 @@ export default function WaterIntake() {
 
   useEffect(() => {
     fetchWaterLogs();
+
+    const handleWaterLogged = () => {
+      fetchWaterLogs();
+    };
+    window.addEventListener('water-logged', handleWaterLogged);
+    return () => {
+      window.removeEventListener('water-logged', handleWaterLogged);
+    };
   }, [selectedDate]);
 
   // Log water increments (+100ml, +250ml, etc.)

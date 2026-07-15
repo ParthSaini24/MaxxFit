@@ -67,6 +67,17 @@ export default function MealPlan() {
 
   useEffect(() => {
     fetchMealPlan(selectedDate);
+
+    const handleMealLogged = (e) => {
+      const { mealType } = e.detail || {};
+      if (mealType) {
+        setLoggedStatus(prev => ({ ...prev, [mealType]: true }));
+      }
+    };
+    window.addEventListener('meal-logged', handleMealLogged);
+    return () => {
+      window.removeEventListener('meal-logged', handleMealLogged);
+    };
   }, [selectedDate]);
 
   // Handle Meal Plan Regeneration

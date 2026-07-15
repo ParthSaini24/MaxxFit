@@ -101,6 +101,14 @@ const CalorieCalculator = () => {
 
   useEffect(() => {
     fetchDailyLog(selectedDate);
+
+    const handleMealLogged = () => {
+      fetchDailyLog(selectedDate);
+    };
+    window.addEventListener('meal-logged', handleMealLogged);
+    return () => {
+      window.removeEventListener('meal-logged', handleMealLogged);
+    };
   }, [selectedDate]);
 
   useEffect(() => {

@@ -62,6 +62,21 @@ export default function WorkoutPlan() {
 
   const profile = user?.profile || {};
 
+  const getLocalDateString = (d) => {
+    const dateObj = new Date(d);
+    const offset = dateObj.getTimezoneOffset();
+    const localDate = new Date(dateObj.getTime() - (offset * 60 * 1000));
+    return localDate.toISOString().split('T')[0];
+  };
+
+  const isWorkoutLoggedForToday = () => {
+    const todayStr = getLocalDateString(new Date());
+    return workoutLogs.some(log => {
+      if (!log.date) return false;
+      return getLocalDateString(log.date) === todayStr;
+    });
+  };
+
   const daysList = [
     { key: 'monday', label: 'Mon' },
     { key: 'tuesday', label: 'Tue' },
@@ -106,6 +121,14 @@ export default function WorkoutPlan() {
   useEffect(() => {
     fetchWorkoutPlan();
     fetchWorkoutLogs();
+
+    const handleWorkoutLogged = () => {
+      fetchWorkoutLogs();
+    };
+    window.addEventListener('workout-logged', handleWorkoutLogged);
+    return () => {
+      window.removeEventListener('workout-logged', handleWorkoutLogged);
+    };
   }, []);
 
   // Submit Completed Workout
@@ -397,16 +420,23 @@ export default function WorkoutPlan() {
                         <p className="text-xs text-gold font-semibold tracking-wider mt-0.5">{currentDayData.type}</p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2.5">
-                        <button
-                          onClick={() => {
-                            setLogDate(new Date().toISOString().split('T')[0]);
-                            setShowCompleteDialog(true);
-                          }}
-                          className="bg-gold hover:bg-gold-hover text-navy text-[11px] font-extrabold py-2 px-3.5 rounded-xl shadow-md transition-all flex items-center gap-1.5 shrink-0"
-                        >
-                          <Check className="h-3.5 w-3.5" />
-                          <span>Mark Complete</span>
-                        </button>
+                        {isWorkoutLoggedForToday() ? (
+                          <div className="flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[11px] font-extrabold py-2 px-3.5 rounded-xl shadow-sm shrink-0">
+                            <Check className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                            <span>Completed Today</span>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => {
+                              setLogDate(new Date().toISOString().split('T')[0]);
+                              setShowCompleteDialog(true);
+                            }}
+                            className="bg-gold hover:bg-gold-hover text-navy text-[11px] font-extrabold py-2 px-3.5 rounded-xl shadow-md transition-all flex items-center gap-1.5 shrink-0"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                            <span>Mark Complete</span>
+                          </button>
+                        )}
                         <button
                           onClick={() => setExercisesCollapsed(!exercisesCollapsed)}
                           className="bg-gold/15 border border-gold/25 hover:bg-gold/25 text-gold px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 flex items-center gap-1.5 transition-all shadow-sm active:scale-95 cursor-pointer"

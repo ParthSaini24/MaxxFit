@@ -210,6 +210,7 @@ const VoiceAssistant = () => {
         const res = await api.post('/water', { amount });
         if (res.data.success) {
           showToast('success', `Logged ${amount}ml water`, `Updated daily intake log. Recognized: "${transcript}"`);
+          window.dispatchEvent(new CustomEvent('water-logged'));
         }
       } catch (err) {
         console.error(err);
@@ -227,6 +228,7 @@ const VoiceAssistant = () => {
         const res = await api.post('/sleep', { hoursSlept: hours });
         if (res.data.success) {
           showToast('success', `Logged ${hours} hours sleep`, `Updated daily sleep log. Recognized: "${transcript}"`);
+          window.dispatchEvent(new CustomEvent('sleep-logged'));
         }
       } catch (err) {
         console.error(err);
@@ -268,6 +270,7 @@ const VoiceAssistant = () => {
 
           if (logRes.data.success) {
             showToast('success', 'Logged workout completion', `Today's split "${currentDayData.type}" marked complete. Recognized: "${transcript}"`);
+            window.dispatchEvent(new CustomEvent('workout-logged'));
           }
         } else {
           showToast('info', 'No active workout plan', 'Create a workout plan first to log completions.');
@@ -294,6 +297,7 @@ const VoiceAssistant = () => {
         });
         if (res.data.success) {
           showToast('success', `${slot.charAt(0).toUpperCase() + slot.slice(1)} logged to tracker`, `Added meal plan items to daily calorie log. Recognized: "${transcript}"`);
+          window.dispatchEvent(new CustomEvent('meal-logged', { detail: { mealType: slot } }));
         }
       } catch (err) {
         console.error(err);

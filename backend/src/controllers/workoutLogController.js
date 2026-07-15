@@ -38,9 +38,29 @@ const createWorkoutLog = async (req, res, next) => {
       });
     }
 
+    const logDate = date ? new Date(date) : new Date();
+
+    // Check if a workout has already been logged for this day
+    const startOfDay = new Date(logDate);
+    startOfDay.setUTCHours(0, 0, 0, 0);
+    const endOfDay = new Date(logDate);
+    endOfDay.setUTCHours(23, 59, 59, 999);
+
+    const existingLog = await WorkoutLog.findOne({
+      user: req.user.id,
+      date: { $gte: startOfDay, $lte: endOfDay }
+    });
+
+    if (existingLog) {
+      return res.status(400).json({
+        success: false,
+        error: 'A workout has already been logged for this day'
+      });
+    }
+
     const log = await WorkoutLog.create({
       user: req.user.id,
-      date: date || new Date(),
+      date: logDate,
       workoutType,
       dayOfWeek,
       exercises,

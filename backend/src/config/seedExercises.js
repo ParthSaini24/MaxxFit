@@ -428,6 +428,9 @@ const defaultExercises = [
   }
 ];
 
+const fs = require('fs');
+const path = require('path');
+
 const seedExercises = async () => {
   try {
     console.log('Seeding/updating exercise library with verified GIF URLs...');
@@ -438,6 +441,19 @@ const seedExercises = async () => {
         { upsert: true, new: true }
       );
     }
+
+    const expandedPath = path.join(__dirname, 'expandedExercises.json');
+    if (fs.existsSync(expandedPath)) {
+      const expandedExercises = JSON.parse(fs.readFileSync(expandedPath, 'utf8'));
+      for (const exercise of expandedExercises) {
+        await Exercise.findOneAndUpdate(
+          { name: exercise.name },
+          { $set: exercise },
+          { upsert: true, new: true }
+        );
+      }
+    }
+
     console.log('Exercise library successfully seeded and updated with verified GIF URLs!');
   } catch (error) {
     console.error('Error seeding exercise items:', error);

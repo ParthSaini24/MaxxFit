@@ -17,10 +17,12 @@ const progressLogSchema = new mongoose.Schema({
   },
   measurements: {
     chest: { type: Number },
+    biceps: { type: Number },
     waist: { type: Number },
+    thighs: { type: Number },
+    // Historical fields kept for compatibility with existing records
     hips: { type: Number },
-    arms: { type: Number },
-    thighs: { type: Number }
+    arms: { type: Number }
   },
   photoUrl: {
     type: String

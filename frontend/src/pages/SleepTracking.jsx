@@ -100,6 +100,14 @@ export default function SleepTracking() {
 
   useEffect(() => {
     fetchSleepLogs();
+
+    const handleSleepLogged = () => {
+      fetchSleepLogs();
+    };
+    window.addEventListener('sleep-logged', handleSleepLogged);
+    return () => {
+      window.removeEventListener('sleep-logged', handleSleepLogged);
+    };
   }, [selectedDate]);
 
   // Log Sleep Submit
