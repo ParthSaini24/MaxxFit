@@ -345,16 +345,25 @@ export default function WorkoutPlan() {
               const rest = typeLabel === 'Rest';
 
               return (
-                <button
+                <motion.button
                   key={day.key}
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
                   onClick={() => setActiveDay(day.key)}
-                  className={`flex-1 min-w-[76px] py-3 px-2 rounded-xl text-center transition-all flex flex-col items-center justify-center ${active
-                    ? 'bg-gold text-navy font-bold shadow-lg shadow-gold/15 scale-102'
+                  className={`flex-1 min-w-[76px] py-3 px-2 rounded-xl text-center transition-all flex flex-col items-center justify-center relative ${active
+                    ? 'text-navy font-bold shadow-lg shadow-gold/15'
                     : 'hover:bg-navy-light/45 text-snow hover:text-gold-hover'
                     }`}
                 >
-                  <span className="text-xs uppercase tracking-wider block opacity-75 font-semibold">{day.label}</span>
-                  <span className={`text-[10px] mt-1 font-bold ${active
+                  {active && (
+                    <motion.div
+                      layoutId="active-day-pill"
+                      className="absolute inset-0 bg-gold rounded-xl -z-10"
+                      transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                    />
+                  )}
+                  <span className="text-xs uppercase tracking-wider block opacity-75 font-semibold z-10">{day.label}</span>
+                  <span className={`text-[10px] mt-1 font-bold z-10 ${active
                     ? 'text-navy/85'
                     : rest
                       ? 'text-snow-dim'
@@ -362,7 +371,7 @@ export default function WorkoutPlan() {
                     }`}>
                     {typeLabel}
                   </span>
-                </button>
+                </motion.button>
               );
             })}
           </div>
@@ -461,10 +470,18 @@ export default function WorkoutPlan() {
                             const ex = item.exercise;
                             if (!ex) return null;
                             return (
-                              <div
+                              <motion.div
                                 key={idx}
+                                initial={{ opacity: 0, scale: 0.85, y: 30, rotate: -2 }}
+                                animate={{ opacity: 1, scale: 1, y: 0, rotate: 0 }}
+                                transition={{
+                                  type: "spring",
+                                  stiffness: 100,
+                                  damping: 15,
+                                  delay: idx * 0.05
+                                }}
                                 onClick={() => setSelectedExercise(ex)}
-                                className="glass-panel p-5 rounded-2xl border border-gold/15 hover:border-gold/30 cursor-pointer transition-all flex flex-col justify-between hover:scale-102 active:scale-98"
+                                className="glass-panel p-5 rounded-2xl border border-gold/15 hover:border-gold/30 cursor-pointer transition-all flex flex-col justify-between hover:scale-105 active:scale-95 hover:shadow-xl hover:shadow-gold/5"
                               >
                                 <div className="space-y-3">
                                   <div className="flex justify-between items-start gap-2">
@@ -492,7 +509,7 @@ export default function WorkoutPlan() {
                                     <span>{item.reps} Reps</span>
                                   </div>
                                 </div>
-                              </div>
+                              </motion.div>
                             );
                           })}
                         </motion.div>
@@ -619,41 +636,50 @@ export default function WorkoutPlan() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gold/5">
-                      {workoutLogs.map((log) => {
-                        const localDate = new Date(log.date).toLocaleDateString('en-US', {
-                          weekday: 'short',
-                          year: 'numeric',
-                          month: 'short',
-                          day: 'numeric'
-                        });
+                      <AnimatePresence initial={false}>
+                        {workoutLogs.map((log) => {
+                          const localDate = new Date(log.date).toLocaleDateString('en-US', {
+                            weekday: 'short',
+                            year: 'numeric',
+                            month: 'short',
+                            day: 'numeric'
+                          });
 
-                        return (
-                          <tr key={log._id} className="hover:bg-navy-light/10 transition-colors">
-                            <td className="py-4 pr-2 font-medium text-snow flex items-center gap-2">
-                              <Calendar className="h-3.5 w-3.5 text-gold shrink-0" />
-                              <span>{localDate}</span>
-                            </td>
-                            <td className="py-4 pr-2 text-snow font-bold capitalize">
-                              {log.workoutType}
-                            </td>
-                            <td className="py-4 pr-2 text-snow-dim hidden md:table-cell max-w-xs truncate">
-                              {log.exercises.map(e => e.name).join(', ')}
-                            </td>
-                            <td className="py-4 pr-2 text-snow-dim italic hidden sm:table-cell max-w-xs truncate">
-                              {log.notes || '—'}
-                            </td>
-                            <td className="py-4 text-right">
-                              <button
-                                onClick={() => handleDeleteLog(log._id)}
-                                className="p-2 text-snow-dim hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
-                                title="Delete Log"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
+                          return (
+                            <motion.tr
+                              key={log._id}
+                              initial={{ opacity: 0, x: -30, scale: 0.95 }}
+                              animate={{ opacity: 1, x: 0, scale: 1 }}
+                              exit={{ opacity: 0, x: 30, scale: 0.95 }}
+                              transition={{ type: "spring", stiffness: 140, damping: 14 }}
+                              className="hover:bg-navy-light/10 transition-colors"
+                            >
+                              <td className="py-4 pr-2 font-medium text-snow flex items-center gap-2">
+                                <Calendar className="h-3.5 w-3.5 text-gold shrink-0" />
+                                <span>{localDate}</span>
+                              </td>
+                              <td className="py-4 pr-2 text-snow font-bold capitalize">
+                                {log.workoutType}
+                              </td>
+                              <td className="py-4 pr-2 text-snow-dim hidden md:table-cell max-w-xs truncate">
+                                {log.exercises.map(e => e.name).join(', ')}
+                              </td>
+                              <td className="py-4 pr-2 text-snow-dim italic hidden sm:table-cell max-w-xs truncate">
+                                {log.notes || '—'}
+                              </td>
+                              <td className="py-4 text-right">
+                                <button
+                                  onClick={() => handleDeleteLog(log._id)}
+                                  className="p-2 text-snow-dim hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                                  title="Delete Log"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </td>
+                            </motion.tr>
+                          );
+                        })}
+                      </AnimatePresence>
                     </tbody>
                   </table>
                 </div>

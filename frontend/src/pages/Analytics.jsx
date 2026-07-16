@@ -389,7 +389,12 @@ const Analytics = () => {
           </div>
         </div>
       ) : (
-        <div className="space-y-6">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.98 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ type: "spring", stiffness: 100, damping: 15 }}
+          className="space-y-6"
+        >
           {/* Summary Stats Row */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {[
@@ -576,7 +581,7 @@ const Analytics = () => {
             </div>
 
           </div>
-        </div>
+        </motion.div>
       )}
     </div>
   );

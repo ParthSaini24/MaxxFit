@@ -1,5 +1,6 @@
 const User = require('../models/User');
 const jwt = require('jsonwebtoken');
+const { OAuth2Client } = require('google-auth-library');
 
 const generateToken = (id) => {
   return jwt.sign({ id }, process.env.JWT_SECRET || 'maxxfit_jwt_secret_token_key_987654321', {
@@ -85,7 +86,59 @@ const loginUser = async (req, res, next) => {
   }
 };
 
+// @desc    Google OAuth sign-in / sign-up
+// @route   POST /api/auth/google
+// @access  Public
+const googleAuth = async (req, res, next) => {
+  try {
+    const { idToken } = req.body;
+    if (!idToken) {
+      return res.status(400).json({ success: false, error: 'ID token is required' });
+    }
+
+    const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+    const ticket = await client.verifyIdToken({
+      idToken,
+      audience: process.env.GOOGLE_CLIENT_ID,
+    });
+
+    const { sub: googleId, email, name } = ticket.getPayload();
+
+    // Find existing user by googleId or email
+    let user = await User.findOne({ $or: [{ googleId }, { email }] });
+
+    if (user) {
+      // Link Google to an existing email/password account if not already linked
+      if (!user.googleId) {
+        user.googleId = googleId;
+        user.authProvider = 'google';
+        await user.save();
+      }
+    } else {
+      // Create brand-new Google user (no password)
+      user = await User.create({
+        email,
+        googleId,
+        authProvider: 'google',
+        isOnboarded: false,
+        profile: { name: name || '' },
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      _id: user._id,
+      email: user.email,
+      isOnboarded: user.isOnboarded,
+      token: generateToken(user._id),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   registerUser,
   loginUser,
+  googleAuth,
 };

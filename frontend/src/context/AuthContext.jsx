@@ -63,6 +63,19 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const loginWithGoogle = async (idToken) => {
+    setLoading(true);
+    try {
+      const data = await authService.googleAuth(idToken);
+      localStorage.setItem('maxxfit_token', data.token);
+      await loadUser();
+      return data;
+    } catch (err) {
+      setLoading(false);
+      throw err.response?.data?.error || 'Google sign-in failed';
+    }
+  };
+
   const logout = () => {
     localStorage.removeItem('maxxfit_token');
     setUser(null);
@@ -74,7 +87,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, updateProfileState, reloadUser: loadUser }}>
+    <AuthContext.Provider value={{ user, loading, login, register, loginWithGoogle, logout, updateProfileState, reloadUser: loadUser }}>
       {children}
     </AuthContext.Provider>
   );

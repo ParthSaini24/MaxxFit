@@ -118,6 +118,19 @@ const FitnessTwin = () => {
               <span className="text-xs font-bold uppercase tracking-wider text-snow-dim block">Weekly Health Index</span>
 
               <div className="relative h-36 w-36 flex items-center justify-center">
+                {/* Ambient Syncing Glow Halo Ring */}
+                <motion.div
+                  className="absolute w-28 h-28 border border-gold/25 rounded-full"
+                  animate={{
+                    scale: [1, 1.16, 1],
+                    opacity: [0.3, 0.75, 0.3]
+                  }}
+                  transition={{
+                    repeat: Infinity,
+                    duration: 3,
+                    ease: "easeInOut"
+                  }}
+                />
                 <svg className="absolute w-full h-full transform -rotate-90">
                   {/* Background Track Circle */}
                   <circle

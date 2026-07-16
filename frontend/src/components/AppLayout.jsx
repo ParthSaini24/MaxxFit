@@ -147,22 +147,33 @@ const AppLayout = ({ children }) => {
                 className={({ isActive }) => `
                   flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold tracking-wide transition-all group relative
                   ${isActive
-                    ? 'bg-gold text-navy shadow-lg shadow-gold/10 font-bold'
+                    ? 'text-navy shadow-lg font-bold'
                     : 'text-snow-dim hover:text-snow hover:bg-navy-light/50 border border-transparent hover:border-gold/5'
                   }
                   ${!isExpanded ? 'justify-center px-0' : ''}
                 `}
                 title={!isExpanded ? item.name : ''}
               >
-                <item.icon className="h-5 w-5 shrink-0" />
-                {isExpanded && (
-                  <motion.span
-                    initial={{ opacity: 0, x: -5 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    className="whitespace-nowrap text-xs"
-                  >
-                    {item.name}
-                  </motion.span>
+                {({ isActive }) => (
+                  <>
+                    {isActive && (
+                      <motion.div
+                        layoutId="active-nav-pill"
+                        className="absolute inset-0 bg-gold rounded-xl -z-10 shadow-lg shadow-gold/10"
+                        transition={{ type: "spring", stiffness: 350, damping: 28 }}
+                      />
+                    )}
+                    <item.icon className="h-5 w-5 shrink-0" />
+                    {isExpanded && (
+                      <motion.span
+                        initial={{ opacity: 0, x: -5 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        className="whitespace-nowrap text-xs"
+                      >
+                        {item.name}
+                      </motion.span>
+                    )}
+                  </>
                 )}
               </NavLink>
             ))}
@@ -218,21 +229,32 @@ const AppLayout = ({ children }) => {
           <div className="flex items-center gap-4">
             <VoiceAssistant />
             {/* Theme Toggle Button */}
-            <button
+            <motion.button
+              whileTap={{ rotate: 180, scale: 0.85 }}
               onClick={toggleTheme}
               className="p-2 text-snow hover:text-gold transition-colors bg-navy-light/35 rounded-xl border border-gold/10 hover:border-gold/20 cursor-pointer"
               title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             >
               {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-            </button>
+            </motion.button>
             {/* Bell Icon & Dropdown panel */}
             <div className="relative">
-              <button
+              <motion.button
                 onClick={() => {
                   setShowNotifDropdown(!showNotifDropdown);
                   if (!showNotifDropdown) {
                     fetchNotifications();
                   }
+                }}
+                animate={unreadCount > 0 ? {
+                  rotate: [0, -10, 10, -10, 10, -5, 5, 0],
+                } : {}}
+                transition={{
+                  repeat: Infinity,
+                  repeatType: "mirror",
+                  duration: 2.5,
+                  ease: "easeInOut",
+                  repeatDelay: 2
                 }}
                 className="relative p-2 text-snow hover:text-gold transition-colors bg-navy-light/35 rounded-xl border border-gold/10 hover:border-gold/20"
               >
@@ -242,7 +264,7 @@ const AppLayout = ({ children }) => {
                     {unreadCount}
                   </span>
                 )}
-              </button>
+              </motion.button>
 
               <AnimatePresence>
                 {showNotifDropdown && (
@@ -376,7 +398,7 @@ const AppLayout = ({ children }) => {
         <main className="flex-1 p-6 md:p-10 relative overflow-y-auto">
           {/* Glowing visual gradients */}
           <div className="absolute top-10 right-10 w-80 h-80 bg-gold/5 rounded-full blur-[100px] pointer-events-none" />
-          <div className="relative z-10 max-w-5xl mx-auto">
+          <div className="relative z-10 max-w-7xl mx-auto w-full">
             {children}
           </div>
         </main>

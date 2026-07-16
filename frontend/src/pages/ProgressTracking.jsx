@@ -684,73 +684,82 @@ export default function ProgressTracking() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gold/5">
-                  {logs.slice().reverse().map((log) => {
-                    const localDate = new Date(log.date).toLocaleDateString('en-US', {
-                      weekday: 'short',
-                      year: 'numeric',
-                      month: 'short',
-                      day: 'numeric'
-                    });
+                  <AnimatePresence initial={false}>
+                    {logs.slice().reverse().map((log) => {
+                      const localDate = new Date(log.date).toLocaleDateString('en-US', {
+                        weekday: 'short',
+                        year: 'numeric',
+                        month: 'short',
+                        day: 'numeric'
+                      });
 
-                    // Format measurements safely
-                    const hasMs = log.measurements && Object.values(log.measurements).some(val => val !== undefined && val !== null && val !== '');
-                    const ms = log.measurements || {};
+                      // Format measurements safely
+                      const hasMs = log.measurements && Object.values(log.measurements).some(val => val !== undefined && val !== null && val !== '');
+                      const ms = log.measurements || {};
 
-                    return (
-                      <tr key={log._id} className="hover:bg-navy-light/10 transition-colors">
-                        <td className="py-4 pr-2 font-medium text-snow flex items-center gap-2">
-                          <Calendar className="h-3.5 w-3.5 text-gold shrink-0" />
-                          <span>{localDate}</span>
-                        </td>
-                        <td className="py-4 pr-2 text-snow font-bold">
-                          {log.weight} kg
-                        </td>
-                        <td className="py-4 pr-2 text-snow-dim hidden sm:table-cell">
-                          {hasMs ? (
-                            <span className="bg-navy-light/45 border border-gold/5 px-2.5 py-1 rounded-md text-[10px]">
-                              {ms.chest ? `Ch: ${ms.chest} ` : ''}
-                              {ms.biceps ? `Bi: ${ms.biceps} ` : ''}
-                              {ms.waist ? `Wa: ${ms.waist} ` : ''}
-                              {ms.hips ? `Hi: ${ms.hips} ` : ''}
-                              {ms.arms ? `Ar: ${ms.arms} ` : ''}
-                              {ms.thighs ? `Th: ${ms.thighs} ` : ''}
-                              cm
-                            </span>
-                          ) : (
-                            <span className="opacity-45 text-[10px]">—</span>
-                          )}
-                          {log.photoUrl && (
-                            <a
-                              href={log.photoUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="ml-3 text-gold hover:underline text-[10px] font-semibold"
-                            >
-                              View Photo
-                            </a>
-                          )}
-                        </td>
-                        <td className="py-4 text-right">
-                          <div className="flex justify-end gap-1">
-                            <button
-                              onClick={() => handleEditClick(log)}
-                              className="p-2 text-snow-dim hover:text-gold hover:bg-gold/10 rounded-lg transition-colors"
-                              title="Edit Entry"
-                            >
-                              <Edit3 className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              onClick={() => handleDeleteLog(log._id)}
-                              className="p-2 text-snow-dim hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
-                              title="Delete Entry"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                      return (
+                        <motion.tr
+                          key={log._id}
+                          initial={{ opacity: 0, x: -30, scale: 0.95 }}
+                          animate={{ opacity: 1, x: 0, scale: 1 }}
+                          exit={{ opacity: 0, x: 30, scale: 0.95 }}
+                          transition={{ type: "spring", stiffness: 140, damping: 14 }}
+                          className="hover:bg-navy-light/10 transition-colors"
+                        >
+                          <td className="py-4 pr-2 font-medium text-snow flex items-center gap-2">
+                            <Calendar className="h-3.5 w-3.5 text-gold shrink-0" />
+                            <span>{localDate}</span>
+                          </td>
+                          <td className="py-4 pr-2 text-snow font-bold">
+                            {log.weight} kg
+                          </td>
+                          <td className="py-4 pr-2 text-snow-dim hidden sm:table-cell">
+                            {hasMs ? (
+                              <span className="bg-navy-light/45 border border-gold/5 px-2.5 py-1 rounded-md text-[10px]">
+                                {ms.chest ? `Ch: ${ms.chest} ` : ''}
+                                {ms.biceps ? `Bi: ${ms.biceps} ` : ''}
+                                {ms.waist ? `Wa: ${ms.waist} ` : ''}
+                                {ms.hips ? `Hi: ${ms.hips} ` : ''}
+                                {ms.arms ? `Ar: ${ms.arms} ` : ''}
+                                {ms.thighs ? `Th: ${ms.thighs} ` : ''}
+                                cm
+                              </span>
+                            ) : (
+                              <span className="opacity-45 text-[10px]">—</span>
+                            )}
+                            {log.photoUrl && (
+                              <a
+                                href={log.photoUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="ml-3 text-gold hover:underline text-[10px] font-semibold"
+                              >
+                                View Photo
+                              </a>
+                            )}
+                          </td>
+                          <td className="py-4 text-right">
+                            <div className="flex justify-end gap-1">
+                              <button
+                                onClick={() => handleEditClick(log)}
+                                className="p-2 text-snow-dim hover:text-gold hover:bg-gold/10 rounded-lg transition-colors"
+                                title="Edit Entry"
+                              >
+                                <Edit3 className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                onClick={() => handleDeleteLog(log._id)}
+                                className="p-2 text-snow-dim hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                                title="Delete Entry"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </motion.tr>
+                      );
+                    })}
+                  </AnimatePresence>
                 </tbody>
               </table>
             </div>

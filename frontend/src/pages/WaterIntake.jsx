@@ -250,7 +250,9 @@ export default function WaterIntake() {
               </h3>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                <button
+                <motion.button
+                  whileHover={{ scale: 1.05, y: -3 }}
+                  whileTap={{ scale: 0.95 }}
                   onClick={() => handleQuickAdd(100)}
                   className="bg-navy-light/35 hover:bg-navy-light/75 border border-gold/10 hover:border-gold/25 text-snow py-4 px-3 rounded-xl flex flex-col items-center justify-center transition-all group"
                 >
@@ -259,9 +261,11 @@ export default function WaterIntake() {
                   </span>
                   <span className="text-xs font-bold text-snow">+100 ml</span>
                   <span className="text-[10px] text-snow-dim mt-0.5">Sip</span>
-                </button>
+                </motion.button>
 
-                <button
+                <motion.button
+                  whileHover={{ scale: 1.05, y: -3 }}
+                  whileTap={{ scale: 0.95 }}
                   onClick={() => handleQuickAdd(250)}
                   className="bg-navy-light/35 hover:bg-navy-light/75 border border-gold/10 hover:border-gold/25 text-snow py-4 px-3 rounded-xl flex flex-col items-center justify-center transition-all group"
                 >
@@ -270,9 +274,11 @@ export default function WaterIntake() {
                   </span>
                   <span className="text-xs font-bold text-snow">+250 ml</span>
                   <span className="text-[10px] text-snow-dim mt-0.5">Glass</span>
-                </button>
+                </motion.button>
 
-                <button
+                <motion.button
+                  whileHover={{ scale: 1.05, y: -3 }}
+                  whileTap={{ scale: 0.95 }}
                   onClick={() => handleQuickAdd(500)}
                   className="bg-navy-light/35 hover:bg-navy-light/75 border border-gold/10 hover:border-gold/25 text-snow py-4 px-3 rounded-xl flex flex-col items-center justify-center transition-all group"
                 >
@@ -281,9 +287,11 @@ export default function WaterIntake() {
                   </span>
                   <span className="text-xs font-bold text-snow">+500 ml</span>
                   <span className="text-[10px] text-snow-dim mt-0.5">Bottle</span>
-                </button>
+                </motion.button>
 
-                <button
+                <motion.button
+                  whileHover={{ scale: 1.05, y: -3 }}
+                  whileTap={{ scale: 0.95 }}
                   onClick={() => handleQuickAdd(1000)}
                   className="bg-navy-light/35 hover:bg-navy-light/75 border border-gold/10 hover:border-gold/25 text-snow py-4 px-3 rounded-xl flex flex-col items-center justify-center transition-all group"
                 >
@@ -292,7 +300,7 @@ export default function WaterIntake() {
                   </span>
                   <span className="text-xs font-bold text-snow">+1000 ml</span>
                   <span className="text-[10px] text-snow-dim mt-0.5">1 Liter flask</span>
-                </button>
+                </motion.button>
               </div>
             </div>
 
@@ -352,34 +360,43 @@ export default function WaterIntake() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gold/5">
-                      {logs.map((log) => {
-                        const timeStr = new Date(log.timestamp).toLocaleTimeString('en-US', {
-                          hour: 'numeric',
-                          minute: '2-digit',
-                          hour12: true
-                        });
+                      <AnimatePresence initial={false}>
+                        {logs.map((log) => {
+                          const timeStr = new Date(log.timestamp).toLocaleTimeString('en-US', {
+                            hour: 'numeric',
+                            minute: '2-digit',
+                            hour12: true
+                          });
 
-                        return (
-                          <tr key={log._id} className="hover:bg-navy-light/10 transition-colors">
-                            <td className="py-4 pr-2 font-medium text-snow flex items-center gap-2">
-                              <span className="text-sky-400"><Droplet className="h-3.5 w-3.5 fill-sky-400/20" /></span>
-                              <span>{timeStr}</span>
-                            </td>
-                            <td className="py-4 pr-2 text-snow font-bold">
-                              {log.amount} ml
-                            </td>
-                            <td className="py-4 text-right">
-                              <button
-                                onClick={() => handleDeleteLog(log._id)}
-                                className="p-2 text-snow-dim hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
-                                title="Delete Log"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
+                          return (
+                            <motion.tr
+                              key={log._id}
+                              initial={{ opacity: 0, x: -30, scale: 0.95 }}
+                              animate={{ opacity: 1, x: 0, scale: 1 }}
+                              exit={{ opacity: 0, x: 30, scale: 0.95 }}
+                              transition={{ type: "spring", stiffness: 140, damping: 14 }}
+                              className="hover:bg-navy-light/10 transition-colors"
+                            >
+                              <td className="py-4 pr-2 font-medium text-snow flex items-center gap-2">
+                                <span className="text-sky-400"><Droplet className="h-3.5 w-3.5 fill-sky-400/20" /></span>
+                                <span>{timeStr}</span>
+                              </td>
+                              <td className="py-4 pr-2 text-snow font-bold">
+                                {log.amount} ml
+                              </td>
+                              <td className="py-4 text-right">
+                                <button
+                                  onClick={() => handleDeleteLog(log._id)}
+                                  className="p-2 text-snow-dim hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                                  title="Delete Log"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </td>
+                            </motion.tr>
+                          );
+                        })}
+                      </AnimatePresence>
                     </tbody>
                   </table>
                 </div>

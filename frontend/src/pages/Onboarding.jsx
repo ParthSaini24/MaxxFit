@@ -11,6 +11,7 @@ const Onboarding = () => {
   const navigate = useNavigate();
   
   const [step, setStep] = useState(1);
+  const [direction, setDirection] = useState(1);
   const [formData, setFormData] = useState({
     name: '',
     age: '',
@@ -88,11 +89,13 @@ const Onboarding = () => {
     
     if (!isValid) return;
     
+    setDirection(1);
     setStep(prev => prev + 1);
   };
 
   const prevStep = () => {
     setError('');
+    setDirection(-1);
     setStep(prev => prev - 1);
   };
 
@@ -108,8 +111,10 @@ const Onboarding = () => {
     if (!isNameValid || !isAgeValid || !isHeightValid || !isWeightValid) {
       // Find the first step that has errors and go to it
       if (!isNameValid || !isAgeValid) {
+        setDirection(-1);
         setStep(1);
       } else if (!isHeightValid || !isWeightValid) {
+        setDirection(-1);
         setStep(2);
       }
       return;
@@ -132,9 +137,15 @@ const Onboarding = () => {
   };
 
   const stepVariants = {
-    hidden: { opacity: 0, x: 50 },
+    hidden: (direction) => ({
+      opacity: 0,
+      x: direction > 0 ? 100 : -100
+    }),
     visible: { opacity: 1, x: 0 },
-    exit: { opacity: 0, x: -50 }
+    exit: (direction) => ({
+      opacity: 0,
+      x: direction > 0 ? -100 : 100
+    })
   };
 
   return (
@@ -182,6 +193,7 @@ const Onboarding = () => {
             {step === 1 && (
               <motion.div
                 key="step1"
+                custom={direction}
                 variants={stepVariants}
                 initial="hidden"
                 animate="visible"
@@ -272,6 +284,7 @@ const Onboarding = () => {
             {step === 2 && (
               <motion.div
                 key="step2"
+                custom={direction}
                 variants={stepVariants}
                 initial="hidden"
                 animate="visible"
@@ -350,6 +363,7 @@ const Onboarding = () => {
             {step === 3 && (
               <motion.div
                 key="step3"
+                custom={direction}
                 variants={stepVariants}
                 initial="hidden"
                 animate="visible"
@@ -403,6 +417,7 @@ const Onboarding = () => {
             {step === 4 && (
               <motion.div
                 key="step4"
+                custom={direction}
                 variants={stepVariants}
                 initial="hidden"
                 animate="visible"

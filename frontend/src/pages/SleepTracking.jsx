@@ -425,38 +425,47 @@ export default function SleepTracking() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gold/5">
-                      {logs.map((log) => {
-                        const timingStr = log.bedtime && log.wakeTime
-                          ? `${log.bedtime} - ${log.wakeTime}`
-                          : 'Manual Entry';
+                      <AnimatePresence initial={false}>
+                        {logs.map((log) => {
+                          const timingStr = log.bedtime && log.wakeTime
+                            ? `${log.bedtime} - ${log.wakeTime}`
+                            : 'Manual Entry';
 
-                        return (
-                          <tr key={log._id} className="hover:bg-navy-light/10 transition-colors">
-                            <td className="py-4 pr-2 font-medium text-snow flex items-center gap-2">
-                              <span className="text-purple-400"><Clock className="h-3.5 w-3.5" /></span>
-                              <span>{timingStr}</span>
-                            </td>
-                            <td className="py-4 pr-2 text-snow font-bold">
-                              {log.hoursSlept} hrs
-                            </td>
-                            <td className="py-4 pr-2 font-semibold text-gold">
-                              <span className="flex items-center gap-1">
-                                <Star className="h-3 w-3 fill-gold" />
-                                <span>{log.quality} / 5 ({qualityLabels[log.quality || 3]})</span>
-                              </span>
-                            </td>
-                            <td className="py-4 text-right">
-                              <button
-                                onClick={() => handleDeleteLog(log._id)}
-                                className="p-2 text-snow-dim hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
-                                title="Delete Log"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
+                          return (
+                            <motion.tr
+                              key={log._id}
+                              initial={{ opacity: 0, x: -30, scale: 0.95 }}
+                              animate={{ opacity: 1, x: 0, scale: 1 }}
+                              exit={{ opacity: 0, x: 30, scale: 0.95 }}
+                              transition={{ type: "spring", stiffness: 140, damping: 14 }}
+                              className="hover:bg-navy-light/10 transition-colors"
+                            >
+                              <td className="py-4 pr-2 font-medium text-snow flex items-center gap-2">
+                                <span className="text-purple-400"><Clock className="h-3.5 w-3.5" /></span>
+                                <span>{timingStr}</span>
+                              </td>
+                              <td className="py-4 pr-2 text-snow font-bold">
+                                {log.hoursSlept} hrs
+                              </td>
+                              <td className="py-4 pr-2 font-semibold text-gold">
+                                <span className="flex items-center gap-1">
+                                  <Star className="h-3 w-3 fill-gold" />
+                                  <span>{log.quality} / 5 ({qualityLabels[log.quality || 3]})</span>
+                                </span>
+                              </td>
+                              <td className="py-4 text-right">
+                                <button
+                                  onClick={() => handleDeleteLog(log._id)}
+                                  className="p-2 text-snow-dim hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                                  title="Delete Log"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </td>
+                            </motion.tr>
+                          );
+                        })}
+                      </AnimatePresence>
                     </tbody>
                   </table>
                 </div>

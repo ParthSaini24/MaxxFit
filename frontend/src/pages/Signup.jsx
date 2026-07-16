@@ -3,6 +3,8 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Mail, Lock, Dumbbell, AlertCircle, ArrowRight, Eye, EyeOff } from 'lucide-react';
+import loginBg from '../assets/login-bg.png';
+import { GoogleLogin } from '@react-oauth/google';
 
 const Signup = () => {
   const [email, setEmail] = useState('');
@@ -17,8 +19,25 @@ const Signup = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const { register } = useAuth();
+  const { register, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
+
+  const handleGoogleSuccess = async (idToken) => {
+    setError('');
+    setLoading(true);
+    try {
+      const data = await loginWithGoogle(idToken);
+      if (data.isOnboarded) {
+        navigate('/dashboard');
+      } else {
+        navigate('/onboard');
+      }
+    } catch (err) {
+      setError(err || 'Google sign-in failed. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const getPasswordState = (pwd) => {
     return {
@@ -152,17 +171,49 @@ const Signup = () => {
   const strength = getPasswordStrength(password);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-navy px-4 py-12 relative overflow-hidden">
-      {/* Background blobs */}
-      <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-gold/5 rounded-full blur-[100px] pointer-events-none" />
-      <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-gold/5 rounded-full blur-[100px] pointer-events-none" />
+    <div className="min-h-screen bg-[#080b12] flex items-center justify-center">
+      {/* Responsive image frame — inset on desktop, full-bleed dimmed on mobile */}
+      <div className="relative overflow-hidden w-full min-h-screen flex items-center justify-center px-4 py-12 md:w-[92vw] md:min-h-0 md:h-[92vh] md:rounded-2xl md:p-0">
 
-      <motion.div
-        initial={{ opacity: 0, y: 30 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6 }}
-        className="w-full max-w-md glass-panel p-8 rounded-2xl relative z-10 shadow-2xl"
-      >
+        {/* Background image */}
+        <img
+          src={loginBg}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+          style={{ objectPosition: '30% center' }}
+        />
+
+        {/* All-edges vignette — fades every side and corner into the background colour */}
+        <div
+          className="absolute inset-0 pointer-events-none hidden md:block z-[1]"
+          style={{
+            background: [
+              'linear-gradient(to right,  rgba(8,11,18,1) 0%, rgba(8,11,18,0) 18%)',
+              'linear-gradient(to left,   rgba(8,11,18,1) 0%, rgba(8,11,18,0) 18%)',
+              'linear-gradient(to bottom, rgba(8,11,18,1) 0%, rgba(8,11,18,0) 18%)',
+              'linear-gradient(to top,    rgba(8,11,18,1) 0%, rgba(8,11,18,0) 18%)',
+            ].join(', ')
+          }}
+        />
+
+        {/* Mobile: full dark overlay for text readability */}
+        <div className="absolute inset-0 bg-[rgba(8,11,18,0.72)] md:hidden" />
+
+        {/* Desktop: right-side gradient scrim — behind card area only */}
+        <div
+          className="absolute right-0 top-0 h-full w-[55%] hidden md:block pointer-events-none z-[2]"
+          style={{ background: 'linear-gradient(to left, rgba(5,8,18,0.88) 0%, rgba(5,8,18,0.65) 50%, transparent 100%)' }}
+        />
+
+        {/* Card wrapper: centered on mobile, floated right on desktop */}
+        <div className="relative z-10 w-full max-w-md md:absolute md:right-[3%] md:top-1/2 md:-translate-y-1/2 md:w-[40%] md:max-w-none md:max-h-[88%] md:overflow-y-auto md:rounded-2xl">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.92, y: 40 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ type: "spring", stiffness: 140, damping: 14 }}
+            className="w-full glass-panel p-8 rounded-2xl shadow-2xl"
+          >
         <div className="flex flex-col items-center mb-8">
           <motion.div
             animate={{ scale: [1, 1.05, 0.95, 1] }}
@@ -192,6 +243,7 @@ const Signup = () => {
             </motion.div>
           )}
         </AnimatePresence>
+
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
@@ -368,13 +420,35 @@ const Signup = () => {
           </motion.button>
         </form>
 
-        <p className="mt-8 text-center text-sm text-snow-dim">
+        {/* Divider */}
+        <div className="flex items-center gap-3 mt-6 mb-4">
+          <div className="flex-1 h-px bg-white/10" />
+          <span className="text-[11px] uppercase tracking-widest text-snow-dim">or</span>
+          <div className="flex-1 h-px bg-white/10" />
+        </div>
+
+        {/* Google Sign-In */}
+        <div className="flex justify-center mb-2">
+          <GoogleLogin
+            onSuccess={(res) => handleGoogleSuccess(res.credential)}
+            onError={() => setError('Google sign-in failed. Please try again.')}
+            theme="filled_black"
+            size="large"
+            text="continue_with"
+            shape="rectangular"
+            width="340"
+          />
+        </div>
+
+        <p className="mt-6 text-center text-sm text-snow-dim">
           Already have an account?{' '}
           <Link to="/login" className="font-semibold text-gold hover:text-gold-hover underline transition-colors">
             Sign In
           </Link>
         </p>
-      </motion.div>
+          </motion.div>
+        </div>
+      </div>
     </div>
   );
 };

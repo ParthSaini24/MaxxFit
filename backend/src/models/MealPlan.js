@@ -34,7 +34,9 @@ const mealPlanSchema = new mongoose.Schema({
     protein: { type: Number, default: 0 },
     carbs: { type: Number, default: 0 },
     fat: { type: Number, default: 0 }
-  }
+  },
+  // Tracks when this plan was generated so we can auto-refresh stale plans
+  generatedAt: { type: Date, default: Date.now }
 }, { timestamps: true });
 
 // Make user and date unique together to prevent duplicate logs per day

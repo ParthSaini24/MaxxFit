@@ -409,11 +409,23 @@ const Profile = () => {
         </div>
 
         {/* Health Metrics & Target Card */}
-        <div className="space-y-6">
+        <motion.div
+          variants={{
+            hidden: { opacity: 0 },
+            show: {
+              opacity: 1,
+              transition: { staggerChildren: 0.1 }
+            }
+          }}
+          initial="hidden"
+          animate="show"
+          className="space-y-6"
+        >
           <motion.div
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
+            variants={{
+              hidden: { opacity: 0, scale: 0.9, y: 20 },
+              show: { opacity: 1, scale: 1, y: 0, transition: { type: "spring", stiffness: 120 } }
+            }}
             className="glass-panel p-6 rounded-2xl border border-gold/15 flex flex-col justify-between"
           >
             <div>
@@ -453,9 +465,10 @@ const Profile = () => {
           </motion.div>
 
           <motion.div
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
+            variants={{
+              hidden: { opacity: 0, scale: 0.9, y: 20 },
+              show: { opacity: 1, scale: 1, y: 0, transition: { type: "spring", stiffness: 120 } }
+            }}
             className="glass-panel p-6 rounded-2xl border border-gold/15"
           >
             <div className="flex items-center gap-3 mb-6">
@@ -484,7 +497,7 @@ const Profile = () => {
               </div>
             </div>
           </motion.div>
-        </div>
+        </motion.div>
       </div>
     </div>
   );

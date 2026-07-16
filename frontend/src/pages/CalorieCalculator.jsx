@@ -299,13 +299,15 @@ const CalorieCalculator = () => {
               max={getLocalDateString(new Date())}
             />
           </div>
-          <button
+          <motion.button
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.97 }}
             onClick={() => setShowGoalsModal(true)}
             className="flex items-center gap-2 bg-navy-light/45 hover:bg-navy-light/75 text-snow text-xs font-bold py-2.5 px-4 rounded-xl border border-gold/10 hover:border-gold/25 transition-all shadow-md"
           >
             <Settings className="h-4 w-4 text-gold" />
             <span>Override Goals</span>
-          </button>
+          </motion.button>
         </div>
       </div>
 
@@ -345,32 +347,36 @@ const CalorieCalculator = () => {
                     onFocus={() => searchQuery.trim().length > 1 && setShowDropdown(true)}
                   />
                 </div>
-                <button
+                <motion.button
+                  whileHover={{ scale: 1.03 }}
+                  whileTap={{ scale: 0.97 }}
                   onClick={() => setShowCustomModal(true)}
                   className="bg-gold hover:bg-gold-hover text-navy text-xs font-bold py-3 px-5 rounded-xl flex items-center gap-2 shadow-lg shadow-gold/5 shrink-0 transition-colors"
                 >
                   <Plus className="h-4 w-4" />
                   <span>Custom Food</span>
-                </button>
+                </motion.button>
               </div>
 
               {/* Autocomplete Dropdown List */}
               <AnimatePresence>
                 {showDropdown && (searchResults.length > 0 || searching) && (
                   <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 10 }}
+                    initial={{ opacity: 0, y: -15, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -15, scale: 0.95 }}
+                    transition={{ type: "spring", stiffness: 260, damping: 20 }}
                     className="absolute inset-x-6 top-[108px] bg-navy-light/95 border border-gold/20 rounded-xl mt-1 shadow-2xl z-40 max-h-60 overflow-y-auto divide-y divide-gold/5 backdrop-blur-lg"
                   >
                     {searching ? (
                       <div className="p-4 text-center text-xs text-snow-dim">Searching...</div>
                     ) : (
                       searchResults.map((food) => (
-                        <div
+                        <motion.div
                           key={food._id}
+                          whileHover={{ x: 6, backgroundColor: "rgba(var(--color-navy-card), 0.5)" }}
                           onClick={() => handleAddFood(food)}
-                          className="flex items-center justify-between p-3.5 hover:bg-navy/40 cursor-pointer transition-colors"
+                          className="flex items-center justify-between p-3.5 border-b border-gold/5 last:border-b-0 cursor-pointer transition-colors"
                         >
                           <div>
                             <p className="text-sm font-bold text-snow flex items-center gap-2">
@@ -394,7 +400,7 @@ const CalorieCalculator = () => {
                               <Plus className="h-4 w-4" />
                             </span>
                           </div>
-                        </div>
+                        </motion.div>
                       ))
                     )}
                   </motion.div>
@@ -416,69 +422,79 @@ const CalorieCalculator = () => {
                 </div>
               ) : (
                 <div className="divide-y divide-gold/5 max-h-[480px] overflow-y-auto pr-1">
-                  {log?.foods?.map((item) => {
-                    const scaledCals = Math.round(item.calories * item.quantity);
-                    const scaledProt = Math.round(item.protein * item.quantity);
-                    const scaledCarbs = Math.round(item.carbs * item.quantity);
-                    const scaledFat = Math.round(item.fat * item.quantity);
+                  <AnimatePresence initial={false}>
+                    {log?.foods?.map((item) => {
+                      const scaledCals = Math.round(item.calories * item.quantity);
+                      const scaledProt = Math.round(item.protein * item.quantity);
+                      const scaledCarbs = Math.round(item.carbs * item.quantity);
+                      const scaledFat = Math.round(item.fat * item.quantity);
 
-                    // Standard values
-                    const stdUnit = item.food?.servingUnit || 'g';
-                    const stdSize = item.food?.servingSize || 100;
-                    const logSize = Math.round(stdSize * item.quantity);
+                      // Standard values
+                      const stdUnit = item.food?.servingUnit || 'g';
+                      const stdSize = item.food?.servingSize || 100;
+                      const logSize = Math.round(stdSize * item.quantity);
 
-                    return (
-                      <div key={item._id} className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div className="space-y-1">
-                          <h4 className="text-sm font-bold text-snow">{item.name}</h4>
-                          <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-snow-dim">
-                            <span>{logSize} {stdUnit}</span>
-                            <span>•</span>
-                            <span>P: {scaledProt}g</span>
-                            <span>C: {scaledCarbs}g</span>
-                            <span>F: {scaledFat}g</span>
+                      return (
+                        <motion.div
+                          key={item._id}
+                          layout
+                          initial={{ opacity: 0, scale: 0.9, y: 20, height: 0 }}
+                          animate={{ opacity: 1, scale: 1, y: 0, height: 'auto' }}
+                          exit={{ opacity: 0, scale: 0.9, y: -20, height: 0 }}
+                          transition={{ type: "spring", stiffness: 200, damping: 20 }}
+                          className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4 overflow-hidden"
+                        >
+                          <div className="space-y-1">
+                            <h4 className="text-sm font-bold text-snow">{item.name}</h4>
+                            <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-snow-dim">
+                              <span>{logSize} {stdUnit}</span>
+                              <span>•</span>
+                              <span>P: {scaledProt}g</span>
+                              <span>C: {scaledCarbs}g</span>
+                              <span>F: {scaledFat}g</span>
+                            </div>
                           </div>
-                        </div>
 
-                        <div className="flex items-center gap-4 self-end sm:self-auto">
-                          {/* Quantity Selector */}
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-4 self-end sm:self-auto">
+                            {/* Quantity Selector */}
+                            <div className="flex items-center gap-2">
+                              <button
+                                onClick={() => handleUpdateQuantity(item._id, item.quantity - 0.25)}
+                                className="w-6 h-6 rounded bg-navy-light hover:bg-navy-light/80 text-snow text-xs font-black flex items-center justify-center border border-gold/10"
+                              >
+                                -
+                              </button>
+                              <input
+                                type="number"
+                                step="0.25"
+                                min="0.1"
+                                value={item.quantity}
+                                onChange={(e) => handleUpdateQuantity(item._id, e.target.value)}
+                                className="w-12 py-1 text-center bg-navy border border-gold/20 text-snow text-xs font-bold rounded focus:outline-none"
+                              />
+                              <button
+                                onClick={() => handleUpdateQuantity(item._id, item.quantity + 0.25)}
+                                className="w-6 h-6 rounded bg-navy-light hover:bg-navy-light/80 text-snow text-xs font-black flex items-center justify-center border border-gold/10"
+                              >
+                                +
+                              </button>
+                            </div>
+
+                            <div className="text-right min-w-[70px]">
+                              <p className="text-sm font-bold text-gold">{scaledCals} kcal</p>
+                            </div>
+
                             <button
-                              onClick={() => handleUpdateQuantity(item._id, item.quantity - 0.25)}
-                              className="w-6 h-6 rounded bg-navy-light hover:bg-navy-light/80 text-snow text-xs font-black flex items-center justify-center border border-gold/10"
+                              onClick={() => handleRemoveItem(item._id)}
+                              className="p-2 text-red-400/70 hover:text-red-400 hover:bg-red-950/20 rounded-lg transition-colors shrink-0"
                             >
-                              -
-                            </button>
-                            <input
-                              type="number"
-                              step="0.25"
-                              min="0.1"
-                              value={item.quantity}
-                              onChange={(e) => handleUpdateQuantity(item._id, e.target.value)}
-                              className="w-12 py-1 text-center bg-navy border border-gold/20 text-snow text-xs font-bold rounded focus:outline-none"
-                            />
-                            <button
-                              onClick={() => handleUpdateQuantity(item._id, item.quantity + 0.25)}
-                              className="w-6 h-6 rounded bg-navy-light hover:bg-navy-light/80 text-snow text-xs font-black flex items-center justify-center border border-gold/10"
-                            >
-                              +
+                              <Trash2 className="h-4 w-4" />
                             </button>
                           </div>
-
-                          <div className="text-right min-w-[70px]">
-                            <p className="text-sm font-bold text-gold">{scaledCals} kcal</p>
-                          </div>
-
-                          <button
-                            onClick={() => handleRemoveItem(item._id)}
-                            className="p-2 text-red-400/70 hover:text-red-400 hover:bg-red-950/20 rounded-lg transition-colors shrink-0"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
+                        </motion.div>
+                      );
+                    })}
+                  </AnimatePresence>
                 </div>
               )}
             </div>

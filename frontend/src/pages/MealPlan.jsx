@@ -139,8 +139,18 @@ export default function MealPlan() {
   };
 
   const cardVariants = {
-    hidden: { opacity: 0, y: 15 },
-    show: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 120 } }
+    hidden: { opacity: 0, scale: 0.9, y: 25, rotate: -1 },
+    show: { 
+      opacity: 1, 
+      scale: 1, 
+      y: 0, 
+      rotate: 0, 
+      transition: { 
+        type: "spring", 
+        stiffness: 140, 
+        damping: 15 
+      } 
+    }
   };
 
   return (
@@ -236,6 +246,7 @@ export default function MealPlan() {
                   <motion.div
                     key={mealDef.type}
                     variants={cardVariants}
+                    whileHover={{ scale: 1.02 }}
                     className="glass-panel p-6 rounded-2xl border border-gold/15 flex flex-col md:flex-row md:items-start justify-between gap-6 transition-all hover:border-gold/25"
                   >
                     <div className="space-y-4 flex-1">
