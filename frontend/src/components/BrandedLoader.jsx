@@ -2,15 +2,22 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { Dumbbell } from 'lucide-react';
 
-export default function BrandedLoader({ size = 'md', className = '' }) {
+export default function BrandedLoader({ size = 'md', theme = 'gold', className = '' }) {
   const sizes = {
-    sm: { container: 'p-1.5 border border-gold/15 rounded-lg', icon: 'h-4 w-4' },
-    md: { container: 'p-3 border-2 border-gold/25 rounded-2xl', icon: 'h-8 w-8' },
-    lg: { container: 'p-4 border-2 border-gold/30 rounded-2xl', icon: 'h-12 w-12' }
+    sm: { container: 'p-1.5 border rounded-lg', icon: 'h-4 w-4' },
+    md: { container: 'p-3 border-2 rounded-2xl', icon: 'h-8 w-8' },
+    lg: { container: 'p-4 border-2 rounded-2xl', icon: 'h-12 w-12' }
+  };
+
+  const themes = {
+    gold: 'bg-gold/10 text-gold border-gold/25',
+    navy: 'bg-navy/10 text-navy border-navy/25',
+    light: 'bg-white/10 text-white border-white/20'
   };
 
   const selected = sizes[size] || sizes.md;
   const isSmall = size === 'sm';
+  const themeClass = themes[theme] || themes.gold;
 
   return (
     <div className={`flex flex-col items-center justify-center gap-3 ${className}`}>
@@ -29,7 +36,7 @@ export default function BrandedLoader({ size = 'md', className = '' }) {
           repeat: Infinity,
           ease: 'easeInOut'
         }}
-        className={`bg-gold/10 text-gold flex items-center justify-center shrink-0 ${selected.container}`}
+        className={`flex items-center justify-center shrink-0 ${themeClass} ${selected.container}`}
       >
         <Dumbbell className={selected.icon} />
       </motion.div>

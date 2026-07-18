@@ -22,9 +22,11 @@ import {
 import api from '../services/api';
 import ConfirmModal from '../components/ConfirmModal';
 import BrandedLoader from '../components/BrandedLoader';
+import { useNavigate } from 'react-router-dom';
 
 export default function WorkoutPlan() {
   const { user } = useAuth();
+  const navigate = useNavigate();
 
   const [activeDay, setActiveDay] = useState(() => {
     const daysMap = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
@@ -201,6 +203,29 @@ export default function WorkoutPlan() {
 
   // Handle plan regeneration
   const handleRegenerate = async () => {
+    if (!user?.profile?.hasSetRestDays) {
+      setConfirmConfig({
+        isOpen: true,
+        title: 'Customize Rest Days?',
+        message: 'You have not configured your preferred rest days yet (currently defaulting to Saturday & Sunday). Would you like to customize them in your profile first, or continue and regenerate with defaults?',
+        confirmText: 'Go to Profile',
+        cancelText: 'Use Defaults',
+        isDestructive: false,
+        onConfirm: () => {
+          navigate('/profile');
+        },
+        onCancel: () => {
+          setConfirmConfig(prev => ({ ...prev, isOpen: false }));
+          executeRegenerate();
+        }
+      });
+      return;
+    }
+
+    executeRegenerate();
+  };
+
+  const executeRegenerate = async () => {
     setRegenerating(true);
     setErrorMsg('');
     setSuccessMsg('');
@@ -232,8 +257,9 @@ export default function WorkoutPlan() {
 
   // Visual difficulty color helper
   const getDifficultyColor = (diff) => {
-    if (diff === 'beginner') return 'text-green-400 bg-green-500/10 border-green-500/10';
-    if (diff === 'intermediate') return 'text-gold bg-gold/10 border-gold/10';
+    const clean = (diff || '').toLowerCase().trim();
+    if (clean === 'beginner') return 'text-green-400 bg-green-500/10 border-green-500/10';
+    if (clean === 'intermediate') return 'text-gold bg-gold/10 border-gold/10';
     return 'text-red-400 bg-red-500/10 border-red-500/10';
   };
 
@@ -304,6 +330,22 @@ export default function WorkoutPlan() {
           <span>Regenerate Split</span>
         </button>
       </div>
+
+      {!user?.profile?.hasSetRestDays && (
+        <div className="bg-amber-950/40 text-amber-200 border border-amber-500/20 p-4 rounded-xl text-xs flex gap-3 items-center">
+          <AlertCircle className="h-5 w-5 shrink-0 text-amber-400" />
+          <div className="flex-1">
+            <span className="font-bold uppercase tracking-wider block mb-1">Update Rest Day Preferences</span>
+            <p className="leading-relaxed">You are currently using default rest days (Saturday & Sunday). Please update your preferences in your Profile page or when regenerating your plan to customize your schedule.</p>
+          </div>
+          <button 
+            onClick={() => navigate('/profile')} 
+            className="bg-gold text-navy font-bold py-1.5 px-3 rounded-lg text-[10px] hover:bg-gold-hover transition-colors whitespace-nowrap cursor-pointer"
+          >
+            Go to Profile
+          </button>
+        </div>
+      )}
 
       {/* Notifications */}
       <AnimatePresence mode="wait">
@@ -486,8 +528,8 @@ export default function WorkoutPlan() {
                                 <div className="space-y-3">
                                   <div className="flex justify-between items-start gap-2">
                                     <h4 className="font-bold text-snow text-base leading-tight">{ex.name}</h4>
-                                    <span className={`shrink-0 border px-2 py-0.5 rounded text-[10px] font-bold capitalize ${getDifficultyColor(ex.difficulty)}`}>
-                                      {ex.difficulty}
+                                    <span className={`shrink-0 border px-2 py-0.5 rounded text-[10px] font-bold capitalize ${getDifficultyColor(ex.difficultyLevel || ex.difficulty)}`}>
+                                      {ex.difficultyLevel || ex.difficulty}
                                     </span>
                                   </div>
 
@@ -796,8 +838,8 @@ export default function WorkoutPlan() {
                   <span className="bg-navy-light/45 border border-gold/10 text-snow-dim px-2.5 py-0.5 rounded-full text-[10px] font-semibold">
                     {selectedExercise.equipment}
                   </span>
-                  <span className={`border px-2 py-0.5 rounded text-[10px] font-bold capitalize ${getDifficultyColor(selectedExercise.difficulty)}`}>
-                    {selectedExercise.difficulty}
+                  <span className={`border px-2 py-0.5 rounded text-[10px] font-bold capitalize ${getDifficultyColor(selectedExercise.difficultyLevel || selectedExercise.difficulty)}`}>
+                    {selectedExercise.difficultyLevel || selectedExercise.difficulty}
                   </span>
                 </div>
               </div>
@@ -864,6 +906,8 @@ export default function WorkoutPlan() {
         title={confirmConfig.title}
         message={confirmConfig.message}
         confirmText={confirmConfig.confirmText}
+        cancelText={confirmConfig.cancelText}
+        onCancel={confirmConfig.onCancel}
         isDestructive={confirmConfig.isDestructive}
       />
     </div>

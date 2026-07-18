@@ -2,31 +2,126 @@ const Food = require('../models/Food');
 const MealPlan = require('../models/MealPlan');
 const DailyLog = require('../models/DailyLog');
 const { calculateMetrics } = require('./profileController');
+const { MEDICAL_CONDITIONS } = require('../config/medicalConditionsRules');
 
 // Heuristic Daily Meal Plan Generator optimized to balance macros and calories with a protein-first approach
 // previousFoodIds: Set of food ID strings from yesterday's plan — used to penalise repeated foods
 const generatePlan = (foods, targets, profile = {}, previousFoodIds = new Set()) => {
-  const { calories: targetCal, protein: targetProt, carbs: targetCarb, fat: targetFat } = targets;
+  const { calories: targetCal, protein: targetProt, carbs: targetCarb, fat: targetFat, fiber: targetFiber = 25 } = targets;
 
-  // 1. Respect allergies and excluded foods
-  const { allergies = [], exclusions = [], excludedFoods = [] } = profile;
-  const allExclusions = [...allergies, ...exclusions, ...excludedFoods]
+  // 1. Respect allergies, excluded foods, and medical condition rules
+  const { allergies = [], exclusions = [], excludedFoods = [], medicalConditions = [] } = profile;
+  
+  const medicalExclusions = [];
+  const medicalPrioritizedTags = [];
+  const medicalAvoidTags = [];
+
+  medicalConditions.forEach(condKey => {
+    const cond = MEDICAL_CONDITIONS[condKey];
+    if (cond && cond.rules) {
+      if (cond.rules.excludeIngredients) {
+        medicalExclusions.push(...cond.rules.excludeIngredients);
+      }
+      if (cond.rules.tagsToPrioritize) {
+        medicalPrioritizedTags.push(...cond.rules.tagsToPrioritize);
+      }
+      if (cond.rules.tagsToAvoid) {
+        medicalAvoidTags.push(...cond.rules.tagsToAvoid);
+      }
+    }
+  });
+
+  const allExclusions = [...allergies, ...exclusions, ...excludedFoods, ...medicalExclusions]
     .map(e => e.toString().toLowerCase().trim())
     .filter(Boolean);
 
-  const eligibleFoods = allExclusions.length === 0
-    ? foods
-    : foods.filter(f => {
-        const name = f.name.toLowerCase();
-        const category = f.category.toLowerCase();
-        const ingredients = (f.ingredients || []).map(i => i.toLowerCase());
-        
-        return !allExclusions.some(exc => 
-          name.includes(exc) || 
-          category.includes(exc) ||
-          ingredients.some(ing => ing.includes(exc))
-        );
-      });
+  const getVirtualTags = (food) => {
+    const tags = [];
+    const name = food.name.toLowerCase();
+    const ingredients = (food.ingredients || []).map(i => i.toLowerCase());
+
+    // 1. added sugar / low GI
+    if (name.includes('sugar') || name.includes('sweet') || name.includes('jaggery') || name.includes('honey') || name.includes('cola') || name.includes('soda') || name.includes('dessert') || name.includes('chocolate') || name.includes('barfi') || name.includes('halwa')) {
+      tags.push('high_added_sugar');
+    } else {
+      tags.push('low_gi');
+    }
+
+    // 2. high fiber
+    if (food.fiber >= 5 || (food.carbs > 0 && (food.fiber / food.carbs) > 0.15)) {
+      tags.push('high_fiber');
+    }
+
+    // 3. sodium
+    if (name.includes('pickle') || name.includes('salt') || name.includes('papad') || name.includes('chips') || name.includes('sauce') || name.includes('canned')) {
+      tags.push('high_sodium');
+    } else {
+      tags.push('low_sodium');
+    }
+
+    // 4. fat types
+    if (name.includes('olive oil') || name.includes('walnut') || name.includes('almond') || name.includes('chia') || name.includes('flax') || name.includes('avocado') || name.includes('mustard oil')) {
+      tags.push('healthy_fats');
+    }
+    if (name.includes('butter') || name.includes('ghee') || name.includes('palm oil') || name.includes('lard') || name.includes('coconut oil') || name.includes('red meat')) {
+      tags.push('high_saturated_fat');
+    }
+
+    // 5. gluten free
+    const glutenGrains = ['wheat', 'barley', 'rye', 'gluten', 'maida', 'suji', 'rawa', 'semolina'];
+    const hasGluten = glutenGrains.some(grain => 
+      name.includes(grain) || 
+      ingredients.some(ing => ing.includes(grain))
+    );
+    if (!hasGluten) {
+      tags.push('gluten_free');
+    }
+
+    // 6. purine
+    const highPurineFoods = ['spinach', 'mushroom', 'cauliflower', 'shellfish', 'anchovies', 'sardines', 'red meat', 'organ meat', 'yeast', 'lentils', 'rajma', 'chole'];
+    const isHighPurine = highPurineFoods.some(p => 
+      name.includes(p) || 
+      ingredients.some(ing => ing.includes(p))
+    );
+    if (isHighPurine) {
+      tags.push('high_purine');
+    }
+
+    return tags;
+  };
+
+  const eligibleFoods = foods.filter(f => {
+    const name = f.name.toLowerCase();
+    const category = f.category.toLowerCase();
+    const ingredients = (f.ingredients || []).map(i => i.toLowerCase());
+    const tags = getVirtualTags(f);
+    
+    // Check exclusions (names, categories, ingredients, or tags matching exclusions)
+    const isExcluded = allExclusions.some(exc => {
+      // Safety net: do not exclude gluten-free / nut-free products when filtering gluten or nuts
+      if (exc === 'gluten' && (name.includes('gluten-free') || name.includes('gluten free'))) {
+        return false;
+      }
+      if (exc === 'nut' && (name.includes('nut-free') || name.includes('nut free'))) {
+        return false;
+      }
+      return (
+        name.includes(exc) || 
+        category.includes(exc) ||
+        ingredients.some(ing => ing.includes(exc)) ||
+        tags.includes(exc)
+      );
+    });
+    if (isExcluded) return false;
+
+    // Check tags to avoid from medical conditions
+    const hasAvoidTag = medicalAvoidTags.some(avoidTag => 
+      tags.includes(avoidTag.toLowerCase())
+    );
+    if (hasAvoidTag) return false;
+
+    return true;
+  });
 
   // Helper to calculate protein density
   const getProteinDensity = (food) => {
@@ -45,12 +140,20 @@ const generatePlan = (foods, targets, profile = {}, previousFoodIds = new Set())
   const getScore = (food, alreadySelectedNames) => {
     const density = getProteinDensity(food);
     const lowercaseName = food.name.toLowerCase();
+    const tags = getVirtualTags(food);
     
     // Check if food matches any preferred protein sources
     const isPreferred = preferredKeywords.some(keyword => lowercaseName.includes(keyword)) ||
                         ['chicken', 'fish', 'eggs', 'supplements', 'soy', 'pulses', 'lentils'].includes(food.category.toLowerCase());
     
-    const preferenceBoost = isPreferred ? 3.0 : 1.0;
+    let preferenceBoost = isPreferred ? 3.0 : 1.0;
+
+    // Boost score for foods that contain prioritized medical condition tags (e.g. low-sodium, low-GI)
+    medicalPrioritizedTags.forEach(prioTag => {
+      if (tags.includes(prioTag.toLowerCase())) {
+        preferenceBoost *= 1.5;
+      }
+    });
     
     // Variety check: penalize duplicates
     const isDuplicate = alreadySelectedNames.has(lowercaseName);
@@ -330,13 +433,14 @@ const generatePlan = (foods, targets, profile = {}, previousFoodIds = new Set())
     }
 
     // Calculate candidate totals
-    let cal = 0, prot = 0, carb = 0, fat = 0;
+    let cal = 0, prot = 0, carb = 0, fat = 0, fib = 0;
     const addTotals = (list) => {
       list.forEach(item => {
         cal += item.food.calories * item.quantity;
         prot += item.food.protein * item.quantity;
         carb += item.food.carbs * item.quantity;
         fat += item.food.fat * item.quantity;
+        fib += (item.food.fiber || 0) * item.quantity;
       });
     };
 
@@ -366,11 +470,12 @@ const generatePlan = (foods, targets, profile = {}, previousFoodIds = new Set())
       protCost = -Math.min(12, excess * 0.3); // Reward exceeding up to 40g over target
     }
 
-    // 3. Carb and fat deviations (lower weights)
+    // 3. Carb, fat, and fiber deviations (lower weights)
     const diffCarb = Math.abs(carb - targetCarb) / (targetCarb || 1);
     const diffFat = Math.abs(fat - targetFat) / (targetFat || 1);
+    const diffFiber = Math.abs(fib - targetFiber) / (targetFiber || 1);
 
-    const cost = calCost + protCost + diffCarb * 1.5 + diffFat * 1.0;
+    const cost = calCost + protCost + diffCarb * 1.5 + diffFat * 1.0 + diffFiber * 0.5;
 
     if (cost < minCost) {
       minCost = cost;
@@ -385,7 +490,8 @@ const generatePlan = (foods, targets, profile = {}, previousFoodIds = new Set())
           calories: Math.round(cal),
           protein: Math.round(prot),
           carbs: Math.round(carb),
-          fat: Math.round(fat)
+          fat: Math.round(fat),
+          fiber: Math.round(fib)
         }
       };
     }
@@ -449,7 +555,7 @@ const getMealPlan = async (req, res, next) => {
       }
 
       const metrics = calculateMetrics(req.user.profile) || {};
-      const targets = metrics.targets || { calories: 2000, protein: 120, carbs: 250, fat: 65 };
+      const targets = metrics.targets || { calories: 2000, protein: 120, carbs: 250, fat: 65, fiber: 25 };
 
       // Fetch yesterday's plan to avoid repeating the same foods
       const yesterday = new Date(date);
@@ -525,14 +631,30 @@ const regenerateMealPlan = async (req, res, next) => {
     }
 
     const metrics = calculateMetrics(req.user.profile) || {};
-    const targets = metrics.targets || { calories: 2000, protein: 120, carbs: 250, fat: 65 };
+    const targets = metrics.targets || { calories: 2000, protein: 120, carbs: 250, fat: 65, fiber: 25 };
 
-    // Exclude yesterday's foods to ensure variety
+    // Exclude both the currently displayed plan's foods and yesterday's foods to ensure maximum variety
+    const previousFoodIds = new Set();
+
+    // 1. Fetch currently displayed plan for this date
+    const currentPlan = await MealPlan.findOne({ user: req.user.id, date });
+    if (currentPlan) {
+      const allCurrentMeals = [
+        ...currentPlan.meals.breakfast,
+        ...currentPlan.meals.lunch,
+        ...currentPlan.meals.dinner,
+        ...currentPlan.meals.snacks,
+      ];
+      allCurrentMeals.forEach(item => {
+        if (item.food) previousFoodIds.add(item.food.toString());
+      });
+    }
+
+    // 2. Fetch yesterday's plan
     const yesterday = new Date(date);
     yesterday.setDate(yesterday.getDate() - 1);
     const yesterdayStr = yesterday.toISOString().split('T')[0];
     const yesterdayPlan = await MealPlan.findOne({ user: req.user.id, date: yesterdayStr });
-    const previousFoodIds = new Set();
     if (yesterdayPlan) {
       const allMeals = [
         ...yesterdayPlan.meals.breakfast,
@@ -593,7 +715,7 @@ const logMealToCalorieTracker = async (req, res, next) => {
     let dailyLog = await DailyLog.findOne({ user: req.user.id, date });
     if (!dailyLog) {
       const metrics = calculateMetrics(req.user.profile) || {};
-      const targets = metrics.targets || { calories: 2000, protein: 120, carbs: 250, fat: 65 };
+      const targets = metrics.targets || { calories: 2000, protein: 120, carbs: 250, fat: 65, fiber: 25 };
       dailyLog = new DailyLog({
         user: req.user.id,
         date,
@@ -601,9 +723,10 @@ const logMealToCalorieTracker = async (req, res, next) => {
           calories: targets.calories,
           protein: targets.protein,
           carbs: targets.carbs,
-          fat: targets.fat
+          fat: targets.fat,
+          fiber: targets.fiber
         },
-        totals: { calories: 0, protein: 0, carbs: 0, fat: 0 },
+        totals: { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 },
         foods: []
       });
     }
@@ -618,19 +741,21 @@ const logMealToCalorieTracker = async (req, res, next) => {
         protein: item.food.protein,
         carbs: item.food.carbs,
         fat: item.food.fat,
+        fiber: item.food.fiber || 0,
         quantity: item.quantity
       });
     });
 
     // Recalculate DailyLog totals
-    let calories = 0, protein = 0, carbs = 0, fat = 0;
+    let calories = 0, protein = 0, carbs = 0, fat = 0, fiber = 0;
     dailyLog.foods.forEach((item) => {
       calories += Math.round(item.calories * item.quantity);
       protein += Math.round(item.protein * item.quantity);
       carbs += Math.round(item.carbs * item.quantity);
       fat += Math.round(item.fat * item.quantity);
+      fiber += Math.round((item.fiber || 0) * item.quantity);
     });
-    dailyLog.totals = { calories, protein, carbs, fat };
+    dailyLog.totals = { calories, protein, carbs, fat, fiber };
 
     await dailyLog.save();
 

@@ -7,6 +7,7 @@ const foodSchema = new mongoose.Schema({
   protein: { type: Number, required: true }, // in grams
   carbs: { type: Number, required: true }, // in grams
   fat: { type: Number, required: true }, // in grams
+  fiber: { type: Number, required: true, default: 0 }, // in grams
   servingSize: { type: Number, required: true }, // e.g. 100
   servingUnit: { type: String, required: true, default: 'g' }, // e.g. 'g', 'piece', 'scoop'
   dietType: { type: String, required: true, enum: ['vegan', 'veg', 'eggetarian', 'non-veg'], default: 'veg' },

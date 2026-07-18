@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Mail, Lock, Dumbbell, AlertCircle, Eye, EyeOff } from 'lucide-react';
+import { Mail, Lock, Dumbbell, AlertCircle, Eye, EyeOff, RefreshCw, CheckCircle, Loader2 } from 'lucide-react';
 import loginBg from '../assets/login-bg.png';
 import { GoogleLogin } from '@react-oauth/google';
+import * as authService from '../services/authService';
 
 const Login = () => {
   const [email, setEmail] = useState('');
@@ -15,6 +16,8 @@ const Login = () => {
   const [passwordError, setPasswordError] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [unverifiedEmail, setUnverifiedEmail] = useState(''); // email blocked for verification
+  const [resendStatus, setResendStatus] = useState('idle'); // idle | sending | sent
   
   const { login, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
@@ -89,9 +92,26 @@ const Login = () => {
         navigate('/onboard');
       }
     } catch (err) {
-      setError(err || 'Invalid email or password');
+      // Detect unverified email — show targeted resend option
+      if (err.response?.data?.code === 'EMAIL_NOT_VERIFIED') {
+        setUnverifiedEmail(err.response.data.email || email);
+        setError('EMAIL_NOT_VERIFIED');
+      } else {
+        setUnverifiedEmail('');
+        setError(err.response?.data?.error || err || 'Invalid email or password');
+      }
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    setResendStatus('sending');
+    try {
+      await authService.resendVerification(unverifiedEmail);
+      setResendStatus('sent');
+    } catch {
+      setResendStatus('idle');
     }
   };
 
@@ -156,8 +176,37 @@ const Login = () => {
         </div>
 
         <AnimatePresence>
-          {error && (
-            <motion.div 
+          {error === 'EMAIL_NOT_VERIFIED' && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="bg-amber-950/50 border border-amber-500/30 text-amber-200 p-4 rounded-lg text-sm mb-6"
+            >
+              <div className="flex items-start gap-2 mb-3">
+                <AlertCircle className="h-5 w-5 shrink-0 text-amber-400 mt-0.5" />
+                <span>Please verify your email before logging in.</span>
+              </div>
+              {resendStatus === 'sent' ? (
+                <div className="flex items-center gap-2 text-green-400 text-xs font-medium">
+                  <CheckCircle className="h-4 w-4" />
+                  Verification email resent — check your inbox!
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleResendVerification}
+                  disabled={resendStatus === 'sending'}
+                  className="flex items-center gap-1.5 text-xs text-amber-300 hover:text-amber-100 font-semibold underline transition-colors disabled:opacity-60"
+                >
+                  {resendStatus === 'sending' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                  Resend verification email
+                </button>
+              )}
+            </motion.div>
+          )}
+          {error && error !== 'EMAIL_NOT_VERIFIED' && (
+            <motion.div
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}

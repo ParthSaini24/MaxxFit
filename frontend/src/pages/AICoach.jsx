@@ -1,36 +1,682 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  Sparkles, 
-  Send, 
-  Trash2, 
-  AlertCircle, 
+import {
+  Sparkles,
+  Send,
+  Trash2,
+  AlertCircle,
   Brain,
   User,
   RefreshCw,
   X,
   Camera,
   Check,
-  Plus
+  Plus,
+  Mic,
+  MicOff,
+  Volume2,
+  VolumeX,
+  Play,
+  Pause,
+  Square,
+  Settings,
+  Pencil,
+  Search,
+  Menu
 } from 'lucide-react';
 import api from '../services/api';
 import ReactMarkdown from 'react-markdown';
 import BrandedLoader from '../components/BrandedLoader';
+import { useAuth } from '../context/AuthContext';
 
 export default function AICoach() {
+  const { user } = useAuth();
+
   const [insights, setInsights] = useState([]);
   const [chatHistory, setChatHistory] = useState([]);
   const [inputMessage, setInputMessage] = useState('');
-  
+
   const [loadingInsights, setLoadingInsights] = useState(true);
   const [loadingChat, setLoadingChat] = useState(true);
   const [sendingMessage, setSendingMessage] = useState(false);
-  
+
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [analyzingImage, setAnalyzingImage] = useState(false);
   const chatEndRef = useRef(null);
+
+  // Conversation Management States
+  const [conversations, setConversations] = useState([]);
+  const [activeConvId, setActiveConvId] = useState(() => {
+    try {
+      return localStorage.getItem('maxxfit_active_conv_id') || '';
+    } catch (e) {
+      return '';
+    }
+  });
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [editingConvId, setEditingConvId] = useState(null);
+  const [editTitleText, setEditTitleText] = useState('');
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deletingConvId, setDeletingConvId] = useState(null);
+
+  // Web Speech API support flags
+  const SpeechRecognition = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+  const hasSpeechRec = !!SpeechRecognition;
+  const hasSpeechSyn = typeof window !== 'undefined' && !!window.speechSynthesis;
+
+  // Voice Assistant States
+  const [micState, setMicState] = useState('idle'); // 'idle' | 'listening' | 'processing'
+  const [speakingMessageId, setSpeakingMessageId] = useState(null);
+  const [isSpeechPaused, setIsSpeechPaused] = useState(false);
+  const [showVoiceSettings, setShowVoiceSettings] = useState(false);
+  const [voices, setVoices] = useState([]);
+
+  const [autoSpeak, setAutoSpeak] = useState(() => {
+    try {
+      const saved = localStorage.getItem('maxxfit_auto_speak');
+      return saved ? JSON.parse(saved) : false;
+    } catch (e) {
+      return false;
+    }
+  });
+
+  const [voiceSettings, setVoiceSettings] = useState(() => {
+    try {
+      const saved = localStorage.getItem('maxxfit_voice_settings');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed.pitch === 'number') {
+          parsed.pitch = Math.min(parsed.pitch, 1.2);
+        }
+        return parsed;
+      }
+      return {
+        voiceURI: '',
+        rate: 1,
+        pitch: 1,
+        volume: 1
+      };
+    } catch (e) {
+      return { voiceURI: '', rate: 1, pitch: 1, volume: 1 };
+    }
+  });
+
+  const recognitionRef = useRef(null);
+  const utteranceRef = useRef(null);
+  const latestTranscriptRef = useRef('');
+
+  // Save Auto Speak state
+  useEffect(() => {
+    localStorage.setItem('maxxfit_auto_speak', JSON.stringify(autoSpeak));
+  }, [autoSpeak]);
+
+  // Save Voice Settings
+  useEffect(() => {
+    localStorage.setItem('maxxfit_voice_settings', JSON.stringify(voiceSettings));
+  }, [voiceSettings]);
+
+  // Load SpeechSynthesis voices
+  useEffect(() => {
+    if (!hasSpeechSyn) return;
+    const updateVoices = () => {
+      const synth = window.speechSynthesis;
+      const v = synth.getVoices();
+      setVoices(v);
+      if (!voiceSettings.voiceURI && v.length > 0) {
+        // Try Indian English first, then general English, then first voice
+        const defaultVoice = v.find(voice => voice.lang === 'en-IN' || voice.name.toLowerCase().includes('india')) 
+          || v.find(voice => voice.lang.startsWith('en')) 
+          || v[0];
+        setVoiceSettings(prev => ({ 
+          ...prev, 
+          voiceURI: defaultVoice.voiceURI,
+          pitch: Math.min(prev.pitch, 1.2) 
+        }));
+      }
+    };
+    updateVoices();
+    window.speechSynthesis.onvoiceschanged = updateVoices;
+    return () => {
+      window.speechSynthesis.onvoiceschanged = null;
+    };
+  }, [hasSpeechSyn]);
+
+  // Global Clean Up on Unmount
+  useEffect(() => {
+    return () => {
+      if (hasSpeechSyn) {
+        window.speechSynthesis.cancel();
+      }
+      if (recognitionRef.current) {
+        recognitionRef.current.abort();
+      }
+    };
+  }, [hasSpeechSyn]);
+
+  // Clean Markdown Helper for cleaner text-to-speech output
+  const cleanMarkdownForSpeech = (text) => {
+    if (!text) return '';
+    return text
+      .replace(/\[([^\]]+)\]\([^\)]+\)/g, '$1') // Convert link Markdown to plain text
+      .replace(/[*_`~]/g, '')                   // Strip formats
+      .replace(/#+\s+/g, '')                    // Strip headers
+      .replace(/-\s+/g, '')                     // Strip lists
+      .replace(/>\s+/g, '')                     // Strip blockquotes
+      .replace(/:\w+:/g, '')                    // Strip emojis
+      .trim();
+  };
+
+  // Convert a number to words for a given language
+  // targetLang: 'hi' (Hindi Devanagari), 'hi-roman' (Hinglish/Punjlish Roman), 'en' (English)
+  const numberToWordsForLang = (num, targetLang) => {
+    const n = parseInt(num, 10);
+    if (isNaN(n)) return String(num);
+
+    // ---- English words (used as fallback and for 'en') ----
+    const enOnes = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine',
+      'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen',
+      'seventeen', 'eighteen', 'nineteen'];
+    const enTens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+
+    // ---- Hinglish / Punjlish Roman words ----
+    const romanOnes = ['', 'ek', 'do', 'teen', 'chaar', 'paanch', 'chhe', 'saat', 'aath', 'nau',
+      'das', 'gyarah', 'barah', 'terah', 'chaudah', 'pandrah', 'solah',
+      'satrah', 'atharah', 'unnis'];
+    const romanTens = ['', '', 'bees', 'tees', 'chaalees', 'pachaas', 'saath', 'sattar', 'assi', 'nabbe'];
+
+    // ---- Hindi Devanagari words ----
+    const hiOnes = ['', 'एक', 'दो', 'तीन', 'चार', 'पाँच', 'छह', 'सात', 'आठ', 'नौ',
+      'दस', 'ग्यारह', 'बारह', 'तेरह', 'चौदह', 'पंद्रह', 'सोलह',
+      'सत्रह', 'अठारह', 'उन्नीस'];
+    const hiTens = ['', '', 'बीस', 'तीस', 'चालीस', 'पचास', 'साठ', 'सत्तर', 'अस्सी', 'नब्बे'];
+
+    const ones = targetLang === 'hi' ? hiOnes : targetLang === 'hi-roman' ? romanOnes : enOnes;
+    const tens = targetLang === 'hi' ? hiTens : targetLang === 'hi-roman' ? romanTens : enTens;
+    const hundred = targetLang === 'hi' ? 'सौ' : targetLang === 'hi-roman' ? 'sau' : 'hundred';
+    const thousand = targetLang === 'hi' ? 'हज़ार' : targetLang === 'hi-roman' ? 'hazaar' : 'thousand';
+    const lakh = targetLang === 'hi' ? 'लाख' : targetLang === 'hi-roman' ? 'lakh' : 'lakh';
+    const crore = targetLang === 'hi' ? 'करोड़' : targetLang === 'hi-roman' ? 'crore' : 'crore';
+    const zero = targetLang === 'hi' ? 'शून्य' : targetLang === 'hi-roman' ? 'shunya' : 'zero';
+    const and = targetLang === 'hi' ? '' : targetLang === 'hi-roman' ? '' : 'and ';
+
+    if (n === 0) return zero;
+
+    const convertBelow100 = (x) => {
+      if (x < 20) return ones[x];
+      const t = tens[Math.floor(x / 10)];
+      const o = ones[x % 10];
+      return o ? `${t} ${o}` : t;
+    };
+
+    const convertBelow1000 = (x) => {
+      if (x < 100) return convertBelow100(x);
+      const h = ones[Math.floor(x / 100)];
+      const rem = x % 100;
+      return rem === 0
+        ? `${h} ${hundred}`
+        : `${h} ${hundred} ${and}${convertBelow100(rem)}`;
+    };
+
+    const parts = [];
+    let remaining = Math.abs(n);
+
+    if (remaining >= 10000000) {
+      parts.push(`${convertBelow1000(Math.floor(remaining / 10000000))} ${crore}`);
+      remaining %= 10000000;
+    }
+    if (remaining >= 100000) {
+      parts.push(`${convertBelow1000(Math.floor(remaining / 100000))} ${lakh}`);
+      remaining %= 100000;
+    }
+    if (remaining >= 1000) {
+      parts.push(`${convertBelow1000(Math.floor(remaining / 1000))} ${thousand}`);
+      remaining %= 1000;
+    }
+    if (remaining > 0) {
+      parts.push(convertBelow1000(remaining));
+    }
+
+    return (n < 0 ? (targetLang === 'hi' ? 'ऋण ' : targetLang === 'hi-roman' ? 'minus ' : 'minus ') : '') + parts.join(' ');
+  };
+
+  // Replace all standalone numbers in text with spoken-word equivalents for TTS
+  const convertNumbersForSpeech = (text, targetLang) => {
+    if (targetLang === 'en') return text; // English TTS handles its own numbers fine
+    // Match integers including those attached to units like 150g, 2500kcal, 40%
+    return text.replace(/(\d+(\.\d+)?)/g, (match, numStr) => {
+      const isDecimal = numStr.includes('.');
+      if (isDecimal) {
+        // Speak decimal as two parts: e.g. 3.5 → "teen dashmlav paanch" (hi-roman)
+        const [intPart, decPart] = numStr.split('.');
+        const intWord = numberToWordsForLang(parseInt(intPart, 10), targetLang);
+        const decWord = [...decPart].map(d => numberToWordsForLang(parseInt(d, 10), targetLang)).join(' ');
+        const point = targetLang === 'hi' ? 'दशमलव' : 'point';
+        return `${intWord} ${point} ${decWord}`;
+      }
+      return numberToWordsForLang(parseInt(numStr, 10), targetLang);
+    });
+  };
+
+  // Speech Recognition (Speech-to-Text) Logic
+  // Helper to detect language of the active conversation from chat history
+  const detectSpeechLanguage = () => {
+    if (!chatHistory || chatHistory.length === 0) return 'hi-IN';
+
+    // Find the latest user message
+    const lastUserMsg = [...chatHistory].reverse().find(m => m.role === 'user');
+    if (!lastUserMsg) return 'hi-IN';
+
+    const text = lastUserMsg.content;
+
+    // Only use pa-IN when user has actual Gurmukhi script — pa-IN recognizer
+    // outputs Gurmukhi characters, not Roman text, so it only suits Gurmukhi input.
+    if (/[\u0A00-\u0A7F]/.test(text)) return 'pa-IN';
+
+    // Devanagari (Hindi) → hi-IN
+    if (/[\u0900-\u097F]/.test(text)) return 'hi-IN';
+
+    // Roman-script Punjlish detection → hi-IN is the correct recognizer because:
+    // - pa-IN produces Gurmukhi characters, not Roman text
+    // - hi-IN accurately captures Punjabi-accented Roman speech (mainu, dasso, layi, etc.)
+    const punjabiWords = /\b(mainu|menu|tenu|tuhanu|dasso|chahida|layi|karda|kardi|gaya|si|naal|hun|kara|vadh|ghat|kinne|hunda|banda|ohi|ehe)\b/i;
+    if (punjabiWords.test(text)) return 'hi-IN';
+
+    // Hinglish words (Roman Hindi) → hi-IN
+    const hinglishWords = /\b(mujhe|batao|chahiye|kya|hain|liye|karna|chawal|paneer|khana|kaise|bataiye|karu|rha|rhi|hai|aur|nahi|bahut|zyada|thoda)\b/i;
+    if (hinglishWords.test(text)) return 'hi-IN';
+
+    // Default: Indian English handles mixed casual input well
+    return 'en-IN';
+  };
+
+  const startListening = () => {
+    if (!hasSpeechRec) return;
+
+    // Reset transcription ref
+    latestTranscriptRef.current = '';
+
+    // Stop active playback if speaking
+    if (hasSpeechSyn) {
+      window.speechSynthesis.cancel();
+      setSpeakingMessageId(null);
+    }
+
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.abort();
+      } catch (err) {
+        console.error('Abort active recognition error:', err);
+      }
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.lang = detectSpeechLanguage();
+    console.log('Speech recognition language set to:', recognition.lang);
+
+    recognition.onstart = () => {
+      setMicState('listening');
+    };
+
+    recognition.onspeechstart = () => {
+      setMicState('listening');
+    };
+
+    recognition.onspeechend = () => {
+      setMicState('processing');
+    };
+
+    recognition.onresult = (event) => {
+      const transcript = Array.from(event.results)
+        .map(result => result[0].transcript)
+        .join('');
+      setInputMessage(transcript);
+      latestTranscriptRef.current = transcript;
+    };
+
+    recognition.onerror = (event) => {
+      console.error('Speech recognition error event:', event.error);
+      if (event.error === 'not-allowed') {
+        setErrorMsg('Microphone access denied. Please check your browser permissions.');
+      } else {
+        setErrorMsg(`Speech recognition error: ${event.error}`);
+      }
+      setMicState('idle');
+    };
+
+    recognition.onend = () => {
+      setMicState('idle');
+      // If we have a captured transcript, trigger the automatic send sequence
+      if (latestTranscriptRef.current.trim()) {
+        const textToSend = latestTranscriptRef.current.trim();
+        latestTranscriptRef.current = '';
+        triggerAutoSend(textToSend);
+      }
+    };
+
+    recognitionRef.current = recognition;
+    try {
+      recognition.start();
+    } catch (err) {
+      console.error('Speech start error:', err);
+      setMicState('idle');
+    }
+  };
+
+  const stopListening = () => {
+    if (recognitionRef.current) {
+      recognitionRef.current.stop();
+    }
+  };
+
+  const handleMicClick = () => {
+    if (micState === 'idle') {
+      startListening();
+    } else {
+      stopListening();
+    }
+  };
+
+  // Helper function to handle sending messages automatically (for both manual submit and voice end)
+  const triggerAutoSend = async (messageText) => {
+    if (!messageText.trim()) return;
+
+    // Check if we have an active conversation. If not, create one first!
+    let currentConvId = activeConvId;
+    if (!currentConvId) {
+      try {
+        const convRes = await api.post('/conversations', { title: 'New Chat' });
+        if (convRes.data.success) {
+          const newConv = convRes.data.conversation;
+          setConversations(prev => [newConv, ...prev]);
+          setActiveConvId(newConv._id);
+          currentConvId = newConv._id;
+        } else {
+          setErrorMsg('Could not establish chat session.');
+          return;
+        }
+      } catch (err) {
+        console.error(err);
+        setErrorMsg('Could not establish chat session.');
+        return;
+      }
+    }
+
+    setInputMessage('');
+    setSendingMessage(true);
+    setErrorMsg('');
+
+    // Optimistically add user message to history
+    const tempUserMsg = {
+      _id: Date.now().toString(),
+      role: 'user',
+      content: messageText,
+      timestamp: new Date().toISOString()
+    };
+    setChatHistory(prev => [...prev, tempUserMsg]);
+
+    try {
+      const res = await api.post('/ai-coach/chat', {
+        message: messageText,
+        conversationId: currentConvId
+      });
+      if (res.data.success) {
+        if (res.data.coachMessage) {
+          setChatHistory(prev => {
+            const filtered = prev.filter(m => m._id !== tempUserMsg._id);
+            return [...filtered, res.data.userMessage, res.data.coachMessage];
+          });
+
+          // Fetch conversations list again to update the title & ordering (bump to top)
+          fetchConversations(false);
+
+          // Trigger Auto Speak if enabled
+          if (autoSpeak) {
+            setTimeout(() => {
+              speakMessage(res.data.coachMessage._id, res.data.coachMessage.content);
+            }, 100);
+          }
+        }
+      }
+    } catch (err) {
+      console.error(err);
+      setErrorMsg(err.response?.data?.error || 'Connection error. Chat response could not be loaded.');
+      // Remove optimistic message if send failed
+      setChatHistory(prev => prev.filter(m => m._id !== tempUserMsg._id));
+    } finally {
+      setSendingMessage(false);
+    }
+  };
+
+  // Speech Synthesis (Text-to-Speech) Logic
+  const speakMessage = (messageId, text) => {
+    if (!hasSpeechSyn) return;
+
+    window.speechSynthesis.cancel();
+
+    if (speakingMessageId === messageId && !isSpeechPaused) {
+      setSpeakingMessageId(null);
+      setIsSpeechPaused(false);
+      return;
+    }
+
+    const cleanedText = cleanMarkdownForSpeech(text);
+
+    // Detect target language for number conversion
+    const getTargetLangForNumbers = (responseText) => {
+      if (/[\u0A00-\u0A7F]/.test(responseText)) return 'hi'; // Gurmukhi → use Hindi words (pa-IN TTS reads them)
+      if (/[\u0900-\u097F]/.test(responseText)) return 'hi'; // Devanagari Hindi
+      const punjabiRoman = /\b(mainu|menu|tenu|tuhanu|dasso|chahida|layi|karda|kardi|gaya|si|naal|hun|kara|vadh|ghat|kinne|hunda|banda)\b/i;
+      const hinglishRoman = /\b(mujhe|batao|chahiye|kya|hain|liye|karna|chawal|paneer|khana|kaise|bataiye|karu|rha|rhi|hai|aur|nahi)\b/i;
+      if (punjabiRoman.test(responseText) || hinglishRoman.test(responseText)) return 'hi-roman';
+      return 'en';
+    };
+
+    const targetNumberLang = getTargetLangForNumbers(cleanedText);
+    const speechText = convertNumbersForSpeech(cleanedText, targetNumberLang);
+    const utterance = new SpeechSynthesisUtterance(speechText);
+
+    // Automatically select the best voice based on the response content language and gender preference
+    const selectVoiceForText = (responseText) => {
+      let targetLang = 'en';
+      if (/[\u0A00-\u0A7F]/.test(responseText)) {
+        targetLang = 'pa';
+      } else if (/[\u0900-\u097F]/.test(responseText)) {
+        targetLang = 'hi';
+      } else {
+        // Scan Roman script text for Hinglish or Punjlish tokens
+        const punjabiWords = /\b(mainu|dasso|chahida|karda|gaya|si|layi|tuhanu|karo|vadh|ghat|ditt|vekh|aa|naal|hun|kara)\b/i;
+        const hinglishWords = /\b(mujhe|batao|chahiye|kya|tha|hain|liye|karna|chawal|paneer|khana|kaise|sugesst|bataiye|karu|rha|rhi|hai)\b/i;
+
+        if (punjabiWords.test(responseText)) {
+          targetLang = 'pa';
+        } else if (hinglishWords.test(responseText)) {
+          targetLang = 'hi';
+        }
+      }
+
+      // If user selected a specific voice and it supports the target language, use it!
+      if (voiceSettings.voiceURI) {
+        const selected = voices.find(v => v.voiceURI === voiceSettings.voiceURI);
+        if (selected) {
+          const hasHindiCharacters = /[\u0900-\u097F]/.test(responseText) || /[\u0A00-\u0A7F]/.test(responseText);
+          const voiceLang = selected.lang.toLowerCase();
+          
+          if (hasHindiCharacters) {
+            // Must be a Hindi/Punjabi voice to read Devanagari/Gurmukhi characters
+            if (voiceLang.startsWith('hi') || voiceLang.startsWith('pa')) {
+              return selected;
+            }
+          } else {
+            // Roman text can be spoken by any user selected voice!
+            return selected;
+          }
+        }
+      }
+
+      let chosenVoice = null;
+      if (targetLang === 'pa') {
+        // Try to find a Punjabi voice
+        chosenVoice = voices.find(v => v.lang.startsWith('pa') || v.name.toLowerCase().includes('punjabi'));
+        if (!chosenVoice) {
+          // Graceful fallback to Hindi voice
+          chosenVoice = voices.find(v => v.lang.startsWith('hi') || v.name.toLowerCase().includes('hindi'));
+        }
+      } else if (targetLang === 'hi') {
+        // Try to find a Hindi voice
+        chosenVoice = voices.find(v => v.lang.startsWith('hi') || v.name.toLowerCase().includes('hindi'));
+      }
+
+      // Fallback for English or if no matched voice
+      if (!chosenVoice) {
+        // Try Indian English first, then general English
+        chosenVoice = voices.find(v => v.lang === 'en-IN' || v.name.toLowerCase().includes('india'));
+        if (!chosenVoice) {
+          chosenVoice = voices.find(v => v.lang.startsWith('en'));
+        }
+      }
+
+      return chosenVoice || voices[0];
+    };
+
+    const activeVoice = selectVoiceForText(cleanedText);
+    if (activeVoice) {
+      utterance.voice = activeVoice;
+      utterance.lang = activeVoice.lang;
+    }
+
+    utterance.rate = voiceSettings.rate;
+    utterance.pitch = voiceSettings.pitch;
+    utterance.volume = voiceSettings.volume;
+
+    utterance.onstart = () => {
+      setSpeakingMessageId(messageId);
+      setIsSpeechPaused(false);
+    };
+
+    utterance.onpause = () => {
+      setIsSpeechPaused(true);
+    };
+
+    utterance.onresume = () => {
+      setIsSpeechPaused(false);
+    };
+
+    utterance.onend = () => {
+      setSpeakingMessageId(null);
+      setIsSpeechPaused(false);
+    };
+
+    utterance.onerror = () => {
+      setSpeakingMessageId(null);
+      setIsSpeechPaused(false);
+    };
+
+    utteranceRef.current = utterance;
+    window.speechSynthesis.speak(utterance);
+  };
+
+  const pauseSpeech = () => {
+    if (hasSpeechSyn && window.speechSynthesis.speaking) {
+      window.speechSynthesis.pause();
+      setIsSpeechPaused(true);
+    }
+  };
+
+  const resumeSpeech = () => {
+    if (hasSpeechSyn) {
+      window.speechSynthesis.resume();
+      setIsSpeechPaused(false);
+    }
+  };
+
+  const stopSpeech = () => {
+    if (hasSpeechSyn) {
+      window.speechSynthesis.cancel();
+      setSpeakingMessageId(null);
+      setIsSpeechPaused(false);
+    }
+  };
+
+  // Equalizer visual component
+  const Equalizer = () => (
+    <div className="flex items-end gap-[2px] h-3 w-4">
+      <motion.div
+        className="w-[2px] bg-gold rounded-full"
+        animate={isSpeechPaused ? { height: "30%" } : { height: ["20%", "100%", "20%"] }}
+        transition={isSpeechPaused ? { duration: 0 } : { repeat: Infinity, duration: 0.8, ease: "easeInOut" }}
+      />
+      <motion.div
+        className="w-[2px] bg-gold rounded-full"
+        animate={isSpeechPaused ? { height: "50%" } : { height: ["40%", "100%", "40%"] }}
+        transition={isSpeechPaused ? { duration: 0 } : { repeat: Infinity, duration: 0.5, ease: "easeInOut" }}
+      />
+      <motion.div
+        className="w-[2px] bg-gold rounded-full"
+        animate={isSpeechPaused ? { height: "20%" } : { height: ["10%", "90%", "10%"] }}
+        transition={isSpeechPaused ? { duration: 0 } : { repeat: Infinity, duration: 0.7, ease: "easeInOut" }}
+      />
+    </div>
+  );
+
+  // Speaker button controls component (inline)
+  const SpeakerControls = ({ messageId, text }) => {
+    const isSpeakingThis = speakingMessageId === messageId;
+
+    if (isSpeakingThis) {
+      return (
+        <div className="flex items-center gap-1 bg-navy/60 p-1.5 rounded-lg border border-gold/20 shadow-sm shrink-0">
+          <Equalizer />
+          {isSpeechPaused ? (
+            <button
+              type="button"
+              onClick={resumeSpeech}
+              className="p-1 text-gold hover:text-gold-hover hover:bg-gold/10 rounded transition-colors"
+              title="Resume voice playback"
+              aria-label="Resume voice playback"
+            >
+              <Play className="h-3.5 w-3.5" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={pauseSpeech}
+              className="p-1 text-gold hover:text-gold-hover hover:bg-gold/10 rounded transition-colors"
+              title="Pause voice playback"
+              aria-label="Pause voice playback"
+            >
+              <Pause className="h-3.5 w-3.5" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={stopSpeech}
+            className="p-1 text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded transition-colors"
+            title="Stop voice playback"
+            aria-label="Stop voice playback"
+          >
+            <Square className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <button
+        type="button"
+        onClick={() => speakMessage(messageId, text)}
+        className="p-1.5 text-snow-dim hover:text-gold rounded-lg hover:bg-navy-light/50 transition-all border border-transparent hover:border-gold/15 shrink-0"
+        title="Speak message"
+        aria-label="Speak message"
+      >
+        <Volume2 className="h-4 w-4" />
+      </button>
+    );
+  };
 
   // Fetch Insights
   const fetchInsights = async () => {
@@ -48,25 +694,166 @@ export default function AICoach() {
     }
   };
 
-  // Fetch Chat History
-  const fetchChatHistory = async () => {
-    setLoadingChat(true);
+  // Fetch all conversations from backend
+  const fetchConversations = async (shouldSelectRecent = true) => {
     try {
-      const res = await api.get('/ai-coach/chat');
+      const res = await api.get('/conversations');
       if (res.data.success) {
-        setChatHistory(res.data.history || []);
+        const convList = res.data.conversations || [];
+        setConversations(convList);
+
+        if (convList.length > 0) {
+          const activeExists = convList.some(c => c._id === activeConvId);
+          if (!activeExists && shouldSelectRecent) {
+            setActiveConvId(convList[0]._id);
+          }
+        } else {
+          setActiveConvId('');
+        }
       }
     } catch (err) {
-      console.error(err);
+      console.error('Failed to fetch conversations:', err);
+    }
+  };
+
+  // Lazy-load message history for a specific conversation
+  const loadConversationMessages = async (convId) => {
+    if (!convId) {
+      setChatHistory([]);
+      setLoadingChat(false);
+      return;
+    }
+
+    setLoadingChat(true);
+    try {
+      const res = await api.get(`/conversations/${convId}`);
+      if (res.data.success) {
+        setChatHistory(res.data.messages || []);
+      }
+    } catch (err) {
+      console.error('Failed to load messages for conversation:', convId, err);
+      setErrorMsg('Failed to load chat history.');
     } finally {
       setLoadingChat(false);
     }
   };
 
+  // Start new conversation
+  const handleNewChat = async () => {
+    try {
+      const res = await api.post('/conversations', { title: 'New Chat' });
+      if (res.data.success) {
+        const newConv = res.data.conversation;
+        setConversations(prev => [newConv, ...prev]);
+        setActiveConvId(newConv._id);
+        setSidebarOpen(false); // Close mobile drawer
+      }
+    } catch (err) {
+      console.error('Failed to create new chat:', err);
+      setErrorMsg('Failed to start a new chat session.');
+    }
+  };
+
+  // Inline edit renaming
+  const startRenaming = (convId, currentTitle) => {
+    setEditingConvId(convId);
+    setEditTitleText(currentTitle);
+  };
+
+  const handleRenameSave = async (convId) => {
+    if (!editTitleText.trim()) {
+      setEditingConvId(null);
+      return;
+    }
+
+    try {
+      const res = await api.patch(`/conversations/${convId}`, { title: editTitleText.trim() });
+      if (res.data.success) {
+        setConversations(prev => prev.map(c => c._id === convId ? { ...c, title: editTitleText.trim() } : c));
+      }
+    } catch (err) {
+      console.error('Rename failed:', err);
+      setErrorMsg('Failed to rename conversation.');
+    } finally {
+      setEditingConvId(null);
+    }
+  };
+
+  // Delete option
+  const handleDeleteClick = (convId) => {
+    setDeletingConvId(convId);
+    setShowDeleteConfirm(true);
+  };
+
+  const executeDeleteConversation = async () => {
+    if (!deletingConvId) return;
+
+    try {
+      const res = await api.delete(`/conversations/${deletingConvId}`);
+      if (res.data.success) {
+        setConversations(prev => prev.filter(c => c._id !== deletingConvId));
+
+        if (activeConvId === deletingConvId) {
+          const remaining = conversations.filter(c => c._id !== deletingConvId);
+          if (remaining.length > 0) {
+            setActiveConvId(remaining[0]._id);
+          } else {
+            setActiveConvId('');
+          }
+        }
+        setSuccessMsg('Conversation deleted.');
+        setTimeout(() => setSuccessMsg(''), 3000);
+      }
+    } catch (err) {
+      console.error('Delete failed:', err);
+      setErrorMsg('Failed to delete conversation.');
+    } finally {
+      setShowDeleteConfirm(false);
+      setDeletingConvId(null);
+    }
+  };
+
+  // Search filter effect (debounced)
   useEffect(() => {
+    const delayDebounceFn = setTimeout(() => {
+      if (searchQuery.trim()) {
+        handleSearchBackend(searchQuery);
+      } else {
+        fetchConversations(false);
+      }
+    }, 300);
+
+    return () => clearTimeout(delayDebounceFn);
+  }, [searchQuery]);
+
+  const handleSearchBackend = async (query) => {
+    try {
+      const res = await api.get(`/conversations/search?q=${encodeURIComponent(query)}`);
+      if (res.data.success) {
+        setConversations(res.data.conversations || []);
+      }
+    } catch (err) {
+      console.error('Search failed:', err);
+    }
+  };
+
+  // Fetch initial data
+  useEffect(() => {
+    fetchConversations(true);
     fetchInsights();
-    fetchChatHistory();
   }, []);
+
+  // Sync active conversation
+  useEffect(() => {
+    if (activeConvId) {
+      localStorage.setItem('maxxfit_active_conv_id', activeConvId);
+      loadConversationMessages(activeConvId);
+    } else {
+      localStorage.removeItem('maxxfit_active_conv_id');
+      setChatHistory([]);
+      setLoadingChat(false);
+    }
+  }, [activeConvId]);
 
   // Scroll to bottom when new messages arrive
   useEffect(() => {
@@ -77,47 +864,34 @@ export default function AICoach() {
   const handleSendMessage = async (e) => {
     e.preventDefault();
     if (!inputMessage.trim()) return;
-
     const userMessageText = inputMessage.trim();
-    setInputMessage('');
-    setSendingMessage(true);
-    setErrorMsg('');
-
-    // Optimistically add user message to history
-    const tempUserMsg = {
-      _id: Date.now().toString(),
-      role: 'user',
-      content: userMessageText,
-      timestamp: new Date().toISOString()
-    };
-    setChatHistory(prev => [...prev, tempUserMsg]);
-
-    try {
-      const res = await api.post('/ai-coach/chat', { message: userMessageText });
-      if (res.data.success) {
-        // Replace history with official database record or append coach message
-        if (res.data.coachMessage) {
-          setChatHistory(prev => {
-            // Remove the optimistic user message and append the backend saved ones
-            const filtered = prev.filter(m => m._id !== tempUserMsg._id);
-            return [...filtered, res.data.userMessage, res.data.coachMessage];
-          });
-        }
-      }
-    } catch (err) {
-      console.error(err);
-      setErrorMsg(err.response?.data?.error || 'Connection error. Chat response could not be loaded.');
-      // Remove optimistic message if send failed
-      setChatHistory(prev => prev.filter(m => m._id !== tempUserMsg._id));
-    } finally {
-      setSendingMessage(false);
-    }
+    triggerAutoSend(userMessageText);
   };
-  
+
   // Handle Food Photo Upload with Canvas Compression
   const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    let currentConvId = activeConvId;
+    if (!currentConvId) {
+      try {
+        const convRes = await api.post('/conversations', { title: 'New Chat' });
+        if (convRes.data.success) {
+          const newConv = convRes.data.conversation;
+          setConversations(prev => [newConv, ...prev]);
+          setActiveConvId(newConv._id);
+          currentConvId = newConv._id;
+        } else {
+          setErrorMsg('Could not establish chat session.');
+          return;
+        }
+      } catch (err) {
+        console.error(err);
+        setErrorMsg('Could not establish chat session.');
+        return;
+      }
+    }
 
     setSendingMessage(true);
     setAnalyzingImage(true);
@@ -139,7 +913,8 @@ export default function AICoach() {
       // Send to backend endpoint
       const res = await api.post('/ai-coach/analyze-image', {
         image: compressed.base64,
-        mimeType: compressed.mimeType
+        mimeType: compressed.mimeType,
+        conversationId: currentConvId
       });
 
       if (res.data.success) {
@@ -148,6 +923,21 @@ export default function AICoach() {
           const filtered = prev.filter(m => m._id !== tempUserMsg._id);
           return [...filtered, res.data.userMessage, res.data.coachMessage];
         });
+
+        // Refresh conversation sidebar
+        fetchConversations(false);
+
+        // Trigger Auto Speak if enabled
+        if (autoSpeak && res.data.coachMessage) {
+          const analysis = res.data.coachMessage.imageAnalysis;
+          const msgText = analysis
+            ? `Here is your food estimate: ${analysis.foodName}. Serving size ${analysis.servingSize}. It has ${analysis.calories} calories, ${analysis.protein} grams of protein, ${analysis.carbs} grams of carbohydrates, and ${analysis.fat} grams of fat.`
+            : res.data.coachMessage.content;
+
+          setTimeout(() => {
+            speakMessage(res.data.coachMessage._id, msgText);
+          }, 100);
+        }
       }
     } catch (err) {
       console.error(err);
@@ -208,7 +998,7 @@ export default function AICoach() {
     setErrorMsg('');
     try {
       const todayStr = new Date().toISOString().split('T')[0];
-      
+
       // Log to Calorie Counter
       const logRes = await api.post('/calorie/log', {
         date: todayStr,
@@ -227,7 +1017,7 @@ export default function AICoach() {
         const dbRes = await api.put(`/ai-coach/chat/item/${messageId}/logged`);
         if (dbRes.data.success) {
           // Update local state to show logged checkmark
-          setChatHistory(prev => 
+          setChatHistory(prev =>
             prev.map(m => m._id === messageId ? dbRes.data.message : m)
           );
           setSuccessMsg('Successfully logged estimate to Calorie Counter!');
@@ -251,11 +1041,180 @@ export default function AICoach() {
       const res = await api.delete('/ai-coach/chat');
       if (res.data.success) {
         setChatHistory([]);
+        // Re-fetch conversations to update sidebar
+        fetchConversations(true);
       }
     } catch (err) {
       console.error(err);
       setErrorMsg('Failed to clear chat history.');
     }
+  };
+
+  const formatUpdatedTime = (updatedAt) => {
+    try {
+      const date = new Date(updatedAt);
+      const now = new Date();
+      const diffMs = now - date;
+      const diffMins = Math.floor(diffMs / (1000 * 60));
+      const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+      const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+
+      if (diffMins < 1) return 'Just now';
+      if (diffMins < 60) return `${diffMins} minutes ago`;
+      if (diffHours < 24) {
+        if (diffHours === 1) return '1 hour ago';
+        return `${diffHours} hours ago`;
+      }
+      if (diffDays === 1) return 'Yesterday';
+      if (diffDays < 7) return `${diffDays} days ago`;
+      return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    } catch (e) {
+      return '';
+    }
+  };
+
+  const SidebarContent = () => {
+    return (
+      <div className="flex flex-col h-full bg-navy-light/10 p-4">
+        {/* New Chat Button */}
+        <button
+          type="button"
+          onClick={handleNewChat}
+          className="w-full mb-4 py-3 px-4 bg-gold hover:bg-gold-hover text-navy font-extrabold rounded-xl transition-all shadow-lg shadow-gold/5 flex items-center justify-center gap-2 text-xs cursor-pointer"
+          title="Start a new chat session"
+          aria-label="New Chat"
+        >
+          <Plus className="h-4 w-4" />
+          <span>New Chat</span>
+        </button>
+
+        {/* Search Input */}
+        <div className="relative mb-4">
+          <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-snow-dim/60">
+            <Search className="h-3.5 w-3.5" />
+          </span>
+          <input
+            type="text"
+            placeholder="Search conversations..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full bg-navy border border-gold/15 rounded-xl pl-9 pr-3 py-2.5 text-snow text-xs focus:outline-none focus:border-gold transition-colors"
+          />
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery('')}
+              className="absolute inset-y-0 right-0 pr-3 flex items-center text-snow-dim hover:text-snow cursor-pointer"
+              aria-label="Clear search"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          )}
+        </div>
+
+        {/* Conversation List */}
+        <div className="flex-1 overflow-y-auto space-y-1.5 pr-1 scrollbar-thin scrollbar-thumb-gold/10 scrollbar-track-transparent">
+          {conversations.length === 0 ? (
+            <div className="flex flex-col items-center justify-center h-full text-center py-6 px-4 space-y-2">
+              <p className="text-[11px] text-snow-dim italic">
+                {searchQuery ? 'No search results found.' : 'No conversations yet.'}
+              </p>
+              <p className="text-[10px] text-snow-dim/70">
+                {searchQuery ? 'Try another search query.' : 'Start your first chat with MaxxFit AI Coach.'}
+              </p>
+              {!searchQuery && (
+                <button
+                  onClick={handleNewChat}
+                  className="mt-2 text-[10px] text-gold border border-gold/20 hover:bg-gold/10 px-3 py-1.5 rounded-lg transition-colors font-bold cursor-pointer"
+                >
+                  Create Chat
+                </button>
+              )}
+            </div>
+          ) : (
+            conversations.map((c) => {
+              const isActive = activeConvId === c._id;
+              const isEditing = editingConvId === c._id;
+
+              return (
+                <div
+                  key={c._id}
+                  onClick={() => !isEditing && setActiveConvId(c._id)}
+                  className={`group flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl cursor-pointer transition-all border ${isActive
+                      ? 'bg-gold/10 border-gold/30 text-snow font-bold shadow-md shadow-gold/5'
+                      : 'bg-navy-light/15 hover:bg-navy-light/35 border-transparent text-snow-dim hover:text-snow'
+                    }`}
+                >
+                  <div className="flex-1 min-w-0">
+                    {isEditing ? (
+                      <input
+                        type="text"
+                        value={editTitleText}
+                        onChange={(e) => setEditTitleText(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') handleRenameSave(c._id);
+                          if (e.key === 'Escape') setEditingConvId(null);
+                        }}
+                        onBlur={() => handleRenameSave(c._id)}
+                        autoFocus
+                        className="w-full bg-navy text-snow text-xs px-2 py-0.5 rounded border border-gold/30 focus:outline-none focus:border-gold font-normal"
+                        onClick={(e) => e.stopPropagation()}
+                      />
+                    ) : (
+                      <>
+                        <h6 className="text-xs truncate" title={c.title}>{c.title}</h6>
+                        <span className="text-[9px] text-snow-dim/60 block mt-0.5 font-medium">
+                          Updated {formatUpdatedTime(c.updatedAt)}
+                        </span>
+                      </>
+                    )}
+                  </div>
+
+                  {!isEditing && (
+                    <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          startRenaming(c._id, c.title);
+                        }}
+                        className="p-1 hover:text-gold text-snow-dim/60 transition-colors cursor-pointer"
+                        title="Rename chat"
+                        aria-label="Rename conversation"
+                      >
+                        <Pencil className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteClick(c._id);
+                        }}
+                        className="p-1 hover:text-red-400 text-snow-dim/60 transition-colors cursor-pointer"
+                        title="Delete chat"
+                        aria-label="Delete conversation"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* User Card */}
+        <div className="pt-3 mt-3 border-t border-gold/10 flex items-center gap-2">
+          <div className="h-8 w-8 rounded-full bg-gold/15 border border-gold/20 flex items-center justify-center text-gold font-extrabold text-xs shrink-0">
+            {user?.profile?.name ? user.profile.name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2) : 'U'}
+          </div>
+          <div className="min-w-0 flex-1">
+            <h6 className="text-[11px] font-bold text-snow truncate">{user?.profile?.name || 'Athlete'}</h6>
+            <p className="text-[9px] text-snow-dim/60 truncate">{user?.email}</p>
+          </div>
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -285,7 +1244,7 @@ export default function AICoach() {
       {/* Notifications */}
       <AnimatePresence mode="wait">
         {errorMsg && (
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
@@ -296,7 +1255,7 @@ export default function AICoach() {
           </motion.div>
         )}
         {successMsg && (
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
@@ -346,316 +1305,685 @@ export default function AICoach() {
         )}
       </div>
 
-      {/* Bottom Section: Chat Engine */}
-      <div className="glass-panel rounded-2xl border border-gold/15 overflow-hidden flex flex-col h-[500px]">
-        {/* Chat Panel Header */}
-        <div className="px-6 py-4 border-b border-gold/10 flex items-center justify-between bg-navy-light/20">
-          <div className="flex items-center gap-2">
-            <div className="h-8 w-8 bg-gold/15 rounded-lg flex items-center justify-center text-gold">
-              <Brain className="h-4 w-4" />
+      {/* Bottom Section: Chat History Sidebar & Chat Engine */}
+      <div className="flex flex-col lg:flex-row gap-6 h-[650px] relative">
+        {/* Sidebar - Desktop (Persistent) */}
+        <div className="hidden lg:flex flex-col w-72 bg-navy-light/10 border border-gold/15 rounded-2xl overflow-hidden shrink-0">
+          <SidebarContent />
+        </div>
+
+        {/* Mobile Slide-out Drawer */}
+        <AnimatePresence>
+          {sidebarOpen && (
+            <>
+              {/* Backdrop */}
+              <div
+                className="fixed inset-0 bg-navy/80 backdrop-blur-sm z-40 lg:hidden"
+                onClick={() => setSidebarOpen(false)}
+              />
+              {/* Drawer Container */}
+              <motion.div
+                initial={{ x: '-100%' }}
+                animate={{ x: 0 }}
+                exit={{ x: '-100%' }}
+                transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+                className="fixed inset-y-0 left-0 w-80 bg-navy z-50 border-r border-gold/15 p-4 flex flex-col lg:hidden shadow-2xl"
+              >
+                <div className="flex justify-between items-center pb-4 border-b border-gold/10 mb-4">
+                  <span className="text-sm font-bold text-snow">Conversation History</span>
+                  <button
+                    onClick={() => setSidebarOpen(false)}
+                    className="p-1.5 text-snow-dim hover:text-snow bg-navy-light/45 rounded-lg cursor-pointer"
+                    aria-label="Close menu"
+                  >
+                    <X className="h-4.5 w-4.5" />
+                  </button>
+                </div>
+                <div className="flex-1 flex flex-col min-h-0">
+                  <SidebarContent />
+                </div>
+              </motion.div>
+            </>
+          )}
+        </AnimatePresence>
+
+        {/* Chat Engine (Main Panel) */}
+        <div className="flex-1 glass-panel rounded-2xl border border-gold/15 overflow-hidden flex flex-col h-full relative">
+          {/* Chat Panel Header */}
+          <div className="px-6 py-4 border-b border-gold/10 flex items-center justify-between bg-navy-light/20">
+            <div className="flex items-center gap-2">
+              {/* Hamburger trigger for mobile side panel */}
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(prev => !prev)}
+                className="lg:hidden p-2 -ml-2 text-snow-dim hover:text-snow rounded-lg hover:bg-navy-light/35 transition-colors cursor-pointer"
+                title="Open Chat History"
+                aria-label="Toggle history menu"
+              >
+                <Menu className="h-4 w-4" />
+              </button>
+              <div className="h-8 w-8 bg-gold/15 rounded-lg flex items-center justify-center text-gold">
+                <Brain className="h-4 w-4" />
+              </div>
+              <div>
+                <h4 className="text-xs font-bold text-snow">Coach Chat</h4>
+                <p className="text-[10px] text-snow-dim">Ask questions about your calories, workouts, or recovery trends</p>
+              </div>
             </div>
-            <div>
-              <h4 className="text-xs font-bold text-snow">Coach Chat</h4>
-              <p className="text-[10px] text-snow-dim">Ask questions about your calories, workouts, or recovery trends</p>
+
+            <div className="flex items-center gap-3">
+              {/* Auto Speak Toggle */}
+              <button
+                type="button"
+                onClick={() => setAutoSpeak(prev => !prev)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-[10px] font-bold transition-all shadow-md active:scale-95 ${autoSpeak
+                    ? 'bg-gold/15 border-gold/45 text-gold hover:bg-gold/25'
+                    : 'bg-navy-light/45 border-gold/10 text-snow-dim hover:bg-navy-light/75 hover:text-snow'
+                  }`}
+                title={autoSpeak ? "Auto Speak is ON" : "Auto Speak is OFF"}
+                aria-label="Toggle Auto Speak"
+              >
+                {autoSpeak ? (
+                  <Volume2 className="h-3.5 w-3.5 text-gold" />
+                ) : (
+                  <VolumeX className="h-3.5 w-3.5 text-snow-dim" />
+                )}
+                <span className="hidden sm:inline">Auto Speak</span>
+              </button>
+
+              {/* Voice Settings Toggle */}
+              <button
+                type="button"
+                onClick={() => setShowVoiceSettings(prev => !prev)}
+                className={`p-2 rounded-xl border transition-all shadow-md active:scale-95 ${showVoiceSettings
+                    ? 'bg-gold/15 border-gold text-gold'
+                    : 'bg-navy-light/45 border-gold/10 hover:border-gold/25 text-snow-dim hover:text-snow'
+                  }`}
+                title="Configure Voice Settings"
+                aria-label="Voice settings"
+              >
+                <Settings className="h-4 w-4" />
+              </button>
+
+              {chatHistory.length > 0 && (
+                <button
+                  onClick={handleClearHistory}
+                  className="p-2 text-snow-dim hover:text-red-400 rounded-lg hover:bg-red-500/10 transition-colors"
+                  title="Clear Conversation"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              )}
             </div>
           </div>
 
-          {chatHistory.length > 0 && (
-            <button
-              onClick={handleClearHistory}
-              className="p-2 text-snow-dim hover:text-red-400 rounded-lg hover:bg-red-500/10 transition-colors"
-              title="Clear Conversation"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
-          )}
-        </div>
-
-        {/* Dialog Stream */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-navy/35">
-          {loadingChat ? (
-            <div className="flex h-full items-center justify-center">
-              <BrandedLoader size="lg" />
-            </div>
-          ) : (
-            <>
-              {chatHistory.length === 0 && (
-                <div className="flex flex-col items-center justify-center h-full text-center p-6 space-y-3">
-                  <Brain className="h-10 w-10 text-gold/30" />
-                  <p className="text-xs text-snow-dim max-w-sm">
-                    How can I help you reach your goals today? Try asking:
-                  </p>
-                  <div className="flex flex-wrap gap-2 justify-center max-w-md">
-                    {[
-                      "What adjustments should I make to my meals today?",
-                      "Am I hitting my daily sleep and water target?",
-                      "How can I improve my workout streak recovery?"
-                    ].map((sample, sIdx) => (
-                      <button
-                        key={sIdx}
-                        onClick={() => setInputMessage(sample)}
-                        className="text-[10px] py-1.5 px-3 bg-navy-light/45 hover:bg-navy-light/75 text-snow rounded-xl border border-gold/10 hover:border-gold/20 transition-all font-semibold"
-                      >
-                        {sample}
-                      </button>
-                    ))}
-                  </div>
+          {/* Voice Settings Panel */}
+          <AnimatePresence>
+            {showVoiceSettings && (
+              <motion.div
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                className="border-b border-gold/15 bg-navy-light/10 p-5 space-y-4 text-xs overflow-hidden"
+              >
+                <div className="flex items-center justify-between border-b border-gold/10 pb-2">
+                  <h5 className="font-extrabold text-gold uppercase tracking-wider text-[10px] flex items-center gap-1.5">
+                    <Settings className="h-3.5 w-3.5" />
+                    <span>Voice Settings</span>
+                  </h5>
+                  <button
+                    type="button"
+                    onClick={() => setShowVoiceSettings(false)}
+                    className="text-snow-dim hover:text-snow p-1"
+                    aria-label="Close voice settings"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
                 </div>
-              )}
 
-              {chatHistory.map((msg) => {
-                const isUser = msg.role === 'user';
-                const analysis = msg.imageAnalysis;
+                {!hasSpeechSyn ? (
+                  <div className="text-red-400 font-semibold text-center py-2 bg-red-950/20 rounded-lg border border-red-500/10">
+                    Voice playback is unavailable in this browser.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-snow-dim">Voice</label>
+                      {voices.length === 0 ? (
+                        <div className="text-[10px] text-snow-dim italic">Loading system voices...</div>
+                      ) : (
+                        <select
+                          value={voiceSettings.voiceURI}
+                          onChange={(e) => setVoiceSettings(prev => ({ ...prev, voiceURI: e.target.value }))}
+                          className="w-full bg-navy border border-gold/15 rounded-lg px-2.5 py-1.5 text-snow text-xs focus:outline-none focus:border-gold transition-colors"
+                        >
+                          {voices.map((voice) => (
+                            <option key={voice.voiceURI} value={voice.voiceURI}>
+                              {voice.name} ({voice.lang})
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
 
-                if (analysis && msg.role === 'model' && (analysis.confidence !== undefined || analysis.message)) {
-                  const hasLog = analysis.isLogged;
-                  const confidence = analysis.confidence || 0;
+                    <div className="space-y-3">
+                      <div className="space-y-1">
+                        <div className="flex justify-between text-[10px] font-bold uppercase tracking-wider text-snow-dim">
+                          <span>Speaking Rate</span>
+                          <span className="text-gold font-mono">{voiceSettings.rate}x</span>
+                        </div>
+                        <input
+                          type="range"
+                          min="0.5"
+                          max="2"
+                          step="0.1"
+                          value={voiceSettings.rate}
+                          onChange={(e) => setVoiceSettings(prev => ({ ...prev, rate: parseFloat(e.target.value) }))}
+                          className="w-full accent-gold bg-navy h-1 rounded-lg cursor-pointer"
+                        />
+                      </div>
 
-                  if (confidence < 0.5) {
+                      <div className="space-y-1">
+                        <div className="flex justify-between text-[10px] font-bold uppercase tracking-wider text-snow-dim">
+                          <span>Pitch</span>
+                          <span className="text-gold font-mono">{voiceSettings.pitch}</span>
+                        </div>
+                        <input
+                          type="range"
+                          min="0.5"
+                          max="1.2"
+                          step="0.1"
+                          value={voiceSettings.pitch}
+                          onChange={(e) => setVoiceSettings(prev => ({ ...prev, pitch: parseFloat(e.target.value) }))}
+                          className="w-full accent-gold bg-navy h-1 rounded-lg cursor-pointer"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <div className="flex justify-between text-[10px] font-bold uppercase tracking-wider text-snow-dim">
+                          <span>Volume</span>
+                          <span className="text-gold font-mono">{Math.round(voiceSettings.volume * 100)}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min="0"
+                          max="1"
+                          step="0.1"
+                          value={voiceSettings.volume}
+                          onChange={(e) => setVoiceSettings(prev => ({ ...prev, volume: parseFloat(e.target.value) }))}
+                          className="w-full accent-gold bg-navy h-1 rounded-lg cursor-pointer"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Dialog Stream */}
+          <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-navy/35">
+            {loadingChat ? (
+              <div className="flex h-full items-center justify-center">
+                <BrandedLoader size="lg" />
+              </div>
+            ) : (
+              <>
+                {chatHistory.length === 0 && (
+                  <div className="flex flex-col items-center justify-center h-full text-center p-6 space-y-3">
+                    <Brain className="h-10 w-10 text-gold/30" />
+                    <p className="text-xs text-snow-dim max-w-sm">
+                      How can I help you reach your goals today? Try asking:
+                    </p>
+                    <div className="flex flex-wrap gap-2 justify-center max-w-md">
+                      {[
+                        "What adjustments should I make to my meals today?",
+                        "Am I hitting my daily sleep and water target?",
+                        "How can I improve my workout streak recovery?"
+                      ].map((sample, sIdx) => (
+                        <button
+                          key={sIdx}
+                          onClick={() => setInputMessage(sample)}
+                          className="text-[10px] py-1.5 px-3 bg-navy-light/45 hover:bg-navy-light/75 text-snow rounded-xl border border-gold/10 hover:border-gold/20 transition-all font-semibold"
+                        >
+                          {sample}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {chatHistory.map((msg) => {
+                  const isUser = msg.role === 'user';
+                  const analysis = msg.imageAnalysis;
+
+                  if (analysis && msg.role === 'model' && (analysis.confidence !== undefined || analysis.message)) {
+                    const hasLog = analysis.isLogged;
+                    const confidence = analysis.confidence || 0;
+
+                    if (confidence < 0.5) {
+                      return (
+                        <div
+                          key={msg._id}
+                          className="flex items-start gap-2.5 justify-start"
+                        >
+                          <div className="h-7 w-7 rounded-lg bg-gold/10 border border-gold/20 flex items-center justify-center text-gold shrink-0 mt-0.5">
+                            <Brain className="h-3.5 w-3.5" />
+                          </div>
+                          <div className="max-w-[80%] rounded-2xl px-4 py-3 text-xs leading-relaxed shadow-sm bg-red-950/20 border border-red-500/20 text-red-200 rounded-tl-none font-medium">
+                            <div className="flex items-center gap-1.5 font-bold mb-1 text-red-400">
+                              <AlertCircle className="h-4 w-4 shrink-0" />
+                              <span>Analysis Failed</span>
+                            </div>
+                            <p>{analysis.message || "I couldn't confidently identify any food items in this photo. Please ensure it's clear, well-lit, and contains a visible meal."}</p>
+                          </div>
+                        </div>
+                      );
+                    }
+
+                    const speechText = `Here is your food estimate: ${analysis.foodName}. Serving size ${analysis.servingSize}. It has ${analysis.calories} calories, ${analysis.protein} grams of protein, ${analysis.carbs} grams of carbohydrates, and ${analysis.fat} grams of fat.`;
+
                     return (
-                      <div 
-                        key={msg._id} 
+                      <div
+                        key={msg._id}
                         className="flex items-start gap-2.5 justify-start"
                       >
                         <div className="h-7 w-7 rounded-lg bg-gold/10 border border-gold/20 flex items-center justify-center text-gold shrink-0 mt-0.5">
                           <Brain className="h-3.5 w-3.5" />
                         </div>
-                        <div className="max-w-[80%] rounded-2xl px-4 py-3 text-xs leading-relaxed shadow-sm bg-red-950/20 border border-red-500/20 text-red-200 rounded-tl-none font-medium">
-                          <div className="flex items-center gap-1.5 font-bold mb-1 text-red-400">
-                            <AlertCircle className="h-4 w-4 shrink-0" />
-                            <span>Analysis Failed</span>
+
+                        <div className="max-w-[85%] md:max-w-[70%] rounded-2xl px-5 py-4 text-xs leading-relaxed shadow-lg bg-navy-light border border-gold/20 rounded-tl-none space-y-4">
+                          <div className="flex items-start justify-between border-b border-gold/10 pb-2">
+                            <div>
+                              <span className="text-[9px] bg-gold/10 text-gold border border-gold/20 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">
+                                Visual Food Estimate
+                              </span>
+                              <h4 className="text-sm font-black text-snow mt-1.5">{analysis.foodName}</h4>
+                              <p className="text-[10px] text-snow-dim mt-0.5 font-medium">
+                                Est. Serving: <span className="text-gold font-bold">{analysis.servingSize}</span>
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              {hasSpeechSyn && (
+                                <SpeakerControls messageId={msg._id} text={speechText} />
+                              )}
+                              <div className="text-[9px] font-bold text-snow-dim bg-navy/40 px-2 py-1 rounded border border-gold/5 uppercase tracking-wider">
+                                {Math.round(confidence * 100)}% Match
+                              </div>
+                            </div>
                           </div>
-                          <p>{analysis.message || "I couldn't confidently identify any food items in this photo. Please ensure it's clear, well-lit, and contains a visible meal."}</p>
+
+                          <div className="text-[10px] text-gold/80 bg-gold/5 border border-gold/10 px-3 py-2 rounded-lg leading-snug">
+                            <strong>* ESTIMATE ONLY:</strong> Calories/macros are visually calculated guesses.
+                          </div>
+
+                          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-center bg-navy/30 p-3 rounded-xl border border-gold/5">
+                            <div>
+                              <p className="text-[9px] font-bold text-snow-dim uppercase tracking-wider">Calories</p>
+                              <p className="text-sm font-black text-gold mt-0.5">{analysis.calories} kcal</p>
+                            </div>
+                            <div className="border-l border-gold/10">
+                              <p className="text-[9px] font-bold text-snow-dim uppercase tracking-wider">Protein</p>
+                              <p className="text-sm font-black text-snow mt-0.5">{analysis.protein}g</p>
+                            </div>
+                            <div className="border-l border-gold/10">
+                              <p className="text-[9px] font-bold text-snow-dim uppercase tracking-wider">Carbs</p>
+                              <p className="text-sm font-black text-snow mt-0.5">{analysis.carbs}g</p>
+                            </div>
+                            <div className="border-l border-gold/10">
+                              <p className="text-[9px] font-bold text-snow-dim uppercase tracking-wider">Fat</p>
+                              <p className="text-sm font-black text-snow mt-0.5">{analysis.fat}g</p>
+                            </div>
+                          </div>
+
+                          <div className="flex justify-end pt-1">
+                            {hasLog ? (
+                              <div className="flex items-center gap-1.5 bg-green-500/10 border border-green-500/20 text-green-400 py-1.5 px-4 rounded-xl text-[10px] font-bold shadow-md">
+                                <Check className="h-3.5 w-3.5" />
+                                <span>Logged to Calorie Counter</span>
+                              </div>
+                            ) : (
+                              <button
+                                onClick={() => handleLogToTracker(msg._id, analysis)}
+                                className="flex items-center gap-1.5 bg-gold hover:bg-gold-hover text-navy text-[10px] font-extrabold py-2 px-4 rounded-xl shadow-lg transition-colors"
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                                <span>Log to Tracker</span>
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
                     );
                   }
 
                   return (
-                    <div 
-                      key={msg._id} 
-                      className="flex items-start gap-2.5 justify-start"
+                    <div
+                      key={msg._id}
+                      className={`flex items-start gap-2.5 ${isUser ? 'justify-end' : 'justify-start'}`}
                     >
-                      <div className="h-7 w-7 rounded-lg bg-gold/10 border border-gold/20 flex items-center justify-center text-gold shrink-0 mt-0.5">
-                        <Brain className="h-3.5 w-3.5" />
-                      </div>
-                      
-                      <div className="max-w-[85%] md:max-w-[70%] rounded-2xl px-5 py-4 text-xs leading-relaxed shadow-lg bg-navy-light border border-gold/20 rounded-tl-none space-y-4">
-                        <div className="flex items-start justify-between border-b border-gold/10 pb-2">
-                          <div>
-                            <span className="text-[9px] bg-gold/10 text-gold border border-gold/20 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">
-                              Visual Food Estimate
-                            </span>
-                            <h4 className="text-sm font-black text-snow mt-1.5">{analysis.foodName}</h4>
-                            <p className="text-[10px] text-snow-dim mt-0.5 font-medium">
-                              Est. Serving: <span className="text-gold font-bold">{analysis.servingSize}</span>
-                            </p>
-                          </div>
-                          <div className="text-[9px] font-bold text-snow-dim bg-navy/40 px-2 py-1 rounded border border-gold/5 shrink-0 uppercase tracking-wider">
-                            {Math.round(confidence * 100)}% Match
-                          </div>
+                      {/* Coach avatar */}
+                      {!isUser && (
+                        <div className="h-7 w-7 rounded-lg bg-gold/10 border border-gold/20 flex items-center justify-center text-gold shrink-0 mt-0.5">
+                          <Brain className="h-3.5 w-3.5" />
                         </div>
+                      )}
 
-                        <div className="text-[10px] text-gold/80 bg-gold/5 border border-gold/10 px-3 py-2 rounded-lg leading-snug">
-                          <strong>* ESTIMATE ONLY:</strong> Calories/macros are visually calculated guesses.
-                        </div>
-
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-center bg-navy/30 p-3 rounded-xl border border-gold/5">
-                          <div>
-                            <p className="text-[9px] font-bold text-snow-dim uppercase tracking-wider">Calories</p>
-                            <p className="text-sm font-black text-gold mt-0.5">{analysis.calories} kcal</p>
-                          </div>
-                          <div className="border-l border-gold/10">
-                            <p className="text-[9px] font-bold text-snow-dim uppercase tracking-wider">Protein</p>
-                            <p className="text-sm font-black text-snow mt-0.5">{analysis.protein}g</p>
-                          </div>
-                          <div className="border-l border-gold/10">
-                            <p className="text-[9px] font-bold text-snow-dim uppercase tracking-wider">Carbs</p>
-                            <p className="text-sm font-black text-snow mt-0.5">{analysis.carbs}g</p>
-                          </div>
-                          <div className="border-l border-gold/10">
-                            <p className="text-[9px] font-bold text-snow-dim uppercase tracking-wider">Fat</p>
-                            <p className="text-sm font-black text-snow mt-0.5">{analysis.fat}g</p>
-                          </div>
-                        </div>
-
-                        <div className="flex justify-end pt-1">
-                          {hasLog ? (
-                            <div className="flex items-center gap-1.5 bg-green-500/10 border border-green-500/20 text-green-400 py-1.5 px-4 rounded-xl text-[10px] font-bold shadow-md">
-                              <Check className="h-3.5 w-3.5" />
-                              <span>Logged to Calorie Counter</span>
-                            </div>
+                      <div className="flex items-start gap-2 max-w-[80%]">
+                        <div className={`rounded-2xl px-4 py-3 text-xs leading-relaxed shadow-sm
+                        ${isUser
+                            ? 'bg-gold text-navy font-bold rounded-tr-none'
+                            : 'bg-navy-light border border-gold/10 text-snow font-medium rounded-tl-none'
+                          }`}
+                        >
+                          {isUser ? (
+                            msg.mediaData ? (
+                              <div className="space-y-1">
+                                <img
+                                  src={msg.mediaData}
+                                  alt="Uploaded Food"
+                                  className="max-w-[180px] max-h-[180px] object-cover rounded-xl border border-navy/20 shadow-md"
+                                />
+                                <p className="text-[9px] text-navy/60 text-right mt-1 font-bold">Food Photo</p>
+                              </div>
+                            ) : (
+                              msg.content
+                            )
                           ) : (
-                            <button
-                              onClick={() => handleLogToTracker(msg._id, analysis)}
-                              className="flex items-center gap-1.5 bg-gold hover:bg-gold-hover text-navy text-[10px] font-extrabold py-2 px-4 rounded-xl shadow-lg transition-colors"
+                            <ReactMarkdown
+                              components={{
+                                p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+                                ul: ({ children }) => <ul className="list-disc pl-4 mb-2 space-y-1">{children}</ul>,
+                                ol: ({ children }) => <ol className="list-decimal pl-4 mb-2 space-y-1">{children}</ol>,
+                                li: ({ children }) => <li className="mb-0.5">{children}</li>,
+                                strong: ({ children }) => <strong className="font-bold text-gold">{children}</strong>,
+                                a: ({ href, children }) => <a href={href} className="text-gold underline hover:text-gold-hover" target="_blank" rel="noopener noreferrer">{children}</a>,
+                                code: ({ children }) => <code className="bg-navy px-1.5 py-0.5 rounded font-mono text-[11px] text-gold">{children}</code>
+                              }}
                             >
-                              <Plus className="h-3.5 w-3.5" />
-                              <span>Log to Tracker</span>
-                            </button>
+                              {msg.content}
+                            </ReactMarkdown>
                           )}
                         </div>
-                      </div>
-                    </div>
-                  );
-                }
-
-                return (
-                  <div 
-                    key={msg._id} 
-                    className={`flex items-start gap-2.5 ${isUser ? 'justify-end' : 'justify-start'}`}
-                  >
-                    {/* Coach avatar */}
-                    {!isUser && (
-                      <div className="h-7 w-7 rounded-lg bg-gold/10 border border-gold/20 flex items-center justify-center text-gold shrink-0 mt-0.5">
-                        <Brain className="h-3.5 w-3.5" />
-                      </div>
-                    )}
-
-                    <div className={`max-w-[80%] rounded-2xl px-4 py-3 text-xs leading-relaxed shadow-sm
-                      ${isUser 
-                        ? 'bg-gold text-navy font-bold rounded-tr-none' 
-                        : 'bg-navy-light border border-gold/10 text-snow font-medium rounded-tl-none'
-                      }`}
-                    >
-                      {isUser ? (
-                        msg.mediaData ? (
-                          <div className="space-y-1">
-                            <img 
-                              src={msg.mediaData} 
-                              alt="Uploaded Food" 
-                              className="max-w-[180px] max-h-[180px] object-cover rounded-xl border border-navy/20 shadow-md"
-                            />
-                            <p className="text-[9px] text-navy/60 text-right mt-1 font-bold">Food Photo</p>
+                        {!isUser && hasSpeechSyn && (
+                          <div className="self-center shrink-0">
+                            <SpeakerControls messageId={msg._id} text={msg.content} />
                           </div>
-                        ) : (
-                          msg.content
-                        )
-                      ) : (
-                        <ReactMarkdown
-                          components={{
-                            p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
-                            ul: ({ children }) => <ul className="list-disc pl-4 mb-2 space-y-1">{children}</ul>,
-                            ol: ({ children }) => <ol className="list-decimal pl-4 mb-2 space-y-1">{children}</ol>,
-                            li: ({ children }) => <li className="mb-0.5">{children}</li>,
-                            strong: ({ children }) => <strong className="font-bold text-gold">{children}</strong>,
-                            a: ({ href, children }) => <a href={href} className="text-gold underline hover:text-gold-hover" target="_blank" rel="noopener noreferrer">{children}</a>,
-                            code: ({ children }) => <code className="bg-navy px-1.5 py-0.5 rounded font-mono text-[11px] text-gold">{children}</code>
-                          }}
-                        >
-                          {msg.content}
-                        </ReactMarkdown>
+                        )}
+                      </div>
+
+                      {/* User avatar */}
+                      {isUser && (
+                        <div className="h-7 w-7 rounded-lg bg-gold/15 border border-gold/35 flex items-center justify-center text-gold shrink-0 mt-0.5">
+                          <User className="h-3.5 w-3.5" />
+                        </div>
                       )}
                     </div>
+                  );
+                })}
 
-                    {/* User avatar */}
-                    {isUser && (
-                      <div className="h-7 w-7 rounded-lg bg-gold/15 border border-gold/35 flex items-center justify-center text-gold shrink-0 mt-0.5">
-                        <User className="h-3.5 w-3.5" />
-                      </div>
-                    )}
+                {sendingMessage && (
+                  <div className="flex items-start gap-2.5 justify-start">
+                    <div className="h-7 w-7 rounded-lg bg-gold/10 border border-gold/20 flex items-center justify-center text-gold shrink-0 mt-0.5">
+                      <Brain className="h-3.5 w-3.5" />
+                    </div>
+                    <div className="bg-navy-light border border-gold/10 text-snow-dim font-medium rounded-2xl rounded-tl-none px-4 py-3 text-xs flex items-center gap-2 shadow-sm">
+                      <span className="h-2 w-2 rounded-full bg-gold animate-bounce" style={{ animationDelay: '0ms' }}></span>
+                      <span className="h-2 w-2 rounded-full bg-gold animate-bounce" style={{ animationDelay: '150ms' }}></span>
+                      <span className="h-2 w-2 rounded-full bg-gold animate-bounce" style={{ animationDelay: '300ms' }}></span>
+                      {analyzingImage && <span className="ml-1 text-[10px]">Analyzing food photo...</span>}
+                    </div>
                   </div>
-                );
-              })}
+                )}
+                <div ref={chatEndRef} />
+              </>
+            )}
+          </div>
 
-              {sendingMessage && (
-                <div className="flex items-start gap-2.5 justify-start">
-                  <div className="h-7 w-7 rounded-lg bg-gold/10 border border-gold/20 flex items-center justify-center text-gold shrink-0 mt-0.5">
-                    <Brain className="h-3.5 w-3.5" />
-                  </div>
-                  <div className="bg-navy-light border border-gold/10 text-snow-dim font-medium rounded-2xl rounded-tl-none px-4 py-3 text-xs flex items-center gap-2 shadow-sm">
-                    <span className="h-2 w-2 rounded-full bg-gold animate-bounce" style={{ animationDelay: '0ms' }}></span>
-                    <span className="h-2 w-2 rounded-full bg-gold animate-bounce" style={{ animationDelay: '150ms' }}></span>
-                    <span className="h-2 w-2 rounded-full bg-gold animate-bounce" style={{ animationDelay: '300ms' }}></span>
-                    {analyzingImage && <span className="ml-1 text-[10px]">Analyzing food photo...</span>}
-                  </div>
-                </div>
-              )}
-              <div ref={chatEndRef} />
-            </>
+          {/* Active Speech / Listening status bars */}
+          {micState === 'listening' && (
+            <div className="px-4 py-2.5 bg-red-500/10 border-t border-red-500/20 flex items-center justify-between text-xs text-red-200">
+              <div className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-red-500 animate-ping"></span>
+                <span className="font-bold text-red-400">Listening...</span>
+              </div>
+              {/* Bouncing audio waveform */}
+              <div className="flex items-end gap-[3px] h-3.5 pr-2">
+                {[1, 2, 3, 4, 5].map((bar) => (
+                  <motion.div
+                    key={bar}
+                    className="w-[2px] bg-red-400 rounded-full"
+                    animate={{ height: ["20%", "100%", "20%"] }}
+                    transition={{
+                      repeat: Infinity,
+                      duration: 0.4 + bar * 0.1,
+                      ease: "easeInOut",
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
           )}
-        </div>
 
-        {/* Input Text Form */}
-        <form onSubmit={handleSendMessage} className="p-4 border-t border-gold/10 bg-navy-light/10 flex gap-2 items-center">
-          <input
-            type="file"
-            accept="image/*"
-            id="food-photo-upload"
-            className="hidden"
-            onChange={handleImageUpload}
-            disabled={sendingMessage || loadingChat}
-          />
-          <label
-            htmlFor="food-photo-upload"
-            className={`p-3 bg-navy-light/45 hover:bg-navy-light/75 text-gold border border-gold/10 hover:border-gold/25 rounded-xl transition-all flex items-center justify-center shrink-0 cursor-pointer shadow-lg shadow-gold/5 hover:scale-105 active:scale-95 ${
-              (sendingMessage || loadingChat) ? 'opacity-50 pointer-events-none' : ''
-            }`}
-            title="Upload food photo for analysis"
-          >
-            <Camera className="h-4 w-4" />
-          </label>
-          <input
-            type="text"
-            placeholder="Type your message to the coach..."
-            value={inputMessage}
-            onChange={(e) => setInputMessage(e.target.value)}
-            disabled={sendingMessage || loadingChat}
-            className="flex-1 glass-input px-4 py-3 rounded-xl text-snow text-xs focus:outline-none disabled:opacity-50"
-          />
-          <button
-            type="submit"
-            disabled={!inputMessage.trim() || sendingMessage || loadingChat}
-            className="p-3 bg-gold hover:bg-gold-hover text-navy rounded-xl transition-colors disabled:opacity-50 flex items-center justify-center shrink-0 shadow-lg shadow-gold/5"
-          >
-            <Send className="h-4 w-4" />
-          </button>
-        </form>
-      </div>
-
-      {/* Clear History Custom Modal */}
-      <AnimatePresence>
-        {showClearConfirm && (
-          <div className="fixed inset-0 bg-navy/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-sm glass-panel p-6 rounded-2xl relative border border-gold/25 space-y-4"
-            >
-              <button
-                onClick={() => setShowClearConfirm(false)}
-                className="absolute top-4 right-4 text-snow-dim hover:text-snow"
-              >
-                <X className="h-5 w-5" />
-              </button>
-              
-              <h3 className="text-lg font-bold text-snow">Clear Chat History</h3>
-              <p className="text-xs text-snow-dim">Are you sure you want to clear your conversation history? This action cannot be undone.</p>
-
-              <div className="flex justify-end gap-2 pt-2">
+          {speakingMessageId && (
+            <div className="px-4 py-2 bg-gold/10 border-t border-gold/15 flex items-center justify-between text-[11px] text-snow">
+              <div className="flex items-center gap-2">
+                <Equalizer />
+                <span className="font-semibold text-gold animate-pulse">
+                  {isSpeechPaused ? 'AI speech paused...' : 'AI is speaking...'}
+                </span>
+              </div>
+              <div className="flex items-center gap-1">
+                {isSpeechPaused ? (
+                  <button
+                    type="button"
+                    onClick={resumeSpeech}
+                    className="p-1 text-gold hover:text-gold-hover hover:bg-gold/10 rounded animate-none"
+                    title="Resume voice playback"
+                    aria-label="Resume voice playback"
+                  >
+                    <Play className="h-3.5 w-3.5" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={pauseSpeech}
+                    className="p-1 text-gold hover:text-gold-hover hover:bg-gold/10 rounded animate-none"
+                    title="Pause voice playback"
+                    aria-label="Pause voice playback"
+                  >
+                    <Pause className="h-3.5 w-3.5" />
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => setShowClearConfirm(false)}
-                  className="px-4 py-2 bg-navy-light/45 text-snow-dim rounded-xl hover:bg-navy-light/65 text-xs font-semibold"
+                  onClick={stopSpeech}
+                  className="p-1 text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded animate-none"
+                  title="Stop voice playback"
+                  aria-label="Stop voice playback"
                 >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    setShowClearConfirm(false);
-                    await executeClearHistory();
-                  }}
-                  className="px-4 py-2 bg-red-950/20 border border-red-500/20 hover:border-red-500/50 text-red-400 hover:text-red-300 hover:bg-red-950/40 font-bold rounded-xl text-xs transition-all"
-                >
-                  Clear History
+                  <Square className="h-3.5 w-3.5" />
                 </button>
               </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+            </div>
+          )}
+
+          {/* Input Text Form */}
+          <form onSubmit={handleSendMessage} className="p-4 border-t border-gold/10 bg-navy-light/10 flex gap-2 items-center">
+            <input
+              type="file"
+              accept="image/*"
+              id="food-photo-upload"
+              className="hidden"
+              onChange={handleImageUpload}
+              disabled={sendingMessage || loadingChat}
+            />
+            <label
+              htmlFor="food-photo-upload"
+              className={`p-3 bg-navy-light/45 hover:bg-navy-light/75 text-gold border border-gold/10 hover:border-gold/25 rounded-xl transition-all flex items-center justify-center shrink-0 cursor-pointer shadow-lg shadow-gold/5 hover:scale-105 active:scale-95 ${(sendingMessage || loadingChat) ? 'opacity-50 pointer-events-none' : ''
+                }`}
+              title="Upload food photo for analysis"
+            >
+              <Camera className="h-4 w-4" />
+            </label>
+
+            {hasSpeechRec ? (
+              <button
+                type="button"
+                onClick={handleMicClick}
+                disabled={sendingMessage || loadingChat}
+                className={`p-3 rounded-xl border transition-all flex items-center justify-center shrink-0 shadow-lg hover:scale-105 active:scale-95 relative ${micState === 'listening'
+                    ? 'bg-red-500/20 text-red-500 border-red-500/35 animate-pulse'
+                    : micState === 'processing'
+                      ? 'bg-gold/20 text-gold border-gold/35 cursor-wait'
+                      : 'bg-navy-light/45 hover:bg-navy-light/75 text-gold border border-gold/10 hover:border-gold/25'
+                  } ${(sendingMessage || loadingChat) ? 'opacity-50 pointer-events-none' : ''}`}
+                title={
+                  micState === 'listening'
+                    ? 'Stop listening'
+                    : micState === 'processing'
+                      ? 'Processing speech...'
+                      : 'Start voice input (Speech-to-Text)'
+                }
+                aria-label="Microphone input"
+              >
+                {micState === 'listening' ? (
+                  <div className="relative">
+                    <span className="absolute -top-1 -right-1 flex h-2 w-2">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+                    </span>
+                    <Mic className="h-4 w-4" />
+                  </div>
+                ) : micState === 'processing' ? (
+                  <RefreshCw className="h-4 w-4 animate-spin text-gold" />
+                ) : (
+                  <Mic className="h-4 w-4" />
+                )}
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={true}
+                className="p-3 bg-navy-light/25 text-snow-dim/45 border border-gold/5 rounded-xl flex items-center justify-center shrink-0 cursor-not-allowed"
+                title="Voice input is not supported in this browser."
+                aria-label="Voice input not supported"
+              >
+                <MicOff className="h-4 w-4" />
+              </button>
+            )}
+
+            <input
+              type="text"
+              placeholder={
+                !hasSpeechRec
+                  ? "Type your message (Voice input unsupported)..."
+                  : micState === 'listening'
+                    ? "Listening..."
+                    : "Type your message to the coach..."
+              }
+              value={inputMessage}
+              onChange={(e) => setInputMessage(e.target.value)}
+              disabled={sendingMessage || loadingChat}
+              className="flex-1 glass-input px-4 py-3 rounded-xl text-snow text-xs focus:outline-none disabled:opacity-50"
+            />
+            <button
+              type="submit"
+              disabled={!inputMessage.trim() || sendingMessage || loadingChat}
+              className="p-3 bg-gold hover:bg-gold-hover text-navy rounded-xl transition-colors disabled:opacity-50 flex items-center justify-center shrink-0 shadow-lg shadow-gold/5"
+            >
+              <Send className="h-4 w-4" />
+            </button>
+          </form>
+        </div>
+
+        {/* Clear History Custom Modal */}
+        <AnimatePresence>
+          {showClearConfirm && (
+            <div className="fixed inset-0 bg-navy/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                className="w-full max-w-sm glass-panel p-6 rounded-2xl relative border border-gold/25 space-y-4"
+              >
+                <button
+                  onClick={() => setShowClearConfirm(false)}
+                  className="absolute top-4 right-4 text-snow-dim hover:text-snow"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+
+                <h3 className="text-lg font-bold text-snow">Clear Chat History</h3>
+                <p className="text-xs text-snow-dim">Are you sure you want to clear your conversation history? This action cannot be undone.</p>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowClearConfirm(false)}
+                    className="px-4 py-2 bg-navy-light/45 text-snow-dim rounded-xl hover:bg-navy-light/65 text-xs font-semibold"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setShowClearConfirm(false);
+                      await executeClearHistory();
+                    }}
+                    className="px-4 py-2 bg-red-950/20 border border-red-500/20 hover:border-red-500/50 text-red-400 hover:text-red-300 hover:bg-red-950/40 font-bold rounded-xl text-xs transition-all"
+                  >
+                    Clear History
+                  </button>
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>
+
+        {/* Delete Conversation Custom Confirmation Modal */}
+        <AnimatePresence>
+          {showDeleteConfirm && (
+            <div className="fixed inset-0 bg-navy/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                className="w-full max-w-sm glass-panel p-6 rounded-2xl relative border border-gold/25 space-y-4"
+              >
+                <button
+                  onClick={() => setShowDeleteConfirm(false)}
+                  className="absolute top-4 right-4 text-snow-dim hover:text-snow cursor-pointer"
+                  aria-label="Close"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+
+                <h3 className="text-lg font-bold text-snow">Delete this conversation?</h3>
+                <p className="text-xs text-snow-dim">This action cannot be undone. All messages in this chat will be permanently removed.</p>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowDeleteConfirm(false)}
+                    className="px-4 py-2 bg-navy-light/45 text-snow-dim rounded-xl hover:bg-navy-light/65 text-xs font-semibold cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={executeDeleteConversation}
+                    className="px-4 py-2 bg-red-950/20 border border-red-500/20 hover:border-red-500/50 text-red-400 hover:text-red-300 hover:bg-red-950/40 font-bold rounded-xl text-xs transition-all cursor-pointer"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>
+      </div>
     </div>
   );
 }

@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Mail, Lock, Dumbbell, AlertCircle, ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { Mail, Lock, Dumbbell, AlertCircle, ArrowRight, Eye, EyeOff, CheckCircle, RefreshCw, Loader2 } from 'lucide-react';
 import loginBg from '../assets/login-bg.png';
 import { GoogleLogin } from '@react-oauth/google';
+import * as authService from '../services/authService';
 
 const Signup = () => {
   const [email, setEmail] = useState('');
@@ -18,6 +19,9 @@ const Signup = () => {
   const [confirmPasswordError, setConfirmPasswordError] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [registered, setRegistered] = useState(false);
+  const [registeredEmail, setRegisteredEmail] = useState('');
+  const [resendStatus, setResendStatus] = useState('idle');
 
   const { register, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
@@ -158,8 +162,8 @@ const Signup = () => {
     setLoading(true);
     try {
       await register(email, password);
-      // New users go to the onboarding flow
-      navigate('/onboard');
+      setRegisteredEmail(email);
+      setRegistered(true);
     } catch (err) {
       setError(err || 'Registration failed. Try again.');
     } finally {
@@ -167,10 +171,85 @@ const Signup = () => {
     }
   };
 
+  const handleResendEmail = async () => {
+    setResendStatus('sending');
+    try {
+      await authService.resendVerification(registeredEmail);
+      setResendStatus('sent');
+    } catch {
+      setResendStatus('idle');
+    }
+  };
+
   const pwdState = getPasswordState(password);
   const strength = getPasswordStrength(password);
 
   return (
+    <>
+    {/* ── Registered: "Check your inbox" state ──────────────────────── */}
+    {registered && (
+      <div className="min-h-screen bg-[#080b12] flex items-center justify-center">
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+          className="w-full max-w-md mx-4 glass-card rounded-2xl p-10 text-center"
+        >
+          <motion.div
+            animate={{ y: [0, -6, 0] }}
+            transition={{ repeat: Infinity, duration: 3, ease: 'easeInOut' }}
+            className="inline-flex p-4 bg-gold/10 rounded-full border border-gold/20 text-gold mb-6"
+          >
+            <Mail className="h-12 w-12" />
+          </motion.div>
+          <h1 className="text-2xl font-extrabold text-snow mb-3">Verify your email</h1>
+          <p className="text-snow-dim text-sm leading-relaxed mb-2">
+            We've sent a verification link to
+          </p>
+          <p className="text-gold font-semibold text-sm mb-6">{registeredEmail}</p>
+          <p className="text-snow-dim text-sm leading-relaxed mb-8">
+            Click the link in the email to activate your account. The link expires in 24 hours.
+          </p>
+          <div className="h-px bg-white/10 mb-6" />
+          <AnimatePresence mode="wait">
+            {resendStatus === 'sent' ? (
+              <motion.div
+                key="sent"
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="flex items-center justify-center gap-2 text-green-400 text-sm font-medium"
+              >
+                <CheckCircle className="h-5 w-5" />
+                Verification email resent!
+              </motion.div>
+            ) : (
+              <motion.button
+                key="resend"
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                onClick={handleResendEmail}
+                disabled={resendStatus === 'sending'}
+                className="w-full flex items-center justify-center gap-2 py-3 rounded-lg border border-white/10 text-snow-dim hover:text-snow hover:border-white/20 text-sm transition-colors disabled:opacity-60"
+              >
+                {resendStatus === 'sending'
+                  ? <Loader2 className="h-4 w-4 animate-spin" />
+                  : <RefreshCw className="h-4 w-4" />}
+                Resend verification email
+              </motion.button>
+            )}
+          </AnimatePresence>
+          <p className="text-snow-dim text-xs mt-6">
+            Already verified?{' '}
+            <Link to="/login" className="text-gold hover:text-gold-hover font-semibold underline transition-colors">
+              Sign In
+            </Link>
+          </p>
+        </motion.div>
+      </div>
+    )}
+
+    {/* ── Normal signup form ─────────────────────────────────────────── */}
+    {!registered && (
     <div className="min-h-screen bg-[#080b12] flex items-center justify-center">
       {/* Responsive image frame — inset on desktop, full-bleed dimmed on mobile */}
       <div className="relative overflow-hidden w-full min-h-screen flex items-center justify-center px-4 py-12 md:w-[92vw] md:min-h-0 md:h-[92vh] md:rounded-2xl md:p-0">
@@ -450,6 +529,8 @@ const Signup = () => {
         </div>
       </div>
     </div>
+    )}
+    </>
   );
 };
 

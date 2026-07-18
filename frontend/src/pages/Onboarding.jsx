@@ -2,8 +2,39 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { motion, AnimatePresence } from 'framer-motion';
-import { User, Activity, Flame, ChevronRight, ChevronLeft, Award, Apple, AlertCircle } from 'lucide-react';
+import { User, Activity, Flame, ChevronRight, ChevronLeft, Award, Apple, AlertCircle, Plus, Search, X } from 'lucide-react';
 import api from '../services/api';
+
+const CONDITION_CATEGORIES = {
+  'Metabolic': [
+    { key: 'type_2_diabetes', label: 'Type 2 Diabetes' },
+    { key: 'prediabetes', label: 'Prediabetes' },
+    { key: 'chronic_kidney_disease', label: 'Chronic Kidney Disease' }
+  ],
+  'Heart Health': [
+    { key: 'hypertension', label: 'Hypertension' },
+    { key: 'high_cholesterol', label: 'High Cholesterol' }
+  ],
+  'Digestive': [
+    { key: 'ibs', label: 'IBS (Irritable Bowel)' },
+    { key: 'celiac_disease', label: 'Celiac Disease' },
+    { key: 'lactose_intolerance', label: 'Lactose Intolerance' }
+  ],
+  'Hormonal': [
+    { key: 'pcos', label: 'PCOS' }
+  ],
+  'Joint Health': [
+    { key: 'gout', label: 'Gout' }
+  ],
+  'Allergies': [
+    { key: 'nut_allergy', label: 'Nut Allergy' },
+    { key: 'egg_allergy', label: 'Egg Allergy' },
+    { key: 'seafood_allergy', label: 'Seafood Allergy' }
+  ],
+  'Other': [
+    { key: 'other', label: 'Other / Not Listed' }
+  ]
+};
 import { validateWeightVal, validateAgeVal, validateHeightVal } from '../utils/validation';
 
 const Onboarding = () => {
@@ -21,8 +52,76 @@ const Onboarding = () => {
     activityLevel: 'moderately_active',
     fitnessGoal: 'fat_loss',
     dietPreference: 'non-veg',
-    experienceLevel: 'beginner'
+    experienceLevel: 'beginner',
+    includeSupplements: true,
+    medicalConditions: [],
+    restDaysCount: 2,
+    preferredRestDays: ['Saturday', 'Sunday'],
+    hasSetRestDays: false
   });
+  
+  const [showModal, setShowModal] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [customCondition, setCustomCondition] = useState('');
+
+  const getConditionLabel = (key) => {
+    const list = {
+      type_2_diabetes: 'Type 2 Diabetes',
+      prediabetes: 'Prediabetes',
+      hypertension: 'Hypertension',
+      high_cholesterol: 'High Cholesterol',
+      ibs: 'IBS',
+      celiac_disease: 'Celiac Disease',
+      lactose_intolerance: 'Lactose Intolerance',
+      pcos: 'PCOS',
+      gout: 'Gout',
+      nut_allergy: 'Nut Allergy',
+      egg_allergy: 'Egg Allergy',
+      seafood_allergy: 'Seafood Allergy',
+      chronic_kidney_disease: 'Chronic Kidney Disease'
+    };
+    return list[key] || key;
+  };
+
+  const handleRemoveCondition = (key) => {
+    setFormData(prev => ({
+      ...prev,
+      medicalConditions: prev.medicalConditions.filter(c => c !== key)
+    }));
+  };
+
+  const handleRestDaysCountChange = (count) => {
+    setError('');
+    setFormData(prev => {
+      const newPreferred = prev.preferredRestDays.slice(0, count);
+      return {
+        ...prev,
+        restDaysCount: count,
+        preferredRestDays: newPreferred
+      };
+    });
+  };
+
+  const handleToggleRestDay = (day) => {
+    setError('');
+    setFormData(prev => {
+      const isSelected = prev.preferredRestDays.includes(day);
+      if (isSelected) {
+        return {
+          ...prev,
+          preferredRestDays: prev.preferredRestDays.filter(d => d !== day)
+        };
+      } else {
+        if (prev.preferredRestDays.length >= prev.restDaysCount) {
+          return prev;
+        }
+        return {
+          ...prev,
+          preferredRestDays: [...prev.preferredRestDays, day]
+        };
+      }
+    });
+  };
   
   const [nameError, setNameError] = useState('');
   const [ageError, setAgeError] = useState('');
@@ -85,6 +184,11 @@ const Onboarding = () => {
       const isHeightValid = validateHeight();
       const isWeightValid = validateWeight();
       isValid = isHeightValid && isWeightValid;
+    } else if (step === 3) {
+      if (formData.preferredRestDays.length !== formData.restDaysCount) {
+        setError(`Please select exactly ${formData.restDaysCount} rest day${formData.restDaysCount > 1 ? 's' : ''}.`);
+        return;
+      }
     }
     
     if (!isValid) return;
@@ -107,8 +211,9 @@ const Onboarding = () => {
     const isAgeValid = validateAge();
     const isHeightValid = validateHeight();
     const isWeightValid = validateWeight();
+    const isRestDaysValid = formData.preferredRestDays.length === formData.restDaysCount;
     
-    if (!isNameValid || !isAgeValid || !isHeightValid || !isWeightValid) {
+    if (!isNameValid || !isAgeValid || !isHeightValid || !isWeightValid || !isRestDaysValid) {
       // Find the first step that has errors and go to it
       if (!isNameValid || !isAgeValid) {
         setDirection(-1);
@@ -116,6 +221,10 @@ const Onboarding = () => {
       } else if (!isHeightValid || !isWeightValid) {
         setDirection(-1);
         setStep(2);
+      } else if (!isRestDaysValid) {
+        setDirection(-1);
+        setStep(3);
+        setError(`Please select exactly ${formData.restDaysCount} rest day${formData.restDaysCount > 1 ? 's' : ''}.`);
       }
       return;
     }
@@ -411,6 +520,56 @@ const Onboarding = () => {
                     ))}
                   </div>
                 </div>
+
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim mb-2">Number of Rest Days</label>
+                  <div className="grid grid-cols-4 gap-3">
+                    {[1, 2, 3, 4].map((count) => (
+                      <button
+                        key={count}
+                        type="button"
+                        onClick={() => handleRestDaysCountChange(count)}
+                        className={`py-3 rounded-lg text-xs font-bold uppercase tracking-wider border transition-all ${
+                          formData.restDaysCount === count
+                            ? 'bg-gold border-gold text-navy shadow-md shadow-gold/10'
+                            : 'bg-navy-light/40 border-gold/10 hover:border-gold/30 text-snow-dim'
+                        }`}
+                      >
+                        {count} Day{count > 1 ? 's' : ''}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex justify-between items-center mb-2">
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim">
+                      Preferred Rest Days
+                    </label>
+                    <span className="text-xs text-gold font-bold">
+                      {formData.preferredRestDays.length} / {formData.restDaysCount} selected
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
+                    {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day) => {
+                      const isSelected = formData.preferredRestDays.includes(day);
+                      return (
+                        <button
+                          key={day}
+                          type="button"
+                          onClick={() => handleToggleRestDay(day)}
+                          className={`py-2 px-1 rounded-lg text-[10px] font-extrabold transition-all border text-center ${
+                            isSelected
+                              ? 'bg-gold/20 border-gold text-gold shadow-md shadow-gold/10'
+                              : 'bg-navy-light/40 border-gold/10 hover:border-gold/30 text-snow-dim'
+                          }`}
+                        >
+                          {day.substring(0, 3)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </motion.div>
             )}
 
@@ -470,6 +629,57 @@ const Onboarding = () => {
                     ))}
                   </div>
                 </div>
+
+                {/* Supplements Toggle option */}
+                <div className="flex items-center gap-3 bg-navy-light/20 p-4 rounded-xl border border-gold/10">
+                  <input
+                    type="checkbox"
+                    name="includeSupplements"
+                    id="includeSupplements"
+                    checked={formData.includeSupplements}
+                    onChange={(e) => setFormData(prev => ({ ...prev, includeSupplements: e.target.checked }))}
+                    className="w-4 h-4 rounded text-gold bg-navy border-gold/25 focus:ring-gold cursor-pointer"
+                  />
+                  <label htmlFor="includeSupplements" className="text-xs font-semibold text-snow cursor-pointer select-none">
+                    Include supplements (like whey protein) in meal suggestions
+                  </label>
+                </div>
+
+                {/* Medical Conditions Selector */}
+                <div className="space-y-3">
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim">
+                    Medical Conditions
+                  </label>
+                  <div className="flex flex-wrap gap-2 items-center p-4 bg-navy-light/20 rounded-xl border border-gold/10 min-h-[58px]">
+                    {formData.medicalConditions.length === 0 ? (
+                      <span className="text-xs text-snow-dim">No medical conditions selected</span>
+                    ) : (
+                      formData.medicalConditions.map(key => {
+                        const label = getConditionLabel(key);
+                        return (
+                          <span key={key} className="flex items-center gap-1.5 bg-gold/10 border border-gold/20 text-gold py-1 px-2.5 rounded-full text-xs font-semibold">
+                            {label}
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveCondition(key)}
+                              className="hover:text-snow text-gold-light/60 transition-colors"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </span>
+                        );
+                      })
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setShowModal(true)}
+                      className="flex items-center gap-1 bg-gold/20 hover:bg-gold/30 text-gold py-1 px-3 rounded-full text-xs font-bold transition-colors ml-auto cursor-pointer"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      {formData.medicalConditions.length === 0 ? 'Add Conditions' : 'Add More'}
+                    </button>
+                  </div>
+                </div>
               </motion.div>
             )}
           </AnimatePresence>
@@ -521,6 +731,136 @@ const Onboarding = () => {
           </div>
         </motion.div>
       </div>
+
+      {/* Searchable Modal for Medical Conditions */}
+      <AnimatePresence>
+        {showModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy/80 backdrop-blur-sm">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="glass-panel w-full max-w-lg rounded-2xl border border-gold/20 overflow-hidden flex flex-col max-h-[85vh] shadow-2xl"
+            >
+              {/* Modal Header */}
+              <div className="p-5 border-b border-gold/10 flex justify-between items-center bg-navy/55">
+                <div>
+                  <h3 className="text-lg font-bold text-snow">Select Medical Conditions</h3>
+                  <p className="text-xs text-snow-dim mt-0.5">Select all conditions that apply to you</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowModal(false)}
+                  className="p-1.5 rounded-lg bg-navy-light/50 border border-gold/10 text-snow-dim hover:text-snow transition-colors cursor-pointer"
+                >
+                  <X className="h-4.5 w-4.5" />
+                </button>
+              </div>
+
+              {/* Search Bar */}
+              <div className="p-4 border-b border-gold/10 bg-navy/20">
+                <div className="relative">
+                  <Search className="absolute left-3 inset-y-0 my-auto h-4 w-4 text-snow-dim" />
+                  <input
+                    type="text"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    placeholder="Search conditions (e.g. Diabetes, Allergy)..."
+                    className="w-full bg-navy-light/45 border border-gold/10 focus:border-gold/30 rounded-lg pl-9 pr-4 py-2 text-sm text-snow placeholder-snow-dim/60 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Conditions List */}
+              <div className="p-5 overflow-y-auto space-y-6 flex-1 max-h-[50vh]">
+                {Object.entries(CONDITION_CATEGORIES).map(([category, items]) => {
+                  const filteredItems = items.filter(item =>
+                    item.label.toLowerCase().includes(searchTerm.toLowerCase())
+                  );
+                  if (filteredItems.length === 0) return null;
+
+                  return (
+                    <div key={category} className="space-y-2">
+                      <h4 className="text-xs font-bold text-gold uppercase tracking-wider">{category}</h4>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {filteredItems.map(item => {
+                          const isSelected = item.key === 'other' ? false : formData.medicalConditions.includes(item.key);
+                          return (
+                            <div key={item.key} className="flex flex-col gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (item.key === 'other') return; // Handled by input below
+                                  setFormData(prev => {
+                                    const exists = prev.medicalConditions.includes(item.key);
+                                    const updated = exists
+                                      ? prev.medicalConditions.filter(c => c !== item.key)
+                                      : [...prev.medicalConditions, item.key];
+                                    return { ...prev, medicalConditions: updated };
+                                  });
+                                }}
+                                className={`flex items-center justify-between p-3 rounded-xl border text-left text-xs font-semibold transition-all cursor-pointer ${
+                                  isSelected
+                                    ? 'bg-gold/15 border-gold text-gold shadow-md shadow-gold/5'
+                                    : 'bg-navy-light/20 border-gold/10 hover:border-gold/35 text-snow-dim hover:text-snow'
+                                }`}
+                              >
+                                <span>{item.label}</span>
+                                {isSelected && (
+                                  <span className="w-1.5 h-1.5 rounded-full bg-gold animate-pulse"></span>
+                                )}
+                              </button>
+                              
+                              {item.key === 'other' && (
+                                <div className="flex gap-2 p-2 bg-navy-light/10 rounded-xl border border-gold/10">
+                                  <input
+                                    type="text"
+                                    placeholder="e.g. Thyroid, Asthma"
+                                    value={customCondition}
+                                    onChange={(e) => setCustomCondition(e.target.value)}
+                                    className="flex-1 bg-navy/60 border border-gold/15 focus:border-gold/35 rounded-lg px-3 py-1.5 text-xs text-snow focus:outline-none"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (customCondition.trim()) {
+                                        setFormData(prev => ({
+                                          ...prev,
+                                          medicalConditions: [...prev.medicalConditions, `other:${customCondition.trim()}`]
+                                        }));
+                                        setCustomCondition('');
+                                        setShowModal(false);
+                                      }
+                                    }}
+                                    className="bg-gold hover:bg-gold-hover text-navy font-bold px-3 py-1.5 rounded-lg text-xs transition-colors cursor-pointer"
+                                  >
+                                    Add
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Modal Footer */}
+              <div className="p-4 border-t border-gold/10 bg-navy/55 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setShowModal(false)}
+                  className="bg-gold hover:bg-gold-hover text-navy font-bold py-2.5 px-6 rounded-lg text-xs tracking-wider transition-colors shadow-lg cursor-pointer"
+                >
+                  Save Conditions
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

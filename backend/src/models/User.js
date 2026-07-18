@@ -24,6 +24,9 @@ const userSchema = new mongoose.Schema({
     enum: ['local', 'google'],
     default: 'local',
   },
+  isEmailVerified: { type: Boolean, default: false },
+  emailVerificationToken: { type: String },
+  emailVerificationExpires: { type: Date },
   isOnboarded: { type: Boolean, default: false },
   profile: {
     name: { type: String },
@@ -67,6 +70,22 @@ const userSchema = new mongoose.Schema({
     includeSupplements: {
       type: Boolean,
       default: true
+    },
+    medicalConditions: {
+      type: [String],
+      default: []
+    },
+    restDaysCount: {
+      type: Number,
+      default: 2
+    },
+    preferredRestDays: {
+      type: [String],
+      default: ['Saturday', 'Sunday']
+    },
+    hasSetRestDays: {
+      type: Boolean,
+      default: false
     }
   }
 }, { timestamps: true });

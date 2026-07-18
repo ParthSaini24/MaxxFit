@@ -12,7 +12,8 @@ const mealSchema = new mongoose.Schema({
   calories: { type: Number, required: true },
   protein: { type: Number, required: true },
   carbs: { type: Number, required: true },
-  fat: { type: Number, required: true }
+  fat: { type: Number, required: true },
+  fiber: { type: Number, required: true, default: 0 }
 }, { timestamps: true });
 
 module.exports = mongoose.model('Meal', mealSchema);

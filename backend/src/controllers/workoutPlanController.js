@@ -1,39 +1,116 @@
 const Exercise = require('../models/Exercise');
 const WorkoutPlan = require('../models/WorkoutPlan');
+const exerciseFilterService = require('../services/exerciseFilterService');
 
 // Weekly Split Generator Logic
 const generateSplit = (exercises, profile) => {
   const goal = profile.fitnessGoal || 'general_health';
   const exp = profile.experienceLevel || 'beginner';
 
-  const filterExercises = (muscleGroups, difficultyLevels) => {
-    return exercises.filter(e => 
-      muscleGroups.includes(e.muscleGroup) && 
-      difficultyLevels.includes(e.difficulty)
-    );
-  };
+  const restDaysCount = typeof profile.restDaysCount === 'number' ? profile.restDaysCount : 2;
+  const preferredRestDays = Array.isArray(profile.preferredRestDays) && profile.preferredRestDays.length > 0
+    ? profile.preferredRestDays
+    : ['Saturday', 'Sunday'];
 
-  let diffLevels = ['beginner'];
-  if (exp === 'intermediate') {
-    diffLevels = ['beginner', 'intermediate'];
-  } else if (exp === 'advanced') {
-    diffLevels = ['beginner', 'intermediate', 'advanced'];
+  const restDaysLower = preferredRestDays.map(d => d.toLowerCase());
+  const weekdays = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+
+  const workoutDays = weekdays.filter(d => !restDaysLower.includes(d));
+  const numWorkoutDays = workoutDays.length;
+
+  let workoutSequence = [];
+  if (numWorkoutDays === 3) {
+    if (goal === 'fat_loss') {
+      workoutSequence = ['Full Body Day', 'Cardio & Core Day', 'Full Body Day'];
+    } else {
+      workoutSequence = ['Push Day (Chest/Shoulders/Triceps)', 'Pull Day (Back/Biceps)', 'Leg Day (Quadriceps/Hamstrings/Core)'];
+    }
+  } else if (numWorkoutDays === 4) {
+    if (goal === 'fat_loss') {
+      workoutSequence = ['Upper Body Day', 'Lower Body Day', 'Cardio & Core Day', 'Full Body Day'];
+    } else {
+      workoutSequence = ['Upper Body Day', 'Lower Body Day', 'Upper Body Day', 'Lower Body Day'];
+    }
+  } else if (numWorkoutDays === 5) {
+    if (goal === 'fat_loss') {
+      workoutSequence = ['Push Day (Chest/Shoulders/Triceps)', 'Pull Day (Back/Biceps)', 'Leg Day (Quadriceps/Hamstrings/Core)', 'Cardio & Core Day', 'Full Body Day'];
+    } else {
+      workoutSequence = ['Push Day (Chest/Shoulders/Triceps)', 'Pull Day (Back/Biceps)', 'Leg Day (Quadriceps/Hamstrings/Core)', 'Upper Body Day', 'Lower Body Day'];
+    }
+  } else {
+    if (goal === 'fat_loss') {
+      workoutSequence = ['Push Day (Chest/Shoulders/Triceps)', 'Pull Day (Back/Biceps)', 'Leg Day (Quadriceps/Hamstrings/Core)', 'Push Day (Chest/Shoulders/Triceps)', 'Pull Day (Back/Biceps)', 'Cardio & Core Day'];
+    } else {
+      workoutSequence = ['Push Day (Chest/Shoulders/Triceps)', 'Pull Day (Back/Biceps)', 'Leg Day (Quadriceps/Hamstrings/Core)', 'Push Day (Chest/Shoulders/Triceps)', 'Pull Day (Back/Biceps)', 'Leg Day (Quadriceps/Hamstrings/Core)'];
+    }
   }
 
-  const adjustReps = (exercise) => {
-    if (goal === 'fat_loss') return '12-15';
-    if (goal === 'muscle_gain') return '8-10';
-    return exercise.repsGuidance;
-  };
+  const selectExercisesForDay = (type) => {
+    let chestCount = 0, backCount = 0, legsCount = 0, shouldersCount = 0, armsCount = 0, coreCount = 0, cardioCount = 0, tricepsCount = 0, bicepsCount = 0;
 
-  const pickExercises = (pool, count) => {
-    if (pool.length === 0) return [];
-    const shuffled = [...pool].sort(() => 0.5 - Math.random());
-    return shuffled.slice(0, count).map(ex => ({
-      exercise: ex._id,
-      sets: ex.setsGuidance,
-      reps: adjustReps(ex)
-    }));
+    if (type.startsWith('Full Body')) {
+      if (exp === 'beginner') {
+        chestCount = 1; backCount = 1; legsCount = 1; shouldersCount = 1; armsCount = 1;
+      } else if (exp === 'intermediate') {
+        chestCount = 1; backCount = 1; legsCount = 2; shouldersCount = 1; armsCount = 1; coreCount = 1;
+      } else {
+        chestCount = 1; backCount = 1; legsCount = 2; shouldersCount = 1; armsCount = 1; coreCount = 1;
+      }
+    } else if (type.startsWith('Upper Body')) {
+      if (exp === 'beginner') {
+        chestCount = 1; backCount = 1; shouldersCount = 1; armsCount = 1;
+      } else if (exp === 'intermediate') {
+        chestCount = 2; backCount = 2; shouldersCount = 1; armsCount = 1;
+      } else {
+        chestCount = 2; backCount = 2; shouldersCount = 1; armsCount = 1;
+      }
+    } else if (type.startsWith('Lower Body') || type.startsWith('Leg Day')) {
+      if (exp === 'beginner') {
+        legsCount = 3; coreCount = 1;
+      } else if (exp === 'intermediate') {
+        legsCount = 3; coreCount = 1;
+      } else {
+        legsCount = 4; coreCount = 2;
+      }
+    } else if (type.startsWith('Push Day')) {
+      if (exp === 'beginner') {
+        chestCount = 2; shouldersCount = 1; tricepsCount = 1;
+      } else if (exp === 'intermediate') {
+        chestCount = 2; shouldersCount = 2; tricepsCount = 1;
+      } else {
+        chestCount = 2; shouldersCount = 2; tricepsCount = 2;
+      }
+    } else if (type.startsWith('Pull Day')) {
+      if (exp === 'beginner') {
+        backCount = 2; bicepsCount = 2;
+      } else if (exp === 'intermediate') {
+        backCount = 3; bicepsCount = 2;
+      } else {
+        backCount = 4; bicepsCount = 2;
+      }
+    } else if (type.startsWith('Cardio & Core')) {
+      if (exp === 'beginner') {
+        cardioCount = 2; coreCount = 2;
+      } else if (exp === 'intermediate') {
+        cardioCount = 2; coreCount = 2;
+      } else {
+        cardioCount = 3; coreCount = 2;
+      }
+    }
+
+    const selectedList = [
+      ...exerciseFilterService.selectExercises(exercises, 'Chest', chestCount, exp, goal),
+      ...exerciseFilterService.selectExercises(exercises, 'Back', backCount, exp, goal),
+      ...exerciseFilterService.selectExercises(exercises, 'Legs', legsCount, exp, goal),
+      ...exerciseFilterService.selectExercises(exercises, 'Shoulders', shouldersCount, exp, goal),
+      ...exerciseFilterService.selectExercises(exercises, 'Cardio', cardioCount, exp, goal),
+      ...exerciseFilterService.selectExercises(exercises, 'Core', coreCount, exp, goal),
+      ...exerciseFilterService.selectExercises(exercises, 'Triceps', tricepsCount, exp, goal),
+      ...exerciseFilterService.selectExercises(exercises, 'Biceps', bicepsCount, exp, goal),
+      ...exerciseFilterService.selectExercises(exercises, 'Arms', armsCount, exp, goal)
+    ];
+
+    return selectedList;
   };
 
   const split = {
@@ -46,102 +123,17 @@ const generateSplit = (exercises, profile) => {
     sunday: { type: 'Rest', exercises: [] }
   };
 
-  if (exp === 'beginner') {
-    const selectBeginnerFullBody = () => {
-      const chest = pickExercises(filterExercises(['Chest'], diffLevels), 1);
-      const back = pickExercises(filterExercises(['Back'], diffLevels), 1);
-      const legs = pickExercises(filterExercises(['Legs'], diffLevels), 1);
-      const shoulders = pickExercises(filterExercises(['Shoulders'], diffLevels), 1);
-      const armsOrCore = pickExercises(filterExercises(['Arms', 'Core'], diffLevels), 1);
-      return [...legs, ...chest, ...back, ...shoulders, ...armsOrCore];
-    };
-
-    split.monday = { type: 'Full Body Day', exercises: selectBeginnerFullBody() };
-    split.wednesday = { type: 'Full Body Day', exercises: selectBeginnerFullBody() };
-    split.friday = { type: 'Full Body Day', exercises: selectBeginnerFullBody() };
-
-  } else if (exp === 'intermediate') {
-    const selectUpper = () => {
-      const chest = pickExercises(filterExercises(['Chest'], diffLevels), 2);
-      const back = pickExercises(filterExercises(['Back'], diffLevels), 2);
-      const shoulders = pickExercises(filterExercises(['Shoulders'], diffLevels), 1);
-      const arms = pickExercises(filterExercises(['Arms'], diffLevels), 1);
-      return [...chest, ...back, ...shoulders, ...arms];
-    };
-
-    const selectLower = () => {
-      const legs = pickExercises(filterExercises(['Legs'], diffLevels), 3);
-      const core = pickExercises(filterExercises(['Core'], diffLevels), 1);
-      return [...legs, ...core];
-    };
-
-    split.monday = { type: 'Upper Body Day', exercises: selectUpper() };
-    split.tuesday = { type: 'Lower Body Day', exercises: selectLower() };
-    split.thursday = { type: 'Upper Body Day', exercises: selectUpper() };
-    split.friday = { type: 'Lower Body Day', exercises: selectLower() };
-
-  } else {
-    // Advanced
-    const selectPush = () => {
-      const chest = pickExercises(filterExercises(['Chest'], diffLevels), 2);
-      const shoulders = pickExercises(filterExercises(['Shoulders'], diffLevels), 2);
-      const arms = pickExercises(filterExercises(['Arms'], diffLevels).filter(e => e.name.toLowerCase().includes('tricep')), 1);
-      return [...chest, ...shoulders, ...arms];
-    };
-
-    const selectPull = () => {
-      const back = pickExercises(filterExercises(['Back'], diffLevels), 3);
-      const biceps = pickExercises(filterExercises(['Arms'], diffLevels).filter(e => e.name.toLowerCase().includes('bicep') || e.name.toLowerCase().includes('hammer')), 2);
-      return [...back, ...biceps];
-    };
-
-    const selectLegs = () => {
-      const legs = pickExercises(filterExercises(['Legs'], diffLevels), 3);
-      const core = pickExercises(filterExercises(['Core'], diffLevels), 1);
-      return [...legs, ...core];
-    };
-
-    const selectUpper = () => {
-      const chest = pickExercises(filterExercises(['Chest'], diffLevels), 2);
-      const back = pickExercises(filterExercises(['Back'], diffLevels), 2);
-      const shoulders = pickExercises(filterExercises(['Shoulders'], diffLevels), 1);
-      return [...chest, ...back, ...shoulders];
-    };
-
-    const selectLower = () => {
-      const legs = pickExercises(filterExercises(['Legs'], diffLevels), 3);
-      const core = pickExercises(filterExercises(['Core'], diffLevels), 1);
-      return [...legs, ...core];
-    };
-
-    split.monday = { type: 'Push Day (Chest/Shoulders/Triceps)', exercises: selectPush() };
-    split.tuesday = { type: 'Pull Day (Back/Biceps)', exercises: selectPull() };
-    split.wednesday = { type: 'Leg Day (Quadriceps/Hamstrings/Core)', exercises: selectLegs() };
-    split.friday = { type: 'Upper Body Day', exercises: selectUpper() };
-    split.saturday = { type: 'Lower Body Day', exercises: selectLower() };
-  }
-
-  // Replace one rest day with Cardio & Core for Fat Loss
-  if (goal === 'fat_loss') {
-    const cardioPool = filterExercises(['Cardio'], diffLevels);
-    const corePool = filterExercises(['Core'], diffLevels);
-    if (cardioPool.length > 0 && corePool.length > 0) {
-      const cardio = pickExercises(cardioPool, 2);
-      const core = pickExercises(corePool, 1);
-      const cardioWorkout = {
-        type: 'Cardio & Core Day',
-        exercises: [...cardio, ...core]
+  let workoutIndex = 0;
+  weekdays.forEach(day => {
+    if (!restDaysLower.includes(day)) {
+      const type = workoutSequence[workoutIndex % workoutSequence.length];
+      split[day] = {
+        type: type,
+        exercises: selectExercisesForDay(type)
       };
-      
-      if (exp === 'beginner') {
-        split.saturday = cardioWorkout;
-      } else if (exp === 'intermediate') {
-        split.wednesday = cardioWorkout;
-      } else {
-        split.thursday = cardioWorkout;
-      }
+      workoutIndex++;
     }
-  }
+  });
 
   return split;
 };
@@ -224,5 +216,6 @@ const regenerateWorkoutPlan = async (req, res, next) => {
 
 module.exports = {
   getWorkoutPlan,
-  regenerateWorkoutPlan
+  regenerateWorkoutPlan,
+  generateSplit
 };

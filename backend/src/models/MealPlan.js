@@ -33,7 +33,8 @@ const mealPlanSchema = new mongoose.Schema({
     calories: { type: Number, default: 0 },
     protein: { type: Number, default: 0 },
     carbs: { type: Number, default: 0 },
-    fat: { type: Number, default: 0 }
+    fat: { type: Number, default: 0 },
+    fiber: { type: Number, default: 0 }
   },
   // Tracks when this plan was generated so we can auto-refresh stale plans
   generatedAt: { type: Date, default: Date.now }

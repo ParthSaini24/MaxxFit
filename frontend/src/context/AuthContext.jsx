@@ -41,12 +41,11 @@ export const AuthProvider = ({ children }) => {
     try {
       const data = await authService.login(email, password);
       localStorage.setItem('maxxfit_token', data.token);
-      // Wait for user details to load
       await loadUser();
       return data;
     } catch (err) {
       setLoading(false);
-      throw err.response?.data?.error || 'Login failed';
+      throw err; // rethrow full error so caller can inspect err.response.data
     }
   };
 
@@ -54,8 +53,8 @@ export const AuthProvider = ({ children }) => {
     setLoading(true);
     try {
       const data = await authService.register(email, password);
-      localStorage.setItem('maxxfit_token', data.token);
-      await loadUser();
+      // No token returned until email is verified — just return the response
+      setLoading(false);
       return data;
     } catch (err) {
       setLoading(false);

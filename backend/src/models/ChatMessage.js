@@ -6,6 +6,11 @@ const chatMessageSchema = new mongoose.Schema({
     ref: 'User',
     required: true
   },
+  conversation: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Conversation',
+    required: false
+  },
   role: {
     type: String,
     enum: ['user', 'model'],
@@ -43,5 +48,6 @@ const chatMessageSchema = new mongoose.Schema({
 
 // Index chat messages by user and timestamp for quick retrieval of dialogue history
 chatMessageSchema.index({ user: 1, timestamp: 1 });
+chatMessageSchema.index({ conversation: 1, timestamp: 1 });
 
 module.exports = mongoose.model('ChatMessage', chatMessageSchema);

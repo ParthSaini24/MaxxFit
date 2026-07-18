@@ -6,6 +6,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import AppLayout from './components/AppLayout';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
+import VerifyEmail from './pages/VerifyEmail';
 import Onboarding from './pages/Onboarding';
 import Dashboard from './pages/Dashboard';
 import CalorieCalculator from './pages/CalorieCalculator';
@@ -29,6 +30,7 @@ function App() {
           {/* Public Routes */}
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
 
           {/* Protected Onboarding Route */}
           <Route

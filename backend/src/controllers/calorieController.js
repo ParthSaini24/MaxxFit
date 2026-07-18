@@ -1,6 +1,80 @@
 const Food = require('../models/Food');
 const DailyLog = require('../models/DailyLog');
 const { calculateMetrics } = require('./profileController');
+const { MEDICAL_CONDITIONS } = require('../config/medicalConditionsRules');
+
+// Helper: check if a food is not good for the user's medical conditions
+const checkMedicalContraindication = (foodName, profile) => {
+  const lowercaseName = foodName.toLowerCase();
+  const conditions = profile?.medicalConditions || [];
+  const warnings = [];
+
+  conditions.forEach(condKey => {
+    if (condKey.startsWith('other:')) {
+      return;
+    }
+
+    const cond = MEDICAL_CONDITIONS[condKey];
+    if (!cond) return;
+
+    // 1. Check general ingredient exclusions (celiac, allergies, gout, etc)
+    if (cond.rules && cond.rules.excludeIngredients) {
+      const matched = cond.rules.excludeIngredients.filter(ing => {
+        const ingLower = ing.toLowerCase();
+        if (lowercaseName.includes(`${ingLower}-free`) || lowercaseName.includes(`${ingLower} free`)) {
+          return false;
+        }
+        return lowercaseName.includes(ingLower);
+      });
+      if (matched.length > 0) {
+        warnings.push(`Contains potential allergen/exclusion: "${matched[0]}" (avoid for ${cond.label})`);
+      }
+    }
+
+    // 2. Specialized warning checks
+    if (condKey === 'type_2_diabetes' || condKey === 'prediabetes') {
+      const highGiKeywords = ['sugar', 'syrup', 'soda', 'cola', 'candy', 'sweet', 'cake', 'donut', 'cookie', 'juice', 'white bread', 'honey'];
+      const matched = highGiKeywords.filter(kw => lowercaseName.includes(kw));
+      if (matched.length > 0) {
+        warnings.push(`High glycemic index food (caution advised for ${cond.label})`);
+      }
+    }
+
+    if (condKey === 'hypertension') {
+      const highSodiumKeywords = ['salted', 'salted pickle', 'pickle', 'chips', 'sauce', 'canned soup', 'soy sauce', 'processed meat', 'salami', 'pepperoni', 'ham', 'bacon'];
+      const matched = highSodiumKeywords.filter(kw => lowercaseName.includes(kw));
+      if (matched.length > 0) {
+        warnings.push(`Potential high sodium food (caution advised for Hypertension)`);
+      }
+    }
+
+    if (condKey === 'high_cholesterol') {
+      const highCholesterolKeywords = ['butter', 'bacon', 'lard', 'margarine', 'french fries', 'heavy cream', 'deep fried', 'egg yolk', 'mayonnaise'];
+      const matched = highCholesterolKeywords.filter(kw => lowercaseName.includes(kw));
+      if (matched.length > 0) {
+        warnings.push(`High saturated fat / cholesterol food (caution advised for High Cholesterol)`);
+      }
+    }
+
+    if (condKey === 'lactose_intolerance') {
+      const dairyKeywords = ['milk', 'cheese', 'heavy cream', 'butter', 'yogurt', 'paneer', 'ice cream'];
+      const matched = dairyKeywords.filter(kw => lowercaseName.includes(kw));
+      if (matched.length > 0) {
+        warnings.push(`Contains dairy/lactose (avoid for Lactose Intolerance)`);
+      }
+    }
+
+    if (condKey === 'ibs') {
+      const highFodmapKeywords = ['garlic', 'onion', 'cabbage', 'cauliflower', 'apple', 'pear', 'milk', 'wheat roti', 'roti'];
+      const matched = highFodmapKeywords.filter(kw => lowercaseName.includes(kw));
+      if (matched.length > 0) {
+        warnings.push(`High FODMAP food (caution advised for IBS)`);
+      }
+    }
+  });
+
+  return warnings;
+};
 
 // @desc    Search foods in database
 // @route   GET /api/foods/search
@@ -27,7 +101,7 @@ const searchFoods = async (req, res, next) => {
 // @access  Private
 const createCustomFood = async (req, res, next) => {
   try {
-    const { name, category, calories, protein, carbs, fat, servingSize, servingUnit } = req.body;
+    const { name, category, calories, protein, carbs, fat, fiber, servingSize, servingUnit } = req.body;
 
     if (!name || !calories) {
       return res.status(400).json({ success: false, error: 'Please provide food name and calories' });
@@ -40,6 +114,7 @@ const createCustomFood = async (req, res, next) => {
       protein: Number(protein) || 0,
       carbs: Number(carbs) || 0,
       fat: Number(fat) || 0,
+      fiber: Number(fiber) || 0,
       servingSize: Number(servingSize) || 100,
       servingUnit: servingUnit || 'g',
       isSeed: false
@@ -57,15 +132,17 @@ const recalculateTotals = (log) => {
   let protein = 0;
   let carbs = 0;
   let fat = 0;
+  let fiber = 0;
 
   log.foods.forEach((item) => {
     calories += Math.round(item.calories * item.quantity);
     protein += Math.round(item.protein * item.quantity);
     carbs += Math.round(item.carbs * item.quantity);
     fat += Math.round(item.fat * item.quantity);
+    fiber += Math.round((item.fiber || 0) * item.quantity);
   });
 
-  log.totals = { calories, protein, carbs, fat };
+  log.totals = { calories, protein, carbs, fat, fiber };
 };
 
 // @desc    Get or initialize daily calorie log
@@ -83,7 +160,7 @@ const getDailyLog = async (req, res, next) => {
     if (!log) {
       // Calculate defaults using user's profile
       const metrics = calculateMetrics(req.user.profile) || {};
-      const targets = metrics.targets || { calories: 2000, protein: 120, carbs: 250, fat: 65 };
+      const targets = metrics.targets || { calories: 2000, protein: 120, carbs: 250, fat: 65, fiber: 25 };
 
       log = await DailyLog.create({
         user: req.user.id,
@@ -92,9 +169,10 @@ const getDailyLog = async (req, res, next) => {
           calories: targets.calories,
           protein: targets.protein,
           carbs: targets.carbs,
-          fat: targets.fat
+          fat: targets.fat,
+          fiber: targets.fiber
         },
-        totals: { calories: 0, protein: 0, carbs: 0, fat: 0 },
+        totals: { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 },
         foods: []
       });
     }
@@ -120,7 +198,7 @@ const addFoodToLog = async (req, res, next) => {
     if (!log) {
       // Initialize if doesn't exist
       const metrics = calculateMetrics(req.user.profile) || {};
-      const targets = metrics.targets || { calories: 2000, protein: 120, carbs: 250, fat: 65 };
+      const targets = metrics.targets || { calories: 2000, protein: 120, carbs: 250, fat: 65, fiber: 25 };
       log = new DailyLog({
         user: req.user.id,
         date,
@@ -128,9 +206,10 @@ const addFoodToLog = async (req, res, next) => {
           calories: targets.calories,
           protein: targets.protein,
           carbs: targets.carbs,
-          fat: targets.fat
+          fat: targets.fat,
+          fiber: targets.fiber
         },
-        totals: { calories: 0, protein: 0, carbs: 0, fat: 0 },
+        totals: { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 },
         foods: []
       });
     }
@@ -149,6 +228,7 @@ const addFoodToLog = async (req, res, next) => {
         protein: food.protein,
         carbs: food.carbs,
         fat: food.fat,
+        fiber: food.fiber || 0,
         quantity: Number(quantity) || 1
       };
     } else if (customFood) {
@@ -159,6 +239,7 @@ const addFoodToLog = async (req, res, next) => {
         protein: Number(customFood.protein) || 0,
         carbs: Number(customFood.carbs) || 0,
         fat: Number(customFood.fat) || 0,
+        fiber: Number(customFood.fiber) || 0,
         quantity: Number(quantity) || 1
       };
     } else {
@@ -169,10 +250,12 @@ const addFoodToLog = async (req, res, next) => {
     recalculateTotals(log);
     await log.save();
 
+    const warnings = checkMedicalContraindication(foodItem.name, req.user.profile);
+
     // Populate food reference if it was selected
     const updatedLog = await DailyLog.findById(log._id).populate('foods.food');
 
-    res.status(200).json({ success: true, log: updatedLog });
+    res.status(200).json({ success: true, log: updatedLog, warnings });
   } catch (error) {
     next(error);
   }
@@ -246,7 +329,7 @@ const deleteLogItem = async (req, res, next) => {
 // @access  Private
 const updateDailyGoals = async (req, res, next) => {
   try {
-    const { date, calories, protein, carbs, fat } = req.body;
+    const { date, calories, protein, carbs, fat, fiber } = req.body;
 
     if (!date) {
       return res.status(400).json({ success: false, error: 'Please provide a date' });
@@ -261,7 +344,8 @@ const updateDailyGoals = async (req, res, next) => {
       calories: Number(calories) || log.goals.calories,
       protein: Number(protein) || log.goals.protein,
       carbs: Number(carbs) || log.goals.carbs,
-      fat: Number(fat) || log.goals.fat
+      fat: Number(fat) || log.goals.fat,
+      fiber: Number(fiber) || log.goals.fiber
     };
 
     await log.save();

@@ -1,5 +1,6 @@
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const ChatMessage = require('../models/ChatMessage');
+const Conversation = require('../models/Conversation');
 const User = require('../models/User');
 const DailyLog = require('../models/DailyLog');
 const WaterLog = require('../models/WaterLog');
@@ -7,6 +8,28 @@ const SleepLog = require('../models/SleepLog');
 const WorkoutPlan = require('../models/WorkoutPlan');
 const WorkoutLog = require('../models/WorkoutLog');
 const ProgressLog = require('../models/ProgressLog');
+
+// Helper to generate conversation title from first user message
+const generateTitle = async (message, apiKey) => {
+  if (!apiKey) {
+    return message.split(' ').slice(0, 4).join(' ') + (message.split(' ').length > 4 ? '...' : '');
+  }
+  try {
+    const genAI = new GoogleGenerativeAI(apiKey);
+    const model = genAI.getGenerativeModel({ model: 'gemini-3.1-flash-lite' });
+    const prompt = `Based on the following user message to their fitness coach, generate a concise, descriptive chat title (2 to 4 words maximum, no markdown, no quotes, no punctuation, do not prefix with anything like Title:).
+User message: "${message}"`;
+    const result = await model.generateContent(prompt);
+    let title = result.response.text().replace(/["']/g, '').replace(/Title:\s*/i, '').trim();
+    if (title.length > 30) {
+      title = title.substring(0, 27) + '...';
+    }
+    return title || 'New Chat';
+  } catch (e) {
+    console.error('Error generating chat title:', e);
+    return message.split(' ').slice(0, 4).join(' ') + (message.split(' ').length > 4 ? '...' : '');
+  }
+};
 
 // Helper to get local date string YYYY-MM-DD
 const getLocalDateString = (d) => {
@@ -131,6 +154,22 @@ ${sleepStr}
 
 [Weight logs]
 ${weightStr}
+
+---
+CRITICAL LANGUAGE INSTRUCTION — MUST FOLLOW:
+Detect the language/dialect of the user's LATEST message and reply ONLY in that same language. Never default to English unless the user wrote in English.
+
+Language guide:
+- User writes in Hindi script (Devanagari, e.g. "मुझे वजन कम करना है") → Reply in natural conversational Hindi.
+- User writes in Punjabi script (Gurmukhi, e.g. "ਮੈਨੂੰ ਡਾਇਟ ਦੱਸੋ") → Reply in natural conversational Punjabi.
+- User writes in Hinglish (Roman-script Hindi, e.g. "Mujhe diet batao", "Kya khana chahiye") → Reply in natural conversational Hinglish.
+- User writes in Punjlish (Roman-script Punjabi, e.g. "Mainu diet dasso", "menu muscle gain layi ki khana chahida", "Kal gym nahi gaya si") → Reply in natural conversational Punjlish.
+- User writes in English → Reply in English.
+- User mixes languages (e.g. "I had rajma chawal today, kinne calories hongiyan?") → Match that exact mixed style.
+
+Punjlish detection cues — if the user message contains words like: mainu, menu, tenu, tuhanu, dasso, chahida, ni, si, layi, hun, karda, kardi, gaya, aa, naal, kara, vadh, ghat, kinne, honge, honi, labh, takleef, kha, khanda, pee, peenda, ja, janda, hou, hunda, ohi, ehe, banda, bande — treat it as Punjlish and reply in the same Punjlish style.
+
+Do NOT translate user messages. Do NOT add English alongside the reply unless the user themselves mixed English. Respond the way a friendly Punjabi or Hindi-speaking Indian gym trainer would naturally speak to a client.
 `;
 };
 
@@ -216,9 +255,25 @@ const getChatHistory = async (req, res, next) => {
 // @access  Private
 const chatWithCoach = async (req, res, next) => {
   try {
-    const { message } = req.body;
+    const { message, conversationId } = req.body;
     if (!message || message.trim() === '') {
       return res.status(400).json({ success: false, error: 'Please enter a message' });
+    }
+
+    let activeConversationId = conversationId;
+    if (!activeConversationId) {
+      // Find or create conversation
+      const newConv = await Conversation.create({
+        user: req.user.id,
+        title: 'New Chat'
+      });
+      activeConversationId = newConv._id;
+    } else {
+      // Validate conversation belongs to user
+      const conv = await Conversation.findOne({ _id: activeConversationId, user: req.user.id });
+      if (!conv) {
+        return res.status(404).json({ success: false, error: 'Conversation not found' });
+      }
     }
 
     const apiKey = process.env.GEMINI_API_KEY;
@@ -226,6 +281,7 @@ const chatWithCoach = async (req, res, next) => {
       // Save user message
       const userMsg = await ChatMessage.create({
         user: req.user.id,
+        conversation: activeConversationId,
         role: 'user',
         content: message
       });
@@ -233,19 +289,32 @@ const chatWithCoach = async (req, res, next) => {
       const fallbackReply = "Hello! I am your MaxxFit AI Coach. I'd love to analyze your logs and guide you, but the Gemini API key is currently missing or rate-limited. Please configure GEMINI_API_KEY in your backend environment to activate chat.";
       const coachMsg = await ChatMessage.create({
         user: req.user.id,
+        conversation: activeConversationId,
         role: 'model',
         content: fallbackReply
       });
 
+      // Update conversation title if default 'New Chat'
+      const messageCount = await ChatMessage.countDocuments({ conversation: activeConversationId });
+      if (messageCount <= 2) {
+        const conv = await Conversation.findById(activeConversationId);
+        if (conv && conv.title === 'New Chat') {
+          conv.title = await generateTitle(message, apiKey);
+          await conv.save();
+        }
+      }
+      await Conversation.findByIdAndUpdate(activeConversationId, { updatedAt: new Date() });
+
       return res.status(200).json({
         success: true,
         userMessage: userMsg,
-        coachMessage: coachMsg
+        coachMessage: coachMsg,
+        conversationId: activeConversationId
       });
     }
 
-    // 1. Fetch previous history (last 20 messages) BEFORE saving this new one
-    const prevLogs = await ChatMessage.find({ user: req.user.id })
+    // 1. Fetch previous history (last 20 messages) of THIS conversation BEFORE saving this new one
+    const prevLogs = await ChatMessage.find({ user: req.user.id, conversation: activeConversationId })
       .sort({ timestamp: -1 })
       .limit(20);
     prevLogs.reverse();
@@ -259,6 +328,7 @@ const chatWithCoach = async (req, res, next) => {
     // 2. Save user message to database
     const userMsg = await ChatMessage.create({
       user: req.user.id,
+      conversation: activeConversationId,
       role: 'user',
       content: message
     });
@@ -282,14 +352,27 @@ const chatWithCoach = async (req, res, next) => {
     // 6. Save model response to database
     const coachMsg = await ChatMessage.create({
       user: req.user.id,
+      conversation: activeConversationId,
       role: 'model',
       content: replyText
     });
 
+    // Update conversation title if default 'New Chat'
+    const messageCount = await ChatMessage.countDocuments({ conversation: activeConversationId });
+    if (messageCount <= 2) {
+      const conv = await Conversation.findById(activeConversationId);
+      if (conv && conv.title === 'New Chat') {
+        conv.title = await generateTitle(message, apiKey);
+        await conv.save();
+      }
+    }
+    await Conversation.findByIdAndUpdate(activeConversationId, { updatedAt: new Date() });
+
     res.status(200).json({
       success: true,
       userMessage: userMsg,
-      coachMessage: coachMsg
+      coachMessage: coachMsg,
+      conversationId: activeConversationId
     });
   } catch (error) {
     console.error('Error in AI Coach Chat:', error);
@@ -298,12 +381,14 @@ const chatWithCoach = async (req, res, next) => {
       const errReply = "I encountered an issue connecting to my core intelligence engine. Please try sending your message again shortly.";
       const coachMsg = await ChatMessage.create({
         user: req.user.id,
+        conversation: conversationId,
         role: 'model',
         content: errReply
       });
       res.status(200).json({
         success: true,
-        coachMessage: coachMsg
+        coachMessage: coachMsg,
+        conversationId
       });
     } catch (dbErr) {
       next(error);
@@ -317,9 +402,10 @@ const chatWithCoach = async (req, res, next) => {
 const clearChatHistory = async (req, res, next) => {
   try {
     await ChatMessage.deleteMany({ user: req.user.id });
+    await Conversation.deleteMany({ user: req.user.id });
     res.status(200).json({
       success: true,
-      message: 'Chat history cleared successfully'
+      message: 'All conversations and chat history cleared successfully'
     });
   } catch (error) {
     next(error);
@@ -331,9 +417,25 @@ const clearChatHistory = async (req, res, next) => {
 // @access  Private
 const analyzeImage = async (req, res, next) => {
   try {
-    const { image, mimeType } = req.body;
+    const { image, mimeType, conversationId } = req.body;
     if (!image || !mimeType) {
       return res.status(400).json({ success: false, error: 'Please provide an image and mimeType' });
+    }
+
+    let activeConversationId = conversationId;
+    if (!activeConversationId) {
+      // Find or create conversation
+      const newConv = await Conversation.create({
+        user: req.user.id,
+        title: 'New Chat'
+      });
+      activeConversationId = newConv._id;
+    } else {
+      // Validate conversation belongs to user
+      const conv = await Conversation.findOne({ _id: activeConversationId, user: req.user.id });
+      if (!conv) {
+        return res.status(404).json({ success: false, error: 'Conversation not found' });
+      }
     }
 
     const apiKey = process.env.GEMINI_API_KEY;
@@ -341,6 +443,7 @@ const analyzeImage = async (req, res, next) => {
       // Offline fallback when API key is missing
       const userMsg = await ChatMessage.create({
         user: req.user.id,
+        conversation: activeConversationId,
         role: 'user',
         content: '[Food Photo Uploaded]',
         mediaData: `data:${mimeType};base64,${image}`
@@ -349,20 +452,34 @@ const analyzeImage = async (req, res, next) => {
       const fallbackReply = "Hello! I received your food image, but the Gemini API key is currently missing or rate-limited. Please configure GEMINI_API_KEY to enable food image analysis.";
       const coachMsg = await ChatMessage.create({
         user: req.user.id,
+        conversation: activeConversationId,
         role: 'model',
         content: fallbackReply
       });
 
+      // Update conversation title if default 'New Chat'
+      const messageCount = await ChatMessage.countDocuments({ conversation: activeConversationId });
+      if (messageCount <= 2) {
+        const conv = await Conversation.findById(activeConversationId);
+        if (conv && conv.title === 'New Chat') {
+          conv.title = 'Food Photo Analysis';
+          await conv.save();
+        }
+      }
+      await Conversation.findByIdAndUpdate(activeConversationId, { updatedAt: new Date() });
+
       return res.status(200).json({
         success: true,
         userMessage: userMsg,
-        coachMessage: coachMsg
+        coachMessage: coachMsg,
+        conversationId: activeConversationId
       });
     }
 
     // 1. Save user message to indicate image was uploaded
     const userMsg = await ChatMessage.create({
       user: req.user.id,
+      conversation: activeConversationId,
       role: 'user',
       content: '[Food Photo Uploaded]',
       mediaData: `data:${mimeType};base64,${image}`
@@ -413,6 +530,7 @@ Do not include any code fences, backticks, or markdown blocks in your response. 
     // 2. Save model response with analysis data
     const coachMsg = await ChatMessage.create({
       user: req.user.id,
+      conversation: activeConversationId,
       role: 'model',
       content: analysis.confidence >= 0.5 
         ? `Identified food: ${analysis.foodName} (${analysis.calories} kcal)`
@@ -430,10 +548,22 @@ Do not include any code fences, backticks, or markdown blocks in your response. 
       }
     });
 
+    // Update conversation title if default 'New Chat'
+    const messageCount = await ChatMessage.countDocuments({ conversation: activeConversationId });
+    if (messageCount <= 2) {
+      const conv = await Conversation.findById(activeConversationId);
+      if (conv && conv.title === 'New Chat') {
+        conv.title = analysis.confidence >= 0.5 ? analysis.foodName : 'Food Photo Analysis';
+        await conv.save();
+      }
+    }
+    await Conversation.findByIdAndUpdate(activeConversationId, { updatedAt: new Date() });
+
     res.status(200).json({
       success: true,
       userMessage: userMsg,
-      coachMessage: coachMsg
+      coachMessage: coachMsg,
+      conversationId: activeConversationId
     });
 
   } catch (error) {
@@ -442,12 +572,14 @@ Do not include any code fences, backticks, or markdown blocks in your response. 
       const errReply = "I encountered an issue connecting to my core intelligence engine. Please try uploading your image again shortly.";
       const coachMsg = await ChatMessage.create({
         user: req.user.id,
+        conversation: activeConversationId,
         role: 'model',
         content: errReply
       });
       res.status(200).json({
         success: true,
-        coachMessage: coachMsg
+        coachMessage: coachMsg,
+        conversationId: activeConversationId
       });
     } catch (dbErr) {
       next(error);

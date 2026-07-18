@@ -162,18 +162,22 @@ const Dashboard = () => {
             </div>
 
             {/* Macro brief preview */}
-            <div className="grid grid-cols-3 gap-3 mt-6 pt-6 border-t border-gold/5 text-center">
+            <div className="grid grid-cols-4 gap-2 mt-6 pt-6 border-t border-gold/5 text-center">
               <div>
                 <p className="text-xs text-snow-dim font-medium">Protein</p>
-                <p className="text-sm font-bold text-snow">{targets.protein ? `${targets.protein}g` : '--'}</p>
+                <p className="text-sm font-bold text-snow truncate">{targets.protein ? `${targets.protein}g` : '--'}</p>
               </div>
               <div>
                 <p className="text-xs text-snow-dim font-medium">Carbs</p>
-                <p className="text-sm font-bold text-snow">{targets.carbs ? `${targets.carbs}g` : '--'}</p>
+                <p className="text-sm font-bold text-snow truncate">{targets.carbs ? `${targets.carbs}g` : '--'}</p>
               </div>
               <div>
                 <p className="text-xs text-snow-dim font-medium">Fat</p>
-                <p className="text-sm font-bold text-snow">{targets.fat ? `${targets.fat}g` : '--'}</p>
+                <p className="text-sm font-bold text-snow truncate">{targets.fat ? `${targets.fat}g` : '--'}</p>
+              </div>
+              <div>
+                <p className="text-xs text-snow-dim font-medium">Fiber</p>
+                <p className="text-sm font-bold text-snow truncate">{targets.fiber ? `${targets.fiber}g` : '--'}</p>
               </div>
             </div>
           </div>

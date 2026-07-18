@@ -331,7 +331,9 @@ const Analytics = () => {
       'Carbs Actual': l.totals?.carbs || 0,
       'Carbs Target': l.goals?.carbs || 0,
       'Fat Actual': l.totals?.fat || 0,
-      'Fat Target': l.goals?.fat || 0
+      'Fat Target': l.goals?.fat || 0,
+      'Fiber Actual': l.totals?.fiber || 0,
+      'Fiber Target': l.goals?.fiber || 0
     }));
   };
 
@@ -574,6 +576,8 @@ const Analytics = () => {
                       <Line type="monotone" dataKey="Carbs Target" name="Carbs Target" stroke="#60A5FA" strokeDasharray="5 5" strokeWidth={1} dot={false} />
                       <Area type="monotone" dataKey="Fat Actual" name="Fat (g)" stroke="#14B8A6" fill="rgba(20, 184, 166, 0.05)" strokeWidth={1.5} />
                       <Line type="monotone" dataKey="Fat Target" name="Fat Target" stroke="#14B8A6" strokeDasharray="5 5" strokeWidth={1} dot={false} />
+                      <Area type="monotone" dataKey="Fiber Actual" name="Fiber (g)" stroke="#A78BFA" fill="rgba(167, 139, 250, 0.05)" strokeWidth={1.5} />
+                      <Line type="monotone" dataKey="Fiber Target" name="Fiber Target" stroke="#A78BFA" strokeDasharray="5 5" strokeWidth={1} dot={false} />
                     </ComposedChart>
                   </ResponsiveContainer>
                 </div>

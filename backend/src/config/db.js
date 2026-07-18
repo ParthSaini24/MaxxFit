@@ -11,6 +11,15 @@ const connectDB = async () => {
       await seedFoods();
       const seedExercises = require('./seedExercises');
       await seedExercises();
+      // One-time migration: grandfather existing users as email-verified
+      const User = require('../models/User');
+      const result = await User.updateMany(
+        { isEmailVerified: { $exists: false } },
+        { $set: { isEmailVerified: true } }
+      );
+      if (result.modifiedCount > 0) {
+        console.log(`[Migration] Grandfathered ${result.modifiedCount} existing user(s) as email-verified.`);
+      }
     } catch (seedError) {
       console.warn(`[Warning] Database seeding encountered an error: ${seedError.message}`);
     }

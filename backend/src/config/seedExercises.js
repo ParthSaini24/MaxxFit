@@ -425,36 +425,299 @@ const defaultExercises = [
       "Recover with slow walk or jog.",
       "Maintain straight running posture, pump arms."
     ]
+  },
+  {
+    "name": "Wall Push-up",
+    "muscleGroup": "Chest",
+    "equipment": "Bodyweight",
+    "setsGuidance": 3,
+    "repsGuidance": "10-12",
+    "difficulty": "beginner",
+    "isSeed": true,
+    "animationType": "push",
+    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/0662-I4hDWkc.gif",
+    "formCues": [
+      "Stand arm's length away from a wall.",
+      "Place hands flat on the wall at shoulder height.",
+      "Bend elbows and lower your upper body toward the wall.",
+      "Push back to starting position."
+    ]
+  },
+  {
+    "name": "Knee Push-up",
+    "muscleGroup": "Chest",
+    "equipment": "Bodyweight",
+    "setsGuidance": 3,
+    "repsGuidance": "10-12",
+    "difficulty": "beginner",
+    "isSeed": true,
+    "animationType": "push",
+    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/0662-I4hDWkc.gif",
+    "formCues": [
+      "Start on your hands and knees.",
+      "Place hands shoulder-width apart.",
+      "Lower chest to floor while keeping hips straight.",
+      "Push back up to starting position."
+    ]
+  },
+  {
+    "name": "Incline Push-up",
+    "muscleGroup": "Chest",
+    "equipment": "Bodyweight",
+    "setsGuidance": 3,
+    "repsGuidance": "10-12",
+    "difficulty": "beginner",
+    "isSeed": true,
+    "animationType": "push",
+    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/0662-I4hDWkc.gif",
+    "formCues": [
+      "Place hands on an elevated surface like a bench.",
+      "Align hands under shoulders, keep body straight.",
+      "Lower chest to the edge of the surface.",
+      "Push back to starting position."
+    ]
+  },
+  {
+    "name": "Machine Chest Press",
+    "muscleGroup": "Chest",
+    "equipment": "Machine",
+    "setsGuidance": 3,
+    "repsGuidance": "10-12",
+    "difficulty": "beginner",
+    "isSeed": true,
+    "animationType": "push",
+    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/0314-ns0SIbU.gif",
+    "formCues": [
+      "Sit back firmly against seat.",
+      "Grip handles at mid-chest height.",
+      "Press handles forward until arms extend.",
+      "Slowly return to start position."
+    ]
+  },
+  {
+    "name": "Dumbbell Bench Press",
+    "muscleGroup": "Chest",
+    "equipment": "Dumbbell",
+    "setsGuidance": 3,
+    "repsGuidance": "8-12",
+    "difficulty": "intermediate",
+    "isSeed": true,
+    "animationType": "push",
+    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/0314-ns0SIbU.gif",
+    "formCues": [
+      "Lie flat on a bench, dumbbells at chest sides.",
+      "Press weights straight up over chest.",
+      "Lower dumbbells down with control."
+    ]
+  },
+  {
+    "name": "Chest Fly",
+    "muscleGroup": "Chest",
+    "equipment": "Dumbbell",
+    "setsGuidance": 3,
+    "repsGuidance": "10-12",
+    "difficulty": "intermediate",
+    "isSeed": true,
+    "animationType": "push",
+    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/0314-ns0SIbU.gif",
+    "formCues": [
+      "Lie flat on bench, hold weights above chest.",
+      "Lower arms in a wide arc out to sides.",
+      "Squeeze chest to return weights to top."
+    ]
+  },
+  {
+    "name": "Incline Barbell Press",
+    "muscleGroup": "Chest",
+    "equipment": "Barbell",
+    "setsGuidance": 3,
+    "repsGuidance": "8-10",
+    "difficulty": "advanced",
+    "isSeed": true,
+    "animationType": "push",
+    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/0025-EIeI8Vf.gif",
+    "formCues": [
+      "Lie on incline bench, grip bar slightly wide.",
+      "Lower bar to upper chest under control.",
+      "Press bar straight up forcefully."
+    ]
+  },
+  {
+    "name": "Weighted Dips",
+    "muscleGroup": "Chest",
+    "equipment": "Bodyweight",
+    "setsGuidance": 3,
+    "repsGuidance": "6-10",
+    "difficulty": "advanced",
+    "isSeed": true,
+    "animationType": "push",
+    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/0662-I4hDWkc.gif",
+    "formCues": [
+      "Attach weight belt, suspend body on parallel bars.",
+      "Lower body bending elbows to 90 degrees.",
+      "Press upward back to lock out."
+    ]
+  },
+  {
+    "name": "Deficit Push-ups",
+    "muscleGroup": "Chest",
+    "equipment": "Bodyweight",
+    "setsGuidance": 3,
+    "repsGuidance": "8-12",
+    "difficulty": "advanced",
+    "isSeed": true,
+    "animationType": "push",
+    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/0662-I4hDWkc.gif",
+    "formCues": [
+      "Place hands on elevated blocks or plates.",
+      "Lower body so chest goes below hand level.",
+      "Press straight up back to plank."
+    ]
   }
 ];
 
 const fs = require('fs');
 const path = require('path');
+const { classifyExercise } = require('../services/exerciseClassifier');
 
 const seedExercises = async () => {
   try {
+    console.log('Fetching existing exercises from database for audit logging...');
+    const existingDbExercises = await Exercise.find({});
+    const dbExerciseMap = new Map();
+    existingDbExercises.forEach(ex => {
+      dbExerciseMap.set(ex.name.trim(), ex);
+    });
+
     console.log('Seeding/updating exercise library with verified GIF URLs...');
-    for (const exercise of defaultExercises) {
+    
+    // Statistics for report
+    let totalProcessed = 0;
+    let beginnerCount = 0;
+    let intermediateCount = 0;
+    let advancedCount = 0;
+    let dictionaryCount = 0;
+    let attributeCount = 0;
+    let fallbackCount = 0;
+    let reviewCount = 0;
+
+    const manualReviewList = [];
+    const auditLogs = [];
+
+    // Helper to process and seed a single exercise object
+    const processAndSeed = async (exercise) => {
+      // 1. Run multi-stage classifier
+      const classResult = classifyExercise(exercise);
+      
+      // Update target fields
+      exercise.difficultyLevel = classResult.difficultyLevel;
+      exercise.needsManualReview = classResult.needsManualReview;
+
+      // Track statistics
+      totalProcessed++;
+      if (classResult.difficultyLevel === 'Beginner') beginnerCount++;
+      else if (classResult.difficultyLevel === 'Intermediate') intermediateCount++;
+      else if (classResult.difficultyLevel === 'Advanced') advancedCount++;
+
+      if (classResult.reason.includes('Stage 1')) dictionaryCount++;
+      else if (classResult.reason.includes('Stage 2')) attributeCount++;
+      else if (classResult.reason.includes('Stage 3')) fallbackCount++;
+      else if (classResult.needsManualReview) reviewCount++;
+
+      if (classResult.needsManualReview) {
+        manualReviewList.push({
+          name: exercise.name,
+          reason: classResult.reason,
+          suggested: classResult.difficultyLevel,
+          confidence: `${Math.round(classResult.confidence * 100)}%`
+        });
+      }
+
+      // Check audit changes
+      const dbEx = dbExerciseMap.get(exercise.name.trim());
+      if (dbEx) {
+        const oldVal = dbEx.difficultyLevel || 'N/A';
+        const newVal = exercise.difficultyLevel;
+        if (oldVal !== newVal) {
+          auditLogs.push({
+            name: exercise.name,
+            oldLevel: oldVal,
+            newLevel: newVal,
+            reason: classResult.reason
+          });
+        }
+      }
+
+      // 2. Perform DB Upsert
       await Exercise.findOneAndUpdate(
         { name: exercise.name },
         { $set: exercise },
         { upsert: true, new: true }
       );
+    };
+
+    // Process default seed list
+    for (const exercise of defaultExercises) {
+      await processAndSeed(exercise);
     }
 
+    // Process expanded seed list if JSON exists
     const expandedPath = path.join(__dirname, 'expandedExercises.json');
     if (fs.existsSync(expandedPath)) {
       const expandedExercises = JSON.parse(fs.readFileSync(expandedPath, 'utf8'));
       for (const exercise of expandedExercises) {
-        await Exercise.findOneAndUpdate(
-          { name: exercise.name },
-          { $set: exercise },
-          { upsert: true, new: true }
-        );
+        await processAndSeed(exercise);
       }
     }
 
-    console.log('Exercise library successfully seeded and updated with verified GIF URLs!');
+    console.log('Exercise library successfully seeded and updated!');
+
+    // 3. Write detailed Markdown Audit & Classification Report to Artifacts
+    const reportPath = 'C:\\Users\\Parth Saini\\.gemini\\antigravity-ide\\brain\\1cb5a3ff-9c7d-42c7-89d5-dda8e444b7ef\\classification_report.md';
+    
+    let reportMd = `# Exercise Difficulty Classification Audit & Seeding Report\n\n`;
+    reportMd += `**Generated At**: ${new Date().toISOString()}\n\n`;
+    
+    reportMd += `## Summary Statistics\n`;
+    reportMd += `| Metric | Count | Percentage |\n`;
+    reportMd += `| :--- | :---: | :---: |\n`;
+    reportMd += `| **Total Exercises Processed** | **${totalProcessed}** | 100% |\n`;
+    reportMd += `| **Beginner Exercises** | ${beginnerCount} | ${(beginnerCount / totalProcessed * 100).toFixed(1)}% |\n`;
+    reportMd += `| **Intermediate Exercises** | ${intermediateCount} | ${(intermediateCount / totalProcessed * 100).toFixed(1)}% |\n`;
+    reportMd += `| **Advanced Exercises** | ${advancedCount} | ${(advancedCount / totalProcessed * 100).toFixed(1)}% |\n`;
+    reportMd += `| **Dictionary Classified (Stage 1)** | ${dictionaryCount} | ${(dictionaryCount / totalProcessed * 100).toFixed(1)}% |\n`;
+    reportMd += `| **Attribute Classified (Stage 2)** | ${attributeCount} | ${(attributeCount / totalProcessed * 100).toFixed(1)}% |\n`;
+    reportMd += `| **Name Fallback Classified (Stage 3)** | ${fallbackCount} | ${(fallbackCount / totalProcessed * 100).toFixed(1)}% |\n`;
+    reportMd += `| **Manual Review Queue (Stage 4)** | **${reviewCount}** | **${(reviewCount / totalProcessed * 100).toFixed(1)}%** |\n\n`;
+
+    reportMd += `## Audit Log (Reclassification Changes)\n`;
+    if (auditLogs.length > 0) {
+      reportMd += `The following exercises had their difficulty level adjusted to improve accuracy and lifter safety:\n\n`;
+      reportMd += `| Exercise Name | Old Category | New Category | Reclassification Reason |\n`;
+      reportMd += `| :--- | :---: | :---: | :--- |\n`;
+      auditLogs.forEach(log => {
+        reportMd += `| ${log.name} | ${log.oldLevel} | ${log.newLevel} | ${log.reason} |\n`;
+      });
+      reportMd += `\n`;
+    } else {
+      reportMd += `No reclassification shifts detected in the database.\n\n`;
+    }
+
+    reportMd += `## Manual Review Queue\n`;
+    if (manualReviewList.length > 0) {
+      reportMd += `The classification engine flagged the following exercises due to low confidence scores (< 75%). These have been marked with \`needsManualReview: true\` in the database and require verification:\n\n`;
+      reportMd += `| Exercise Name | Uncertainty Reason | Suggested Category | Confidence |\n`;
+      reportMd += `| :--- | :--- | :---: | :---: |\n`;
+      manualReviewList.forEach(item => {
+        reportMd += `| ${item.name} | ${item.reason} | ${item.suggested} | ${item.confidence} |\n`;
+      });
+    } else {
+      reportMd += `All exercises were successfully classified with high confidence scores! Manual review queue is empty.\n`;
+    }
+
+    fs.writeFileSync(reportPath, reportMd, 'utf8');
+    console.log(`[Report] Seeding audit report written to: ${reportPath}`);
+
   } catch (error) {
     console.error('Error seeding exercise items:', error);
   }

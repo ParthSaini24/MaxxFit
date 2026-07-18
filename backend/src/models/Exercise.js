@@ -25,12 +25,20 @@ const exerciseSchema = new mongoose.Schema({
   },
   difficulty: { 
     type: String, 
-    enum: ['beginner', 'intermediate', 'advanced'], 
-    required: true 
+    enum: ['beginner', 'intermediate', 'advanced']
+  },
+  difficultyLevel: {
+    type: String,
+    enum: ['Beginner', 'Intermediate', 'Advanced'],
+    required: true
   },
   isSeed: { 
     type: Boolean, 
     default: false 
+  },
+  needsManualReview: {
+    type: Boolean,
+    default: false
   },
   animationType: {
     type: String,

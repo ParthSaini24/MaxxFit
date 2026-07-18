@@ -5758,17 +5758,83 @@ const indianFoods = [
   }
 ];
 
+const calculateFiberForFood = (food) => {
+  if (food.fiber !== undefined) return food.fiber;
+
+  const category = (food.category || '').toLowerCase();
+  const name = (food.name || '').toLowerCase();
+  const carbs = food.carbs || 0;
+  const protein = food.protein || 0;
+
+  // Grains & Millets
+  if (category.includes('grains') || category.includes('millet') || category.includes('millets') || name.includes('oats') || name.includes('millet') || name.includes('quinoa') || name.includes('barley')) {
+    if (name.includes('white rice') || name.includes('basmati')) {
+      return 0.4;
+    }
+    if (name.includes('roti') || name.includes('chapati') || name.includes('wheat') || name.includes('brown rice') || name.includes('atta')) {
+      return Math.round((carbs * 0.1) * 10) / 10; // ~10% of carbs is fiber
+    }
+    return Math.round((carbs * 0.08) * 10) / 10; // default 8% for other grains
+  }
+
+  // Lentils, legumes, beans, pulses
+  if (category.includes('lentils') || category.includes('pulses') || name.includes('dal') || name.includes('chana') || name.includes('rajma') || name.includes('chole') || name.includes('lentil') || name.includes('bean') || name.includes('chickpea')) {
+    return Math.round((carbs * 0.22) * 10) / 10; // ~22% of carbs is fiber
+  }
+
+  // Vegetables
+  if (category.includes('vegetable') || category.includes('veg') || name.includes('sabzi') || name.includes('aloo') || name.includes('spinach') || name.includes('bhindi') || name.includes('gobi') || name.includes('palak') || name.includes('broccoli') || name.includes('cauliflower') || name.includes('carrot') || name.includes('cabbage')) {
+    if (name.includes('paneer') || name.includes('tofu') || name.includes('soya')) {
+      return Math.round((carbs * 0.05) * 10) / 10;
+    }
+    return Math.round((carbs * 0.2) * 10) / 10; // ~20% of carbs is fiber
+  }
+
+  // Fruits
+  if (category.includes('fruit') || name.includes('apple') || name.includes('banana') || name.includes('orange') || name.includes('mango') || name.includes('guava') || name.includes('papaya') || name.includes('berry') || name.includes('pomegranate')) {
+    return Math.round((carbs * 0.15) * 10) / 10; // ~15% of carbs is fiber
+  }
+
+  // Snacks and nuts
+  if (category.includes('snacks') || category.includes('nuts') || name.includes('almond') || name.includes('walnut') || name.includes('cashew') || name.includes('pistachio') || name.includes('peanut') || name.includes('seed')) {
+    if (name.includes('peanut butter') || name.includes('butter')) {
+      return Math.round((carbs * 0.12) * 10) / 10;
+    }
+    return Math.round((carbs * 0.18) * 10) / 10; // nuts have solid fiber
+  }
+
+  // Breakfast items
+  if (category.includes('breakfast')) {
+    if (name.includes('oats') || name.includes('porridge') || name.includes('upma') || name.includes('poha')) {
+      return Math.round((carbs * 0.08) * 10) / 10;
+    }
+    if (name.includes('idli') || name.includes('dosa') || name.includes('utthapam')) {
+      return Math.round((carbs * 0.04) * 10) / 10; // Fermented rice/lentil batter has low fiber
+    }
+  }
+
+  // Default fallbacks
+  if (carbs > 10 && protein < 5) {
+    return Math.round((carbs * 0.05) * 10) / 10;
+  }
+
+  // Animal protein and dairy have 0 fiber
+  return 0;
+};
+
 const seedFoods = async () => {
   try {
     console.log('Seeding/updating standard Indian food library with recipes...');
     for (const food of indianFoods) {
+      // Calculate fiber dynamically
+      food.fiber = calculateFiberForFood(food);
       await Food.findOneAndUpdate(
         { name: food.name },
         { $set: food },
         { upsert: true, new: true }
       );
     }
-    console.log('Food library successfully seeded and updated with recipes!');
+    console.log('Food library successfully seeded and updated with recipes & fiber!');
   } catch (error) {
     console.error('Error seeding food items:', error);
   }

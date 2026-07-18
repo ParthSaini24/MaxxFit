@@ -10,19 +10,22 @@ const dailyLogSchema = new mongoose.Schema({
     protein: { type: Number, required: true },
     carbs: { type: Number, required: true },
     fat: { type: Number, required: true },
+    fiber: { type: Number, required: true, default: 0 },
     quantity: { type: Number, required: true } // serving multiplier
   }],
   goals: {
     calories: { type: Number, required: true },
     protein: { type: Number, required: true },
     carbs: { type: Number, required: true },
-    fat: { type: Number, required: true }
+    fat: { type: Number, required: true },
+    fiber: { type: Number, required: true, default: 25 }
   },
   totals: {
     calories: { type: Number, default: 0 },
     protein: { type: Number, default: 0 },
     carbs: { type: Number, default: 0 },
-    fat: { type: Number, default: 0 }
+    fat: { type: Number, default: 0 },
+    fiber: { type: Number, default: 0 }
   }
 }, { timestamps: true });
 

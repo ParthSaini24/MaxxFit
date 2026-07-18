@@ -15,7 +15,8 @@ import {
   UtensilsCrossed,
   ArrowRight,
   X,
-  Clock
+  Clock,
+  Apple
 } from 'lucide-react';
 import api from '../services/api';
 import BrandedLoader from '../components/BrandedLoader';
@@ -44,7 +45,7 @@ export default function MealPlan() {
   });
   const [selectedRecipe, setSelectedRecipe] = useState(null);
 
-  const targets = user?.metrics?.targets || { calories: 2000, protein: 120, carbs: 250, fat: 65 };
+  const targets = user?.metrics?.targets || { calories: 2000, protein: 120, carbs: 250, fat: 65, fiber: 25 };
 
   // Fetch meal plan for selected date
   const fetchMealPlan = async (date) => {
@@ -127,7 +128,7 @@ export default function MealPlan() {
   };
 
   // Planned totals from generated plan
-  const planned = mealPlan?.totals || { calories: 0, protein: 0, carbs: 0, fat: 0 };
+  const planned = mealPlan?.totals || { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 };
 
   // Framer Motion variants
   const containerVariants = {
@@ -288,7 +289,7 @@ export default function MealPlan() {
                                 <div className="text-right">
                                   <p className="font-bold text-gold">{Math.round(f.calories * qty)} kcal</p>
                                   <p className="text-[11px] text-snow-dim">
-                                    P: {Math.round(f.protein * qty)}g • C: {Math.round(f.carbs * qty)}g • F: {Math.round(f.fat * qty)}g
+                                    P: {Math.round(f.protein * qty)}g • C: {Math.round(f.carbs * qty)}g • F: {Math.round(f.fat * qty)}g • Fib: {Math.round((f.fiber || 0) * qty)}g
                                   </p>
                                 </div>
                               </div>
@@ -420,6 +421,22 @@ export default function MealPlan() {
                 </div>
               </div>
 
+              {/* Fiber Comparison */}
+              <div className="space-y-2">
+                <div className="flex justify-between text-xs font-bold">
+                  <span className="flex items-center gap-1.5 text-snow"><Apple className="h-3.5 w-3.5 text-gold" /> Fiber</span>
+                  <span className="text-snow-dim">{planned.fiber}g / <span className="text-gold">{targets.fiber}g</span></span>
+                </div>
+                <div className="h-2 bg-navy-light rounded-full overflow-hidden border border-gold/5">
+                  <motion.div
+                    className="h-full bg-gold shadow-lg"
+                    initial={{ width: 0 }}
+                    animate={{ width: `${getPercentage(planned.fiber, targets.fiber)}%` }}
+                    transition={{ duration: 0.5 }}
+                  />
+                </div>
+              </div>
+
             </div>
 
             {/* Diet Info Reference panel */}
@@ -483,7 +500,7 @@ export default function MealPlan() {
                 </div>
 
                 {/* Nutrition Grid */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-navy/40 p-4 rounded-xl border border-gold/10">
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-4 bg-navy/40 p-4 rounded-xl border border-gold/10">
                   <div className="text-center">
                     <p className="text-[10px] font-bold text-snow-dim uppercase tracking-wider">Calories</p>
                     <p className="text-lg font-black text-gold mt-1">{selectedRecipe.calories} kcal</p>
@@ -500,6 +517,10 @@ export default function MealPlan() {
                   <div className="text-center border-l border-gold/10">
                     <p className="text-[10px] font-bold text-snow-dim uppercase tracking-wider">Fat</p>
                     <p className="text-lg font-black text-snow mt-1">{selectedRecipe.fat}g</p>
+                  </div>
+                  <div className="text-center border-l border-gold/10">
+                    <p className="text-[10px] font-bold text-snow-dim uppercase tracking-wider">Fiber</p>
+                    <p className="text-lg font-black text-snow mt-1">{selectedRecipe.fiber || 0}g</p>
                   </div>
                 </div>
 

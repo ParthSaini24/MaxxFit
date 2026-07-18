@@ -33,6 +33,7 @@ const CalorieCalculator = () => {
   const [log, setLog] = useState(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
+  const [medicalWarning, setMedicalWarning] = useState('');
 
   // Search Foods State
   const [searchQuery, setSearchQuery] = useState('');
@@ -50,6 +51,7 @@ const CalorieCalculator = () => {
     protein: '',
     carbs: '',
     fat: '',
+    fiber: '',
     servingSize: '100',
     servingUnit: 'g'
   });
@@ -60,7 +62,8 @@ const CalorieCalculator = () => {
     calories: '',
     protein: '',
     carbs: '',
-    fat: ''
+    fat: '',
+    fiber: ''
   });
 
   // Load Daily Log for Selected Date
@@ -75,7 +78,8 @@ const CalorieCalculator = () => {
           calories: res.data.log.goals.calories,
           protein: res.data.log.goals.protein,
           carbs: res.data.log.goals.carbs,
-          fat: res.data.log.goals.fat
+          fat: res.data.log.goals.fat,
+          fiber: res.data.log.goals.fiber || 0
         });
       }
     } catch (err) {
@@ -101,6 +105,7 @@ const CalorieCalculator = () => {
 
   useEffect(() => {
     fetchDailyLog(selectedDate);
+    setMedicalWarning('');
 
     const handleMealLogged = () => {
       fetchDailyLog(selectedDate);
@@ -163,6 +168,11 @@ const CalorieCalculator = () => {
         setLog(res.data.log);
         setSearchQuery('');
         setShowDropdown(false);
+        if (res.data.warnings && res.data.warnings.length > 0) {
+          setMedicalWarning(res.data.warnings.join(', '));
+        } else {
+          setMedicalWarning('');
+        }
       }
     } catch (err) {
       console.error(err);
@@ -217,6 +227,11 @@ const CalorieCalculator = () => {
         if (logRes.data.success) {
           setLog(logRes.data.log);
           setShowCustomModal(false);
+          if (logRes.data.warnings && logRes.data.warnings.length > 0) {
+            setMedicalWarning(logRes.data.warnings.join(', '));
+          } else {
+            setMedicalWarning('');
+          }
           // Reset form
           setCustomFoodForm({
             name: '',
@@ -225,6 +240,7 @@ const CalorieCalculator = () => {
             protein: '',
             carbs: '',
             fat: '',
+            fiber: '',
             servingSize: '100',
             servingUnit: 'g'
           });
@@ -254,8 +270,8 @@ const CalorieCalculator = () => {
     }
   };
 
-  const totals = log?.totals || { calories: 0, protein: 0, carbs: 0, fat: 0 };
-  const goals = log?.goals || { calories: 2000, protein: 120, carbs: 250, fat: 65 };
+  const totals = log?.totals || { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 };
+  const goals = log?.goals || { calories: 2000, protein: 120, carbs: 250, fat: 65, fiber: 25 };
 
   const miniChartData = historyLogs.map(l => {
     const d = new Date(l.date + 'T00:00:00');
@@ -315,6 +331,22 @@ const CalorieCalculator = () => {
         <div className="bg-red-950/40 border border-red-500/20 text-red-200 p-3 rounded-lg text-sm flex items-center gap-2">
           <AlertCircle className="h-5 w-5 text-red-400 shrink-0" />
           <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {medicalWarning && (
+        <div className="bg-amber-950/40 border border-amber-500/25 text-amber-200 p-4 rounded-xl text-xs flex gap-3 relative">
+          <AlertCircle className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
+          <div className="flex-1">
+            <span className="font-bold block uppercase tracking-wider mb-1">Health Warning</span>
+            <p className="leading-relaxed">{medicalWarning}</p>
+          </div>
+          <button
+            onClick={() => setMedicalWarning('')}
+            className="absolute top-3 right-3 text-amber-400/60 hover:text-amber-200 transition-colors"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
       )}
 
@@ -394,7 +426,7 @@ const CalorieCalculator = () => {
                           <div className="text-right flex items-center gap-4">
                             <div>
                               <p className="text-sm font-bold text-gold">{food.calories} kcal</p>
-                              <p className="text-[10px] text-snow-dim">P: {food.protein}g • C: {food.carbs}g • F: {food.fat}g</p>
+                              <p className="text-[10px] text-snow-dim">P: {food.protein}g • C: {food.carbs}g • F: {food.fat}g • Fib: {food.fiber || 0}g</p>
                             </div>
                             <span className="p-1 bg-gold/10 text-gold rounded-full border border-gold/10 hover:bg-gold hover:text-navy transition-all shrink-0">
                               <Plus className="h-4 w-4" />
@@ -428,6 +460,7 @@ const CalorieCalculator = () => {
                       const scaledProt = Math.round(item.protein * item.quantity);
                       const scaledCarbs = Math.round(item.carbs * item.quantity);
                       const scaledFat = Math.round(item.fat * item.quantity);
+                      const scaledFiber = Math.round((item.fiber || 0) * item.quantity);
 
                       // Standard values
                       const stdUnit = item.food?.servingUnit || 'g';
@@ -452,6 +485,7 @@ const CalorieCalculator = () => {
                               <span>P: {scaledProt}g</span>
                               <span>C: {scaledCarbs}g</span>
                               <span>F: {scaledFat}g</span>
+                              <span>Fib: {scaledFiber}g</span>
                             </div>
                           </div>
 
@@ -636,6 +670,22 @@ const CalorieCalculator = () => {
                 </div>
               </div>
 
+              {/* Fiber Bar */}
+              <div className="space-y-2">
+                <div className="flex justify-between text-xs font-bold">
+                  <span className="flex items-center gap-1.5 text-snow"><Apple className="h-3.5 w-3.5 text-gold" /> Fiber</span>
+                  <span className="text-snow-dim">{totals.fiber}g / <span className="text-gold">{goals.fiber}g</span></span>
+                </div>
+                <div className="h-2 bg-navy-light rounded-full overflow-hidden border border-gold/5">
+                  <motion.div
+                    className="h-full bg-gold shadow-lg"
+                    initial={{ width: 0 }}
+                    animate={{ width: `${getPercentage(totals.fiber, goals.fiber)}%` }}
+                    transition={{ duration: 0.5 }}
+                  />
+                </div>
+              </div>
+
             </div>
 
           </div>
@@ -705,34 +755,44 @@ const CalorieCalculator = () => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-4 gap-2">
                   <div>
-                    <label className="block text-[10px] font-semibold uppercase tracking-wider text-snow-dim mb-1">Protein (g)</label>
+                    <label className="block text-[9px] font-semibold uppercase tracking-wider text-snow-dim mb-1">Protein (g)</label>
                     <input
                       type="number"
                       value={customFoodForm.protein}
                       onChange={(e) => setCustomFoodForm(p => ({ ...p, protein: e.target.value }))}
-                      className="w-full glass-input px-3 py-2 rounded-lg text-sm focus:outline-none"
+                      className="w-full glass-input px-2 py-2 rounded-lg text-sm focus:outline-none"
                       placeholder="g"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-semibold uppercase tracking-wider text-snow-dim mb-1">Carbs (g)</label>
+                    <label className="block text-[9px] font-semibold uppercase tracking-wider text-snow-dim mb-1">Carbs (g)</label>
                     <input
                       type="number"
                       value={customFoodForm.carbs}
                       onChange={(e) => setCustomFoodForm(p => ({ ...p, carbs: e.target.value }))}
-                      className="w-full glass-input px-3 py-2 rounded-lg text-sm focus:outline-none"
+                      className="w-full glass-input px-2 py-2 rounded-lg text-sm focus:outline-none"
                       placeholder="g"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-semibold uppercase tracking-wider text-snow-dim mb-1">Fat (g)</label>
+                    <label className="block text-[9px] font-semibold uppercase tracking-wider text-snow-dim mb-1">Fat (g)</label>
                     <input
                       type="number"
                       value={customFoodForm.fat}
                       onChange={(e) => setCustomFoodForm(p => ({ ...p, fat: e.target.value }))}
-                      className="w-full glass-input px-3 py-2 rounded-lg text-sm focus:outline-none"
+                      className="w-full glass-input px-2 py-2 rounded-lg text-sm focus:outline-none"
+                      placeholder="g"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[9px] font-semibold uppercase tracking-wider text-snow-dim mb-1">Fiber (g)</label>
+                    <input
+                      type="number"
+                      value={customFoodForm.fiber}
+                      onChange={(e) => setCustomFoodForm(p => ({ ...p, fiber: e.target.value }))}
+                      className="w-full glass-input px-2 py-2 rounded-lg text-sm focus:outline-none"
                       placeholder="g"
                     />
                   </div>
@@ -832,6 +892,16 @@ const CalorieCalculator = () => {
                     required
                     value={goalsForm.fat}
                     onChange={(e) => setGoalsForm(p => ({ ...p, fat: e.target.value }))}
+                    className="w-full glass-input px-3 py-2 rounded-lg text-sm focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim mb-1">Fiber (g)</label>
+                  <input
+                    type="number"
+                    required
+                    value={goalsForm.fiber}
+                    onChange={(e) => setGoalsForm(p => ({ ...p, fiber: e.target.value }))}
                     className="w-full glass-input px-3 py-2 rounded-lg text-sm focus:outline-none"
                   />
                 </div>

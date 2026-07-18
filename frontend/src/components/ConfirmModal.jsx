@@ -10,6 +10,7 @@ export default function ConfirmModal({
   message = 'Are you sure you want to proceed?',
   confirmText = 'Confirm',
   cancelText = 'Cancel',
+  onCancel,
   isDestructive = true
 }) {
   return (
@@ -49,7 +50,7 @@ export default function ConfirmModal({
             {/* Action Buttons */}
             <div className="flex items-center justify-end gap-3 pt-4 border-t border-gold/5">
               <button
-                onClick={onClose}
+                onClick={onCancel || onClose}
                 className="bg-navy-light/45 text-snow-dim hover:text-snow hover:bg-navy-light/65 text-xs font-semibold py-2.5 px-5 rounded-full border border-gold/10 hover:border-gold/20 transition-all cursor-pointer"
               >
                 {cancelText}
