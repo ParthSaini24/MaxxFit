@@ -28,7 +28,7 @@ const VerifyEmail = () => {
       const data = await authService.verifyEmail(token);
       if (data.token) {
         // Auto-login: store JWT then redirect
-        localStorage.setItem('maxxfit_token', data.token);
+        sessionStorage.setItem('maxxfit_token', data.token);
       }
       setStatus('success');
       setTimeout(() => {

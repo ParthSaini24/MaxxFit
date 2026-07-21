@@ -435,7 +435,7 @@ const defaultExercises = [
     "difficulty": "beginner",
     "isSeed": true,
     "animationType": "push",
-    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/0662-I4hDWkc.gif",
+    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/0659-LEH9jxP.gif",
     "formCues": [
       "Stand arm's length away from a wall.",
       "Place hands flat on the wall at shoulder height.",
@@ -452,7 +452,7 @@ const defaultExercises = [
     "difficulty": "beginner",
     "isSeed": true,
     "animationType": "push",
-    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/0662-I4hDWkc.gif",
+    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/3211-ZOuKWir.gif",
     "formCues": [
       "Start on your hands and knees.",
       "Place hands shoulder-width apart.",
@@ -469,7 +469,7 @@ const defaultExercises = [
     "difficulty": "beginner",
     "isSeed": true,
     "animationType": "push",
-    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/0662-I4hDWkc.gif",
+    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/0493-B1EVP9F.gif",
     "formCues": [
       "Place hands on an elevated surface like a bench.",
       "Align hands under shoulders, keep body straight.",
@@ -551,7 +551,7 @@ const defaultExercises = [
     "difficulty": "advanced",
     "isSeed": true,
     "animationType": "push",
-    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/0662-I4hDWkc.gif",
+    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/0251-9WTm7dq.gif",
     "formCues": [
       "Attach weight belt, suspend body on parallel bars.",
       "Lower body bending elbows to 90 degrees.",
@@ -567,7 +567,7 @@ const defaultExercises = [
     "difficulty": "advanced",
     "isSeed": true,
     "animationType": "push",
-    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/0662-I4hDWkc.gif",
+    "gifUrl": "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/1274-vptOQ4N.gif",
     "formCues": [
       "Place hands on elevated blocks or plates.",
       "Lower body so chest goes below hand level.",

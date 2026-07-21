@@ -5,7 +5,9 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "nodemon src/server.js"
+    "dev": "nodemon src/server.js",
+    "map-images": "node src/scripts/mapFoodImages.js",
+    "map-images:apply": "node src/scripts/mapFoodImages.js --apply"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",

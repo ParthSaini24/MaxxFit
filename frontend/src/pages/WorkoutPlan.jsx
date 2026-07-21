@@ -17,12 +17,44 @@ import {
   AlertCircle,
   Check,
   Trash2,
+  Search,
   X
 } from 'lucide-react';
 import api from '../services/api';
 import ConfirmModal from '../components/ConfirmModal';
 import BrandedLoader from '../components/BrandedLoader';
 import { useNavigate } from 'react-router-dom';
+
+function ExerciseMedia({ gifUrl, name, heightClass = 'h-40' }) {
+  const [hovered, setHovered] = useState(false);
+  const jpgUrl = gifUrl
+    ? gifUrl.replace('/videos/', '/images/').replace('.gif', '.jpg')
+    : '';
+
+  return (
+    <div
+      className={`relative w-full ${heightClass} bg-navy/60 overflow-hidden border-b border-gold/10 flex items-center justify-center`}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+    >
+      <img
+        src={hovered ? gifUrl : jpgUrl}
+        alt={name}
+        className="w-full h-full object-cover opacity-75 hover:opacity-90 hover:scale-105 transition-all duration-500"
+        loading="lazy"
+      />
+      {!hovered && (
+        <div className="absolute inset-0 flex items-center justify-center bg-navy/25 transition-colors">
+          <div className="p-3 bg-navy-light/85 backdrop-blur-md rounded-full border border-gold/30 text-gold shadow-lg shadow-navy/60 transition-all duration-300">
+            <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+              <path d="M8 5v14l11-7z" />
+            </svg>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function WorkoutPlan() {
   const { user } = useAuth();
@@ -51,6 +83,40 @@ export default function WorkoutPlan() {
   const [gifLoading, setGifLoading] = useState(true);
   const [gifError, setGifError] = useState(false);
   const [confirmConfig, setConfirmConfig] = useState({ isOpen: false, onConfirm: () => {}, message: '', title: '' });
+
+  // Exercise Library States
+  const [activeTab, setActiveTab] = useState('plan');
+  const [allExercises, setAllExercises] = useState([]);
+  const [libraryLoading, setLibraryLoading] = useState(false);
+  const [libraryError, setLibraryError] = useState('');
+
+  // Filters
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedMuscle, setSelectedMuscle] = useState('');
+  const [selectedDifficulty, setSelectedDifficulty] = useState('');
+  const [selectedEquipment, setSelectedEquipment] = useState('');
+
+  const fetchAllExercises = async () => {
+    setLibraryLoading(true);
+    setLibraryError('');
+    try {
+      const res = await api.get('/workout-plan/exercises');
+      if (res.data.success) {
+        setAllExercises(res.data.exercises);
+      }
+    } catch (err) {
+      console.error(err);
+      setLibraryError(err.response?.data?.error || 'Failed to fetch exercise library.');
+    } finally {
+      setLibraryLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'library' && allExercises.length === 0) {
+      fetchAllExercises();
+    }
+  }, [activeTab]);
 
   // Auto-expand exercises when day changes
   useEffect(() => {
@@ -307,6 +373,17 @@ export default function WorkoutPlan() {
     return `${activeCount}-Day (${types.join('/')}) Split`;
   };
 
+  // Filtered exercises for the library
+  const filteredExercises = allExercises.filter(ex => {
+    const matchesSearch = !searchQuery || ex.name.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesMuscle = !selectedMuscle || ex.muscleGroup === selectedMuscle;
+    const matchesDiff = !selectedDifficulty || 
+      (ex.difficultyLevel || ex.difficulty || '').toLowerCase() === selectedDifficulty.toLowerCase();
+    const matchesEquip = !selectedEquipment || 
+      (ex.equipment || '').toLowerCase().includes(selectedEquipment.toLowerCase());
+    return matchesSearch && matchesMuscle && matchesDiff && matchesEquip;
+  });
+
   return (
     <div className="space-y-8">
       {/* Title Header */}
@@ -320,15 +397,42 @@ export default function WorkoutPlan() {
           </p>
         </div>
 
-        {/* Regenerate Action Controls */}
-        <button
-          onClick={handleRegenerate}
-          disabled={regenerating || loading}
-          className="flex items-center gap-2 bg-gold hover:bg-gold-hover text-navy text-xs font-bold py-2.5 px-4 rounded-xl shadow-lg shadow-gold/5 transition-colors disabled:opacity-55 shrink-0 self-start md:self-center"
-        >
-          <RefreshCw className={`h-4 w-4 ${regenerating ? 'animate-spin' : ''}`} />
-          <span>Regenerate Split</span>
-        </button>
+        {/* Tab Selection & Actions */}
+        <div className="flex items-center gap-3">
+          <div className="flex bg-navy-light/45 p-1 rounded-xl border border-gold/15 shrink-0">
+            <button
+              onClick={() => setActiveTab('plan')}
+              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+                activeTab === 'plan'
+                  ? 'bg-gold text-navy shadow-md shadow-gold/10'
+                  : 'text-snow hover:text-gold-hover'
+              }`}
+            >
+              My Plan
+            </button>
+            <button
+              onClick={() => setActiveTab('library')}
+              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+                activeTab === 'library'
+                  ? 'bg-gold text-navy shadow-md shadow-gold/10'
+                  : 'text-snow hover:text-gold-hover'
+              }`}
+            >
+              Exercise Library
+            </button>
+          </div>
+
+          {activeTab === 'plan' && (
+            <button
+              onClick={handleRegenerate}
+              disabled={regenerating || loading}
+              className="flex items-center gap-2 bg-gold hover:bg-gold-hover text-navy text-xs font-bold py-2.5 px-4 rounded-xl shadow-lg shadow-gold/5 transition-colors disabled:opacity-55 shrink-0"
+            >
+              <RefreshCw className={`h-4 w-4 ${regenerating ? 'animate-spin' : ''}`} />
+              <span>Regenerate Split</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {!user?.profile?.hasSetRestDays && (
@@ -379,355 +483,500 @@ export default function WorkoutPlan() {
         </div>
       ) : (
         <div className="space-y-6">
-          {/* Weekday selector navigation bar */}
-          <div className="glass-panel p-2 rounded-2xl border border-gold/15 flex overflow-x-auto gap-2 scrollbar-none">
-            {daysList.map((day) => {
-              const active = activeDay === day.key;
-              const typeLabel = getDaySplitType(day.key);
-              const rest = typeLabel === 'Rest';
-
-              return (
-                <motion.button
-                  key={day.key}
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => setActiveDay(day.key)}
-                  className={`flex-1 min-w-[76px] py-3 px-2 rounded-xl text-center transition-all flex flex-col items-center justify-center relative ${active
-                    ? 'text-navy font-bold shadow-lg shadow-gold/15'
-                    : 'hover:bg-navy-light/45 text-snow hover:text-gold-hover'
-                    }`}
-                >
-                  {active && (
-                    <motion.div
-                      layoutId="active-day-pill"
-                      className="absolute inset-0 bg-gold rounded-xl -z-10"
-                      transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                    />
-                  )}
-                  <span className="text-xs uppercase tracking-wider block opacity-75 font-semibold z-10">{day.label}</span>
-                  <span className={`text-[10px] mt-1 font-bold z-10 ${active
-                    ? 'text-navy/85'
-                    : rest
-                      ? 'text-snow-dim'
-                      : 'text-gold'
-                    }`}>
-                    {typeLabel}
-                  </span>
-                </motion.button>
-              );
-            })}
-          </div>
-
-          {/* Main Layout Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-
-            {/* Left/Middle: Selected Day's Workout Details */}
-            <div className="lg:col-span-2 space-y-6">
-              <AnimatePresence mode="wait">
-                {isRestDay ? (
-                  <motion.div
-                    key="rest-day"
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -10 }}
-                    className="glass-panel p-8 rounded-3xl border border-gold/15 flex flex-col items-center justify-center text-center space-y-6 min-h-[380px]"
-                  >
-                    <div className="p-4 bg-gold/10 text-gold rounded-full border border-gold/15">
-                      <Heart className="h-10 w-10 animate-pulse" />
-                    </div>
-                    <div className="space-y-2 max-w-md">
-                      <h3 className="text-2xl font-black text-snow">Rest & Recovery Day</h3>
-                      <p className="text-sm text-snow-dim leading-relaxed">
-                        "Recovery is where the magic happens. Let your muscles heal, repair, and grow stronger today."
-                      </p>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full max-w-lg pt-6 border-t border-gold/5 text-center">
-                      <div className="bg-navy/40 p-3.5 rounded-xl border border-gold/5">
-                        <span className="text-gold font-bold block mb-1">Active Recovery</span>
-                        <p className="text-[10px] text-snow-dim leading-normal">Light stretching, mobility work, or a gentle walk.</p>
-                      </div>
-                      <div className="bg-navy/40 p-3.5 rounded-xl border border-gold/5">
-                        <span className="text-gold font-bold block mb-1">Nutrition Focus</span>
-                        <p className="text-[10px] text-snow-dim leading-normal">Keep protein intake high to support muscle protein synthesis.</p>
-                      </div>
-                      <div className="bg-navy/40 p-3.5 rounded-xl border border-gold/5">
-                        <span className="text-gold font-bold block mb-1">Hydration</span>
-                        <p className="text-[10px] text-snow-dim leading-normal">Drink plenty of water and rest for at least 7-8 hours.</p>
-                      </div>
-                    </div>
-                  </motion.div>
-                ) : (
-                  <motion.div
-                    key="workout-day"
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -10 }}
-                    className="space-y-6"
-                  >
-                    {/* Header bar of workout day */}
-                    <div className="glass-panel p-5 rounded-2xl border border-gold/15 flex justify-between items-center gap-4">
-                      <div>
-                        <h3 className="text-xl font-bold text-snow capitalize">{activeDay}'s Session</h3>
-                        <p className="text-xs text-gold font-semibold tracking-wider mt-0.5">{currentDayData.type}</p>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        {isWorkoutLoggedForToday() ? (
-                          <div className="flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[11px] font-extrabold py-2 px-3.5 rounded-xl shadow-sm shrink-0">
-                            <Check className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                            <span>Completed Today</span>
-                          </div>
-                        ) : (
-                          <button
-                            onClick={() => {
-                              setLogDate(new Date().toISOString().split('T')[0]);
-                              setShowCompleteDialog(true);
-                            }}
-                            className="bg-gold hover:bg-gold-hover text-navy text-[11px] font-extrabold py-2 px-3.5 rounded-xl shadow-md transition-all flex items-center gap-1.5 shrink-0"
-                          >
-                            <Check className="h-3.5 w-3.5" />
-                            <span>Mark Complete</span>
-                          </button>
-                        )}
-                        <button
-                          onClick={() => setExercisesCollapsed(!exercisesCollapsed)}
-                          className="bg-gold/15 border border-gold/25 hover:bg-gold/25 text-gold px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 flex items-center gap-1.5 transition-all shadow-sm active:scale-95 cursor-pointer"
-                          title="Toggle Exercises List"
-                        >
-                          <span>{currentDayData.exercises.length} Exercises</span>
-                          {exercisesCollapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Exercises list */}
-                    <AnimatePresence mode="wait">
-                      {!exercisesCollapsed && (
-                        <motion.div
-                          initial={{ opacity: 0, height: 0 }}
-                          animate={{ opacity: 1, height: 'auto' }}
-                          exit={{ opacity: 0, height: 0 }}
-                          className="grid grid-cols-1 md:grid-cols-2 gap-4 overflow-hidden"
-                        >
-                          {currentDayData.exercises.map((item, idx) => {
-                            const ex = item.exercise;
-                            if (!ex) return null;
-                            return (
-                              <motion.div
-                                key={idx}
-                                initial={{ opacity: 0, scale: 0.85, y: 30, rotate: -2 }}
-                                animate={{ opacity: 1, scale: 1, y: 0, rotate: 0 }}
-                                transition={{
-                                  type: "spring",
-                                  stiffness: 100,
-                                  damping: 15,
-                                  delay: idx * 0.05
-                                }}
-                                onClick={() => setSelectedExercise(ex)}
-                                className="glass-panel p-5 rounded-2xl border border-gold/15 hover:border-gold/30 cursor-pointer transition-all flex flex-col justify-between hover:scale-105 active:scale-95 hover:shadow-xl hover:shadow-gold/5"
-                              >
-                                <div className="space-y-3">
-                                  <div className="flex justify-between items-start gap-2">
-                                    <h4 className="font-bold text-snow text-base leading-tight">{ex.name}</h4>
-                                    <span className={`shrink-0 border px-2 py-0.5 rounded text-[10px] font-bold capitalize ${getDifficultyColor(ex.difficultyLevel || ex.difficulty)}`}>
-                                      {ex.difficultyLevel || ex.difficulty}
-                                    </span>
-                                  </div>
-
-                                  <div className="flex flex-wrap gap-2 pt-1">
-                                    <span className={`border px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${getMuscleBadgeColor(ex.muscleGroup)}`}>
-                                      {ex.muscleGroup}
-                                    </span>
-                                    <span className="bg-navy-light/45 border border-gold/10 text-snow-dim px-2.5 py-0.5 rounded-full text-[10px] font-semibold">
-                                      {ex.equipment}
-                                    </span>
-                                  </div>
-                                </div>
-
-                                <div className="mt-5 pt-4 border-t border-gold/5 flex justify-between items-center">
-                                  <span className="text-xs text-snow-dim font-medium uppercase tracking-wider">Targets</span>
-                                  <div className="flex items-center gap-1.5 text-gold font-black text-sm">
-                                    <span>{item.sets} Sets</span>
-                                    <span className="text-snow-dim/40 text-xs">x</span>
-                                    <span>{item.reps} Reps</span>
-                                  </div>
-                                </div>
-                              </motion.div>
-                            );
-                          })}
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-
-            {/* Right: Program Parameters / Target Summary Panel */}
+          {activeTab === 'plan' ? (
             <div className="space-y-6">
+              {/* Weekday selector navigation bar */}
+              <div className="glass-panel p-2 rounded-2xl border border-gold/15 flex overflow-x-auto gap-2 scrollbar-none">
+                {daysList.map((day) => {
+                  const active = activeDay === day.key;
+                  const typeLabel = getDaySplitType(day.key);
+                  const rest = typeLabel === 'Rest';
 
-              {/* Program Overview */}
-              <div className="glass-panel p-6 rounded-2xl border border-gold/15 space-y-5">
-                <span className="text-xs font-bold uppercase tracking-wider text-snow-dim block border-b border-gold/5 pb-2">Program Parameters</span>
-
-                <div className="space-y-4">
-                  <div className="flex items-center gap-3">
-                    <span className="p-2 bg-gold/10 text-gold rounded-lg"><TrendingUp className="h-4 w-4" /></span>
-                    <div>
-                      <span className="text-[10px] text-snow-dim font-bold block uppercase tracking-wider">Primary Target</span>
-                      <span className="text-sm font-bold text-snow capitalize">{user?.profile?.fitnessGoal?.replace('_', ' ') || 'General Health'}</span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-3">
-                    <span className="p-2 bg-gold/10 text-gold rounded-lg"><User className="h-4 w-4" /></span>
-                    <div>
-                      <span className="text-[10px] text-snow-dim font-bold block uppercase tracking-wider">Experience Level</span>
-                      <span className="text-sm font-bold text-snow capitalize">{user?.profile?.experienceLevel || 'Beginner'}</span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-3">
-                    <span className="p-2 bg-gold/10 text-gold rounded-lg"><Compass className="h-4 w-4" /></span>
-                    <div>
-                      <span className="text-[10px] text-snow-dim font-bold block uppercase tracking-wider">Split Strategy</span>
-                      <span className="text-sm font-bold text-snow capitalize">
-                        {getSplitStrategy()}
+                  return (
+                    <motion.button
+                      key={day.key}
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.98 }}
+                      onClick={() => setActiveDay(day.key)}
+                      className={`flex-1 min-w-[76px] py-3 px-2 rounded-xl text-center transition-all flex flex-col items-center justify-center relative ${active
+                        ? 'text-navy font-bold shadow-lg shadow-gold/15'
+                        : 'hover:bg-navy-light/45 text-snow hover:text-gold-hover'
+                        }`}
+                    >
+                      {active && (
+                        <motion.div
+                          layoutId="active-day-pill"
+                          className="absolute inset-0 bg-gold rounded-xl -z-10"
+                          transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                        />
+                      )}
+                      <span className="text-xs uppercase tracking-wider block opacity-75 font-semibold z-10">{day.label}</span>
+                      <span className={`text-[10px] mt-1 font-bold z-10 ${active
+                        ? 'text-navy/85'
+                        : rest
+                          ? 'text-snow-dim'
+                          : 'text-gold'
+                        }`}>
+                        {typeLabel}
                       </span>
+                    </motion.button>
+                  );
+                })}
+              </div>
+
+              {/* Main Layout Grid */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                {/* Left/Middle: Selected Day's Workout Details */}
+                <div className="lg:col-span-2 space-y-6">
+                  <AnimatePresence mode="wait">
+                    {isRestDay ? (
+                      <motion.div
+                        key="rest-day"
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -10 }}
+                        className="glass-panel p-8 rounded-3xl border border-gold/15 flex flex-col items-center justify-center text-center space-y-6 min-h-[380px]"
+                      >
+                        <div className="p-4 bg-gold/10 text-gold rounded-full border border-gold/15">
+                          <Heart className="h-10 w-10 animate-pulse" />
+                        </div>
+                        <div className="space-y-2 max-w-md">
+                          <h3 className="text-2xl font-black text-snow">Rest & Recovery Day</h3>
+                          <p className="text-sm text-snow-dim leading-relaxed">
+                            "Recovery is where the magic happens. Let your muscles heal, repair, and grow stronger today."
+                          </p>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full max-w-lg pt-6 border-t border-gold/5 text-center">
+                          <div className="bg-navy/40 p-3.5 rounded-xl border border-gold/5">
+                            <span className="text-gold font-bold block mb-1">Active Recovery</span>
+                            <p className="text-[10px] text-snow-dim leading-normal">Light stretching, mobility work, or a gentle walk.</p>
+                          </div>
+                          <div className="bg-navy/40 p-3.5 rounded-xl border border-gold/5">
+                            <span className="text-gold font-bold block mb-1">Nutrition Focus</span>
+                            <p className="text-[10px] text-snow-dim leading-normal">Keep protein intake high to support muscle protein synthesis.</p>
+                          </div>
+                          <div className="bg-navy/40 p-3.5 rounded-xl border border-gold/5">
+                            <span className="text-gold font-bold block mb-1">Hydration</span>
+                            <p className="text-[10px] text-snow-dim leading-normal">Drink plenty of water and rest for at least 7-8 hours.</p>
+                          </div>
+                        </div>
+                      </motion.div>
+                    ) : (
+                      <motion.div
+                        key="workout-day"
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -10 }}
+                        className="space-y-6"
+                      >
+                        {/* Header bar of workout day */}
+                        <div className="glass-panel p-5 rounded-2xl border border-gold/15 flex justify-between items-center gap-4">
+                          <div>
+                            <h3 className="text-xl font-bold text-snow capitalize">{activeDay}'s Session</h3>
+                            <p className="text-xs text-gold font-semibold tracking-wider mt-0.5">{currentDayData.type}</p>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            {isWorkoutLoggedForToday() ? (
+                              <div className="flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[11px] font-extrabold py-2 px-3.5 rounded-xl shadow-sm shrink-0">
+                                <Check className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                                <span>Completed Today</span>
+                              </div>
+                            ) : (
+                              <button
+                                onClick={() => {
+                                  setLogDate(new Date().toISOString().split('T')[0]);
+                                  setShowCompleteDialog(true);
+                                }}
+                                className="bg-gold hover:bg-gold-hover text-navy text-[11px] font-extrabold py-2 px-3.5 rounded-xl shadow-md transition-all flex items-center gap-1.5 shrink-0"
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                                <span>Mark Complete</span>
+                              </button>
+                            )}
+                            <button
+                              onClick={() => setExercisesCollapsed(!exercisesCollapsed)}
+                              className="bg-gold/15 border border-gold/25 hover:bg-gold/25 text-gold px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 flex items-center gap-1.5 transition-all shadow-sm active:scale-95 cursor-pointer"
+                              title="Toggle Exercises List"
+                            >
+                              <span>{currentDayData.exercises.length} Exercises</span>
+                              {exercisesCollapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Exercises list with large thumbnail/GIF banners */}
+                        <AnimatePresence mode="wait">
+                          {!exercisesCollapsed && (
+                            <motion.div
+                              initial={{ opacity: 0, height: 0 }}
+                              animate={{ opacity: 1, height: 'auto' }}
+                              exit={{ opacity: 0, height: 0 }}
+                              className="grid grid-cols-1 md:grid-cols-2 gap-6 overflow-hidden"
+                            >
+                              {currentDayData.exercises.map((item, idx) => {
+                                const ex = item.exercise;
+                                if (!ex) return null;
+                                return (
+                                  <motion.div
+                                    key={idx}
+                                    initial={{ opacity: 0, scale: 0.95, y: 20 }}
+                                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                                    transition={{
+                                      type: "spring",
+                                      stiffness: 110,
+                                      damping: 16,
+                                      delay: idx * 0.05
+                                    }}
+                                    onClick={() => setSelectedExercise(ex)}
+                                    className="glass-panel overflow-hidden rounded-2xl border border-gold/15 hover:border-gold/35 cursor-pointer transition-all flex flex-col justify-between hover:scale-[1.02] active:scale-95 hover:shadow-xl hover:shadow-gold/5 group"
+                                  >
+                                    <ExerciseMedia gifUrl={ex.gifUrl} name={ex.name} heightClass="h-40" />
+
+                                    <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
+                                      <div className="space-y-3">
+                                        <div className="flex justify-between items-start gap-2">
+                                          <h4 className="font-bold text-snow text-base leading-tight group-hover:text-gold transition-colors">{ex.name}</h4>
+                                          <span className={`shrink-0 border px-2 py-0.5 rounded text-[10px] font-bold capitalize ${getDifficultyColor(ex.difficultyLevel || ex.difficulty)}`}>
+                                            {ex.difficultyLevel || ex.difficulty}
+                                          </span>
+                                        </div>
+
+                                        <div className="flex flex-wrap gap-2">
+                                          <span className={`border px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${getMuscleBadgeColor(ex.muscleGroup)}`}>
+                                            {ex.muscleGroup}
+                                          </span>
+                                          <span className="bg-navy-light/45 border border-gold/10 text-snow-dim px-2.5 py-0.5 rounded-full text-[10px] font-semibold">
+                                            {ex.equipment}
+                                          </span>
+                                        </div>
+                                      </div>
+
+                                      <div className="pt-4 border-t border-gold/5 flex justify-between items-center">
+                                        <span className="text-xs text-snow-dim font-medium uppercase tracking-wider">Targets</span>
+                                        <div className="flex items-center gap-1.5 text-gold font-black text-sm">
+                                          <span>{item.sets} Sets</span>
+                                          <span className="text-snow-dim/40 text-xs">x</span>
+                                          <span>{item.reps} Reps</span>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </motion.div>
+                                );
+                              })}
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+
+                {/* Right: Program Parameters / Target Summary Panel */}
+                <div className="space-y-6">
+                  {/* Program Overview */}
+                  <div className="glass-panel p-6 rounded-2xl border border-gold/15 space-y-5">
+                    <span className="text-xs font-bold uppercase tracking-wider text-snow-dim block border-b border-gold/5 pb-2">Program Parameters</span>
+
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-3">
+                        <span className="p-2 bg-gold/10 text-gold rounded-lg"><TrendingUp className="h-4 w-4" /></span>
+                        <div>
+                          <span className="text-[10px] text-snow-dim font-bold block uppercase tracking-wider">Primary Target</span>
+                          <span className="text-sm font-bold text-snow capitalize">{user?.profile?.fitnessGoal?.replace('_', ' ') || 'General Health'}</span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-3">
+                        <span className="p-2 bg-gold/10 text-gold rounded-lg"><User className="h-4 w-4" /></span>
+                        <div>
+                          <span className="text-[10px] text-snow-dim font-bold block uppercase tracking-wider">Experience Level</span>
+                          <span className="text-sm font-bold text-snow capitalize">{user?.profile?.experienceLevel || 'Beginner'}</span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-3">
+                        <span className="p-2 bg-gold/10 text-gold rounded-lg"><Compass className="h-4 w-4" /></span>
+                        <div>
+                          <span className="text-[10px] text-snow-dim font-bold block uppercase tracking-wider">Split Strategy</span>
+                          <span className="text-sm font-bold text-snow capitalize">
+                            {getSplitStrategy()}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Tips & Recommendations Panel */}
+                  <div className="glass-panel p-6 rounded-2xl border border-gold/15 text-xs text-snow-dim space-y-3 leading-relaxed">
+                    <div className="flex items-center gap-2 text-snow font-bold mb-2">
+                      <Flame className="h-4 w-4 text-gold" />
+                      <span>Progressive Overload</span>
+                    </div>
+                    <p>
+                      To build muscle and gain strength, focus on increasing the weight or number of repetitions slightly week-over-week.
+                    </p>
+                    <p>
+                      Rest between sets should be:
+                      <span className="text-gold block font-semibold mt-1">• Compound Lift (Squat/Bench): 2-3 mins</span>
+                      <span className="text-gold block font-semibold">• Accessories (Curls/Raises): 60-90 secs</span>
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Workout Stats & History section */}
+              <div className="mt-8 border-t border-gold/10 pt-8 space-y-6">
+                <h3 className="text-xl font-extrabold text-snow tracking-tight flex items-center gap-2">
+                  <Calendar className="h-5 w-5 text-gold" />
+                  <span>Training History & Metrics</span>
+                </h3>
+
+                {/* Streak & Monthly metrics cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                  <div className="glass-panel p-5 rounded-2xl border border-gold/15 flex items-center gap-4">
+                    <div className="p-3.5 bg-gold/10 text-gold rounded-xl shrink-0">
+                      <Flame className="h-7 w-7 animate-pulse" />
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold text-snow-dim uppercase tracking-wider block">Training Streak</span>
+                      <div className="flex items-baseline gap-1 mt-0.5">
+                        <span className="text-2xl font-black text-snow">{currentStreak}</span>
+                        <span className="text-xs font-bold text-snow-dim">consecutive days</span>
+                      </div>
+                      <span className="text-[9px] text-snow-dim block mt-0.5">Keep the fire burning!</span>
+                    </div>
+                  </div>
+
+                  <div className="glass-panel p-5 rounded-2xl border border-gold/15 flex items-center gap-4">
+                    <div className="p-3.5 bg-gold/10 text-gold rounded-xl shrink-0">
+                      <Sparkles className="h-7 w-7" />
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold text-snow-dim uppercase tracking-wider block">Workouts This Month</span>
+                      <div className="flex items-baseline gap-1 mt-0.5">
+                        <span className="text-2xl font-black text-snow">{monthlyCount}</span>
+                        <span className="text-xs font-bold text-snow-dim">sessions</span>
+                      </div>
+                      <span className="text-[9px] text-snow-dim block mt-0.5">Fantastic progress this calendar month.</span>
                     </div>
                   </div>
                 </div>
-              </div>
 
-              {/* Tips & Recommendations Panel */}
-              <div className="glass-panel p-6 rounded-2xl border border-gold/15 text-xs text-snow-dim space-y-3 leading-relaxed">
-                <div className="flex items-center gap-2 text-snow font-bold mb-2">
-                  <Flame className="h-4 w-4 text-gold" />
-                  <span>Progressive Overload</span>
-                </div>
-                <p>
-                  To build muscle and gain strength, focus on increasing the weight or number of repetitions slightly week-over-week.
-                </p>
-                <p>
-                  Rest between sets should be:
-                  <span className="text-gold block font-semibold mt-1">• Compound Lift (Squat/Bench): 2-3 mins</span>
-                  <span className="text-gold block font-semibold">• Accessories (Curls/Raises): 60-90 secs</span>
-                </p>
-              </div>
+                {/* Workout History Table */}
+                <div className="glass-panel p-6 rounded-2xl border border-gold/15">
+                  <span className="text-xs font-bold uppercase tracking-wider text-snow-dim block border-b border-gold/5 pb-2 mb-4">
+                    Workout Logs List
+                  </span>
 
-            </div>
-          </div>
+                  {workoutLogs.length === 0 ? (
+                    <p className="text-xs text-snow-dim italic text-center py-6">
+                      No logged workout sessions yet. Mark active days as complete to build your streak!
+                    </p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs border-collapse">
+                        <thead>
+                          <tr className="border-b border-gold/10 text-snow-dim font-bold">
+                            <th className="pb-3 pr-2">Date</th>
+                            <th className="pb-3 pr-2">Workout Name</th>
+                            <th className="pb-3 pr-2 hidden md:table-cell">Exercises Done</th>
+                            <th className="pb-3 pr-2 hidden sm:table-cell">Notes</th>
+                            <th className="pb-3 text-right">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gold/5">
+                          <AnimatePresence initial={false}>
+                            {workoutLogs.map((log) => {
+                              const localDate = new Date(log.date).toLocaleDateString('en-US', {
+                                weekday: 'short',
+                                year: 'numeric',
+                                month: 'short',
+                                day: 'numeric'
+                              });
 
-          {/* Workout Stats & History section */}
-          <div className="mt-8 border-t border-gold/10 pt-8 space-y-6">
-            <h3 className="text-xl font-extrabold text-snow tracking-tight flex items-center gap-2">
-              <Calendar className="h-5 w-5 text-gold" />
-              <span>Training History & Metrics</span>
-            </h3>
-
-            {/* Streak & Monthly metrics cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-              <div className="glass-panel p-5 rounded-2xl border border-gold/15 flex items-center gap-4">
-                <div className="p-3.5 bg-gold/10 text-gold rounded-xl shrink-0">
-                  <Flame className="h-7 w-7 animate-pulse" />
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold text-snow-dim uppercase tracking-wider block">Training Streak</span>
-                  <div className="flex items-baseline gap-1 mt-0.5">
-                    <span className="text-2xl font-black text-snow">{currentStreak}</span>
-                    <span className="text-xs font-bold text-snow-dim">consecutive days</span>
-                  </div>
-                  <span className="text-[9px] text-snow-dim block mt-0.5">Keep the fire burning!</span>
-                </div>
-              </div>
-
-              <div className="glass-panel p-5 rounded-2xl border border-gold/15 flex items-center gap-4">
-                <div className="p-3.5 bg-gold/10 text-gold rounded-xl shrink-0">
-                  <Sparkles className="h-7 w-7" />
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold text-snow-dim uppercase tracking-wider block">Workouts This Month</span>
-                  <div className="flex items-baseline gap-1 mt-0.5">
-                    <span className="text-2xl font-black text-snow">{monthlyCount}</span>
-                    <span className="text-xs font-bold text-snow-dim">sessions</span>
-                  </div>
-                  <span className="text-[9px] text-snow-dim block mt-0.5">Fantastic progress this calendar month.</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Workout History Table */}
-            <div className="glass-panel p-6 rounded-2xl border border-gold/15">
-              <span className="text-xs font-bold uppercase tracking-wider text-snow-dim block border-b border-gold/5 pb-2 mb-4">
-                Workout Logs List
-              </span>
-
-              {workoutLogs.length === 0 ? (
-                <p className="text-xs text-snow-dim italic text-center py-6">
-                  No logged workout sessions yet. Mark active days as complete to build your streak!
-                </p>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs border-collapse">
-                    <thead>
-                      <tr className="border-b border-gold/10 text-snow-dim font-bold">
-                        <th className="pb-3 pr-2">Date</th>
-                        <th className="pb-3 pr-2">Workout Name</th>
-                        <th className="pb-3 pr-2 hidden md:table-cell">Exercises Done</th>
-                        <th className="pb-3 pr-2 hidden sm:table-cell">Notes</th>
-                        <th className="pb-3 text-right">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gold/5">
-                      <AnimatePresence initial={false}>
-                        {workoutLogs.map((log) => {
-                          const localDate = new Date(log.date).toLocaleDateString('en-US', {
-                            weekday: 'short',
-                            year: 'numeric',
-                            month: 'short',
-                            day: 'numeric'
-                          });
-
-                          return (
-                            <motion.tr
-                              key={log._id}
-                              initial={{ opacity: 0, x: -30, scale: 0.95 }}
-                              animate={{ opacity: 1, x: 0, scale: 1 }}
-                              exit={{ opacity: 0, x: 30, scale: 0.95 }}
-                              transition={{ type: "spring", stiffness: 140, damping: 14 }}
-                              className="hover:bg-navy-light/10 transition-colors"
-                            >
-                              <td className="py-4 pr-2 font-medium text-snow flex items-center gap-2">
-                                <Calendar className="h-3.5 w-3.5 text-gold shrink-0" />
-                                <span>{localDate}</span>
-                              </td>
-                              <td className="py-4 pr-2 text-snow font-bold capitalize">
-                                {log.workoutType}
-                              </td>
-                              <td className="py-4 pr-2 text-snow-dim hidden md:table-cell max-w-xs truncate">
-                                {log.exercises.map(e => e.name).join(', ')}
-                              </td>
-                              <td className="py-4 pr-2 text-snow-dim italic hidden sm:table-cell max-w-xs truncate">
-                                {log.notes || '—'}
-                              </td>
-                              <td className="py-4 text-right">
-                                <button
-                                  onClick={() => handleDeleteLog(log._id)}
-                                  className="p-2 text-snow-dim hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
-                                  title="Delete Log"
+                              return (
+                                <motion.tr
+                                  key={log._id}
+                                  initial={{ opacity: 0, x: -30, scale: 0.95 }}
+                                  animate={{ opacity: 1, x: 0, scale: 1 }}
+                                  exit={{ opacity: 0, x: 30, scale: 0.95 }}
+                                  transition={{ type: "spring", stiffness: 140, damping: 14 }}
+                                  className="hover:bg-navy-light/10 transition-colors"
                                 >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                              </td>
-                            </motion.tr>
-                          );
-                        })}
-                      </AnimatePresence>
-                    </tbody>
-                  </table>
+                                  <td className="py-4 pr-2 font-medium text-snow flex items-center gap-2">
+                                    <Calendar className="h-3.5 w-3.5 text-gold shrink-0" />
+                                    <span>{localDate}</span>
+                                  </td>
+                                  <td className="py-4 pr-2 text-snow font-bold capitalize">
+                                    {log.workoutType}
+                                  </td>
+                                  <td className="py-4 pr-2 text-snow-dim hidden md:table-cell max-w-xs truncate">
+                                    {log.exercises.map(e => e.name).join(', ')}
+                                  </td>
+                                  <td className="py-4 pr-2 text-snow-dim italic hidden sm:table-cell max-w-xs truncate">
+                                    {log.notes || '—'}
+                                  </td>
+                                  <td className="py-4 text-right">
+                                    <button
+                                      onClick={() => handleDeleteLog(log._id)}
+                                      className="p-2 text-snow-dim hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                                      title="Delete Log"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </button>
+                                  </td>
+                                </motion.tr>
+                              );
+                            })}
+                          </AnimatePresence>
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : (
+            /* Exercise Library View */
+            <div className="space-y-6">
+              {/* Search & Filters */}
+              <div className="glass-panel p-5 rounded-2xl border border-gold/15 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {/* Search Bar */}
+                <div className="space-y-1 relative">
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-snow-dim">Search Exercises</label>
+                  <div className="relative">
+                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-snow-dim/40" />
+                    <input
+                      type="text"
+                      placeholder="Search name..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="w-full glass-input pl-10 pr-4 py-2 rounded-xl text-snow text-xs placeholder:text-snow-dim/40 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {/* Muscle Group Filter */}
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-snow-dim">Target Muscle</label>
+                  <select
+                    value={selectedMuscle}
+                    onChange={(e) => setSelectedMuscle(e.target.value)}
+                    className="w-full glass-input px-4 py-2.5 rounded-xl text-snow text-xs cursor-pointer focus:outline-none"
+                  >
+                    <option value="">All Muscles</option>
+                    <option value="Chest">Chest</option>
+                    <option value="Back">Back</option>
+                    <option value="Legs">Legs</option>
+                    <option value="Shoulders">Shoulders</option>
+                    <option value="Arms">Arms</option>
+                    <option value="Core">Core</option>
+                    <option value="Cardio">Cardio</option>
+                  </select>
+                </div>
+
+                {/* Difficulty Level Filter */}
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-snow-dim">Difficulty</label>
+                  <select
+                    value={selectedDifficulty}
+                    onChange={(e) => setSelectedDifficulty(e.target.value)}
+                    className="w-full glass-input px-4 py-2.5 rounded-xl text-snow text-xs cursor-pointer focus:outline-none"
+                  >
+                    <option value="">All Difficulties</option>
+                    <option value="Beginner">Beginner</option>
+                    <option value="Intermediate">Intermediate</option>
+                    <option value="Advanced">Advanced</option>
+                  </select>
+                </div>
+
+                {/* Equipment Filter */}
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-snow-dim">Equipment</label>
+                  <select
+                    value={selectedEquipment}
+                    onChange={(e) => setSelectedEquipment(e.target.value)}
+                    className="w-full glass-input px-4 py-2.5 rounded-xl text-snow text-xs cursor-pointer focus:outline-none"
+                  >
+                    <option value="">All Equipment</option>
+                    <option value="Barbell">Barbell</option>
+                    <option value="Dumbbell">Dumbbell</option>
+                    <option value="Machine">Machine</option>
+                    <option value="Bodyweight">Bodyweight</option>
+                    <option value="Cable">Cable</option>
+                    <option value="Kettlebell">Kettlebell</option>
+                    <option value="Bands">Bands</option>
+                  </select>
+                </div>
+              </div>
+
+              {libraryLoading ? (
+                <div className="flex h-64 items-center justify-center">
+                  <BrandedLoader size="lg" />
+                </div>
+              ) : libraryError ? (
+                <div className="bg-red-950/40 border border-red-500/20 text-red-200 p-4 rounded-xl text-xs flex gap-3 items-center">
+                  <AlertCircle className="h-5 w-5 shrink-0 text-red-400" />
+                  <p className="leading-relaxed">{libraryError}</p>
+                </div>
+              ) : filteredExercises.length === 0 ? (
+                <div className="glass-panel p-8 rounded-3xl border border-gold/15 flex flex-col items-center justify-center text-center py-16 space-y-3">
+                  <p className="text-base font-bold text-snow">No exercises found matching your filters.</p>
+                  <button
+                    onClick={() => {
+                      setSearchQuery('');
+                      setSelectedMuscle('');
+                      setSelectedDifficulty('');
+                      setSelectedEquipment('');
+                    }}
+                    className="text-xs text-gold font-bold hover:underline cursor-pointer"
+                  >
+                    Reset Filters
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {filteredExercises.map((ex, idx) => (
+                    <motion.div
+                      key={ex._id || idx}
+                      initial={{ opacity: 0, y: 15 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: Math.min(idx * 0.03, 0.3) }}
+                      onClick={() => setSelectedExercise(ex)}
+                      className="glass-panel overflow-hidden rounded-2xl border border-gold/15 hover:border-gold/35 cursor-pointer transition-all flex flex-col justify-between hover:scale-[1.03] active:scale-95 hover:shadow-xl hover:shadow-gold/5 group"
+                    >
+                      <ExerciseMedia gifUrl={ex.gifUrl} name={ex.name} heightClass="h-44" />
+
+                      <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
+                        <div className="space-y-3">
+                          <div className="flex justify-between items-start gap-2">
+                            <h4 className="font-bold text-snow text-base leading-tight group-hover:text-gold transition-colors">{ex.name}</h4>
+                            <span className={`shrink-0 border px-2 py-0.5 rounded text-[10px] font-bold capitalize ${getDifficultyColor(ex.difficultyLevel || ex.difficulty)}`}>
+                              {ex.difficultyLevel || ex.difficulty}
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap gap-2">
+                            <span className={`border px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${getMuscleBadgeColor(ex.muscleGroup)}`}>
+                              {ex.muscleGroup}
+                            </span>
+                            <span className="bg-navy-light/45 border border-gold/10 text-snow-dim px-2.5 py-0.5 rounded-full text-[10px] font-semibold">
+                              {ex.equipment}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="pt-4 border-t border-gold/5 flex justify-between items-center text-xs text-snow-dim font-medium">
+                          <span>Click to view guide</span>
+                          <ChevronRight className="h-4 w-4 text-gold group-hover:translate-x-1 transition-transform" />
+                        </div>
+                      </div>
+                    </motion.div>
+                  ))}
                 </div>
               )}
             </div>
-          </div>
+          )}
         </div>
       )}
 
@@ -803,7 +1052,7 @@ export default function WorkoutPlan() {
         </div>
       )}
 
-      {/* Exercise Details Modal */}
+      {/* Enlarged, Responsive Two-Column Exercise Details Modal */}
       <AnimatePresence>
         {selectedExercise && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy/80 backdrop-blur-md">
@@ -814,86 +1063,96 @@ export default function WorkoutPlan() {
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-lg bg-navy-light/95 border border-gold/20 p-6 md:p-8 rounded-2xl shadow-2xl overflow-y-auto max-h-[85vh] z-10 glass-panel space-y-6"
+              className="relative w-full max-w-4xl bg-navy-light/95 border border-gold/20 p-6 md:p-8 rounded-2xl shadow-2xl overflow-y-auto max-h-[90vh] z-10 glass-panel"
             >
               {/* Close button */}
               <button
                 onClick={() => setSelectedExercise(null)}
-                className="absolute top-4 right-4 p-2 text-snow-dim hover:text-snow hover:bg-navy/40 rounded-lg transition-colors"
+                className="absolute top-4 right-4 p-2 text-snow-dim hover:text-snow hover:bg-navy/40 rounded-lg transition-colors z-20"
               >
                 <X className="h-5 w-5" />
               </button>
 
-              {/* Title / Badges */}
-              <div className="space-y-3">
-                <span className="text-[10px] bg-gold/10 text-gold border border-gold/20 px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wider">
-                  Exercise Details
-                </span>
-                <h3 className="text-2xl font-black text-snow mt-1">{selectedExercise.name}</h3>
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-8 items-start">
+                
+                {/* Left side: Looping GIF Form Visualizer (Col-span 7) */}
+                <div className="md:col-span-7 space-y-4">
+                  {selectedExercise.gifUrl && !gifError ? (
+                    <div className="space-y-2">
+                      <h4 className="text-xs font-bold text-snow-dim uppercase tracking-wider">Form Visualizer</h4>
+                      <div className="w-full h-64 md:h-[420px] bg-navy/60 rounded-2xl border border-gold/15 flex items-center justify-center p-2 overflow-hidden relative shadow-inner">
+                        {/* Loading Spinner */}
+                        {gifLoading && (
+                          <div className="absolute inset-0 flex items-center justify-center bg-navy/60 backdrop-blur-xs rounded-xl">
+                            <BrandedLoader size="sm" />
+                          </div>
+                        )}
 
-                <div className="flex flex-wrap gap-2 pt-1">
-                  <span className={`border px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${getMuscleBadgeColor(selectedExercise.muscleGroup)}`}>
-                    {selectedExercise.muscleGroup}
-                  </span>
-                  <span className="bg-navy-light/45 border border-gold/10 text-snow-dim px-2.5 py-0.5 rounded-full text-[10px] font-semibold">
-                    {selectedExercise.equipment}
-                  </span>
-                  <span className={`border px-2 py-0.5 rounded text-[10px] font-bold capitalize ${getDifficultyColor(selectedExercise.difficultyLevel || selectedExercise.difficulty)}`}>
-                    {selectedExercise.difficultyLevel || selectedExercise.difficulty}
-                  </span>
-                </div>
-              </div>
-
-              {/* Looping GIF Form Visualizer */}
-              {selectedExercise.gifUrl && !gifError && (
-                <div className="space-y-3">
-                  <h4 className="text-xs font-bold text-snow-dim uppercase tracking-wider">Form Visualizer</h4>
-                  <div className="w-full h-48 bg-navy/60 rounded-2xl border border-gold/15 flex items-center justify-center p-4 overflow-hidden relative shadow-inner">
-                    {/* Loading Spinner */}
-                    {gifLoading && (
-                      <div className="absolute inset-0 flex items-center justify-center bg-navy/60 backdrop-blur-xs rounded-xl">
-                        <BrandedLoader size="sm" />
+                        {/* Animated GIF */}
+                        <img
+                          src={selectedExercise.gifUrl}
+                          alt={`${selectedExercise.name} Form Guide`}
+                          onLoad={() => setGifLoading(false)}
+                          onError={() => {
+                            setGifLoading(false);
+                            setGifError(true);
+                          }}
+                          className={`max-h-full max-w-full object-contain rounded-xl transition-opacity duration-300 ${gifLoading ? 'opacity-0' : 'opacity-100'}`}
+                        />
                       </div>
-                    )}
+                    </div>
+                  ) : (
+                    <div className="w-full h-64 md:h-[420px] bg-navy/60 rounded-2xl border border-gold/15 flex items-center justify-center p-6 text-center">
+                      <p className="text-xs text-snow-dim italic">No demonstration animation available for this exercise.</p>
+                    </div>
+                  )}
+                </div>
 
-                    {/* Animated GIF */}
-                    <img
-                      src={selectedExercise.gifUrl}
-                      alt={`${selectedExercise.name} Form Guide`}
-                      onLoad={() => setGifLoading(false)}
-                      onError={() => {
-                        setGifLoading(false);
-                        setGifError(true);
-                      }}
-                      className={`max-h-full max-w-full object-contain rounded-xl transition-opacity duration-300 ${gifLoading ? 'opacity-0' : 'opacity-100'
-                        }`}
-                    />
+                {/* Right side: Details & Cues (Col-span 5) */}
+                <div className="md:col-span-5 space-y-6">
+                  {/* Title / Badges */}
+                  <div className="space-y-3">
+                    <span className="text-[10px] bg-gold/10 text-gold border border-gold/20 px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wider inline-block">
+                      Exercise Details
+                    </span>
+                    <h3 className="text-2xl md:text-3xl font-black text-snow leading-tight">{selectedExercise.name}</h3>
+
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <span className={`border px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${getMuscleBadgeColor(selectedExercise.muscleGroup)}`}>
+                        {selectedExercise.muscleGroup}
+                      </span>
+                      <span className="bg-navy-light/45 border border-gold/10 text-snow-dim px-2.5 py-0.5 rounded-full text-[10px] font-semibold">
+                        {selectedExercise.equipment}
+                      </span>
+                      <span className={`border px-2 py-0.5 rounded text-[10px] font-bold capitalize ${getDifficultyColor(selectedExercise.difficultyLevel || selectedExercise.difficulty)}`}>
+                        {selectedExercise.difficultyLevel || selectedExercise.difficulty}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Execution Cues list */}
+                  <div className="border-t border-gold/10 pt-4 space-y-3">
+                    <h4 className="text-xs font-bold text-snow-dim uppercase tracking-wider">Execution Cues</h4>
+                    {selectedExercise.formCues && selectedExercise.formCues.length > 0 ? (
+                      <ul className="space-y-3">
+                        {selectedExercise.formCues.map((cue, i) => (
+                          <li key={i} className="flex items-start gap-3 text-xs text-snow font-medium leading-normal">
+                            <span className="h-5 w-5 bg-gold/15 border border-gold/35 rounded-full flex items-center justify-center shrink-0 text-gold font-bold text-[10px] mt-0.5">
+                              {i + 1}
+                            </span>
+                            <span className="pt-0.5">{cue}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-xs text-snow-dim italic">
+                        Follow standard range of motion instructions for this exercise.
+                      </p>
+                    )}
                   </div>
                 </div>
-              )}
 
-              {/* Execution Cues list */}
-              {selectedExercise.formCues && selectedExercise.formCues.length > 0 ? (
-                <div className="space-y-3">
-                  <h4 className="text-xs font-bold text-snow-dim uppercase tracking-wider">Execution Cues</h4>
-                  <ul className="space-y-3 pt-1">
-                    {selectedExercise.formCues.map((cue, i) => (
-                      <li key={i} className="flex items-start gap-3 text-xs text-snow font-medium leading-normal">
-                        <span className="h-5 w-5 bg-gold/15 border border-gold/35 rounded-full flex items-center justify-center shrink-0 text-gold font-bold text-[10px] mt-0.5">
-                          {i + 1}
-                        </span>
-                        <span className="pt-0.5">{cue}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : (
-                <div className="pt-2 text-center py-4 border-t border-gold/5">
-                  <p className="text-xs text-snow-dim italic">
-                    Follow standard range of motion instructions for this exercise.
-                  </p>
-                </div>
-              )}
+              </div>
             </motion.div>
           </div>
         )}

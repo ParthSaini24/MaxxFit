@@ -6,6 +6,7 @@ import { Mail, Lock, Dumbbell, AlertCircle, ArrowRight, Eye, EyeOff, CheckCircle
 import loginBg from '../assets/login-bg.png';
 import { GoogleLogin } from '@react-oauth/google';
 import * as authService from '../services/authService';
+import { getPasswordState, getMissingPasswordRequirements } from '../utils/validation';
 
 const Signup = () => {
   const [email, setEmail] = useState('');
@@ -43,16 +44,6 @@ const Signup = () => {
     }
   };
 
-  const getPasswordState = (pwd) => {
-    return {
-      length: pwd.length >= 8,
-      uppercase: /[A-Z]/.test(pwd),
-      lowercase: /[a-z]/.test(pwd),
-      number: /\d/.test(pwd),
-      special: /[\W_]/.test(pwd),
-    };
-  };
-
   const getPasswordStrength = (pwd) => {
     if (!pwd) return { label: '', score: 0, color: 'bg-transparent', textColor: 'text-snow-dim' };
     const state = getPasswordState(pwd);
@@ -70,16 +61,6 @@ const Signup = () => {
     } else {
       return { label: 'Strong', score, color: 'bg-emerald-500', textColor: 'text-emerald-400' };
     }
-  };
-
-  const getMissingPasswordRequirements = (pwd) => {
-    const state = getPasswordState(pwd);
-    const missing = [];
-    if (!state.length) missing.push('at least 8 characters');
-    if (!state.uppercase) missing.push('one uppercase letter');
-    if (!state.lowercase) missing.push('one lowercase letter');
-    if (!state.number) missing.push('one number');
-    return missing;
   };
 
   const handleEmailBlur = () => {

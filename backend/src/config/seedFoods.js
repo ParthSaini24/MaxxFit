@@ -1,4 +1,5 @@
 const Food = require('../models/Food');
+const { classifyFood } = require('../scripts/updateFoodMealTypes');
 
 const indianFoods = [
   {
@@ -5822,19 +5823,129 @@ const calculateFiberForFood = (food) => {
   return 0;
 };
 
+const fs = require('fs');
+const path = require('path');
+
+const toAlphaKey = (str) => {
+  if (!str) return '';
+  let clean = str.replace(/\.(png|jpg|jpeg|webp|gif|svg)$/i, '');
+  clean = clean.toLowerCase();
+  clean = clean.replace(/\([^)]*\)/g, '');
+  clean = clean.replace(/[^a-z0-9]/g, '');
+  return clean;
+};
+
+const ALIASES = [
+  ['soya', 'soy'],
+  ['vegetable', 'veg'],
+  ['mixed', 'mix'],
+  ['parantha', 'paratha'],
+  ['gobhi', 'gobi'],
+  ['broccolli', 'broccoli'],
+  ['chickpeas', 'chole'],
+  ['chickpea', 'chole'],
+  ['cottage cheese', 'paneer'],
+  ['kidney beans', 'rajma'],
+  ['black gram', 'urad dal'],
+  ['green gram', 'moong dal'],
+  ['bengal gram', 'chana dal'],
+  ['bottle gourd', 'lauki'],
+  ['lady finger', 'okra'],
+  ['ladyfinger', 'okra'],
+  ['corn', 'maize']
+];
+
+const getAlphaVariants = (str) => {
+  const alpha = toAlphaKey(str);
+  const variants = new Set([alpha]);
+
+  for (const [a1, a2] of ALIASES) {
+    const k1 = toAlphaKey(a1);
+    const k2 = toAlphaKey(a2);
+    if (alpha.includes(k1)) variants.add(alpha.replace(k1, k2));
+    if (alpha.includes(k2)) variants.add(alpha.replace(k2, k1));
+  }
+  return Array.from(variants);
+};
+
+const scanDirectoryRecursively = (dirPath, fileList = []) => {
+  if (!fs.existsSync(dirPath)) return fileList;
+  const entries = fs.readdirSync(dirPath, { withFileTypes: true });
+  for (const entry of entries) {
+    const fullPath = path.join(dirPath, entry.name);
+    if (entry.isDirectory()) {
+      scanDirectoryRecursively(fullPath, fileList);
+    } else {
+      const ext = path.extname(entry.name).toLowerCase();
+      if (['.png', '.jpg', '.jpeg', '.webp', '.svg', '.gif'].includes(ext)) {
+        fileList.push(fullPath);
+      }
+    }
+  }
+  return fileList;
+};
+
 const seedFoods = async () => {
   try {
-    console.log('Seeding/updating standard Indian food library with recipes...');
+    const publicDir = path.join(__dirname, '../../../frontend/public');
+    const imagesFolder = path.join(publicDir, 'images');
+
+    const imageAbsPaths = scanDirectoryRecursively(imagesFolder);
+    const imageMapList = imageAbsPaths.map(abs => {
+      const filename = path.basename(abs);
+      const relPath = `/${path.relative(publicDir, abs).replace(/\\/g, '/')}`;
+      return {
+        filename,
+        relPath,
+        variants: getAlphaVariants(filename)
+      };
+    });
+
+    const allowedFoodNames = [];
+
+    console.log('Seeding/updating standard Indian food library with matching local images...');
     for (const food of indianFoods) {
-      // Calculate fiber dynamically
-      food.fiber = calculateFiberForFood(food);
-      await Food.findOneAndUpdate(
-        { name: food.name },
-        { $set: food },
-        { upsert: true, new: true }
-      );
+      const foodVars = getAlphaVariants(food.name);
+      let matchedImg = null;
+
+      for (const imgObj of imageMapList) {
+        for (const fv of foodVars) {
+          if (imgObj.variants.includes(fv)) {
+            matchedImg = imgObj;
+            break;
+          }
+        }
+        if (matchedImg) break;
+      }
+
+      if (matchedImg) {
+        food.imageUrl = matchedImg.relPath;
+        food.fiber = calculateFiberForFood(food);
+
+        // Apply intelligent meal planning classification
+        const classification = classifyFood(food);
+        food.foodCategory = food.foodCategory || classification.foodCategory;
+        food.mealTypes = (food.mealTypes && food.mealTypes.length > 0) ? food.mealTypes : classification.mealTypes;
+        food.mealPriority = (food.mealPriority && food.mealPriority.length > 0) ? food.mealPriority : classification.mealPriority;
+        food.prepTimeMinutes = food.prepTimeMinutes || classification.prepTimeMinutes;
+
+        allowedFoodNames.push(food.name);
+
+        await Food.findOneAndUpdate(
+          { name: food.name },
+          { $set: food },
+          { upsert: true, new: true }
+        );
+      }
     }
-    console.log('Food library successfully seeded and updated with recipes & fiber!');
+
+    // Prune any unmatched foods from DB
+    const deleteRes = await Food.deleteMany({ name: { $nin: allowedFoodNames } });
+    if (deleteRes.deletedCount > 0) {
+      console.log(`Pruned ${deleteRes.deletedCount} unmatched food documents from database.`);
+    }
+
+    console.log(`Food library successfully synced! Active food items in DB: ${allowedFoodNames.length}`);
   } catch (error) {
     console.error('Error seeding food items:', error);
   }

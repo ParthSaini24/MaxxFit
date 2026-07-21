@@ -22,7 +22,15 @@ import {
   Settings,
   Pencil,
   Search,
-  Menu
+  Menu,
+  Flame,
+  Zap,
+  Droplets,
+  Footprints,
+  Heart,
+  TrendingDown,
+  TrendingUp,
+  Cookie
 } from 'lucide-react';
 import api from '../services/api';
 import ReactMarkdown from 'react-markdown';
@@ -91,16 +99,20 @@ export default function AICoach() {
         if (parsed && typeof parsed.pitch === 'number') {
           parsed.pitch = Math.min(parsed.pitch, 1.2);
         }
+        if (parsed && !parsed.speechLanguage) {
+          parsed.speechLanguage = 'auto';
+        }
         return parsed;
       }
       return {
         voiceURI: '',
         rate: 1,
         pitch: 1,
-        volume: 1
+        volume: 1,
+        speechLanguage: 'auto'
       };
     } catch (e) {
-      return { voiceURI: '', rate: 1, pitch: 1, volume: 1 };
+      return { voiceURI: '', rate: 1, pitch: 1, volume: 1, speechLanguage: 'auto' };
     }
   });
 
@@ -261,34 +273,33 @@ export default function AICoach() {
   };
 
   // Speech Recognition (Speech-to-Text) Logic
-  // Helper to detect language of the active conversation from chat history
+  // Helper to detect language of the active conversation from chat history or manual settings
   const detectSpeechLanguage = () => {
-    if (!chatHistory || chatHistory.length === 0) return 'hi-IN';
+    if (voiceSettings.speechLanguage && voiceSettings.speechLanguage !== 'auto') {
+      return voiceSettings.speechLanguage;
+    }
 
-    // Find the latest user message
-    const lastUserMsg = [...chatHistory].reverse().find(m => m.role === 'user');
-    if (!lastUserMsg) return 'hi-IN';
+    // Check if there is something typed in the input box first
+    const currentInputText = inputMessage.trim();
+    const textToCheck = currentInputText || (chatHistory.length > 0 ? [...chatHistory].reverse().find(m => m.role === 'user')?.content : '') || '';
 
-    const text = lastUserMsg.content;
+    if (!textToCheck) return 'en-IN'; // Default to Indian English if no history/input
 
-    // Only use pa-IN when user has actual Gurmukhi script — pa-IN recognizer
-    // outputs Gurmukhi characters, not Roman text, so it only suits Gurmukhi input.
-    if (/[\u0A00-\u0A7F]/.test(text)) return 'pa-IN';
+    // Gurmukhi characters (Punjabi script) → pa-IN
+    if (/[\u0A00-\u0A7F]/.test(textToCheck)) return 'pa-IN';
 
-    // Devanagari (Hindi) → hi-IN
-    if (/[\u0900-\u097F]/.test(text)) return 'hi-IN';
+    // Devanagari characters (Hindi script) → hi-IN
+    if (/[\u0900-\u097F]/.test(textToCheck)) return 'hi-IN';
 
-    // Roman-script Punjlish detection → hi-IN is the correct recognizer because:
-    // - pa-IN produces Gurmukhi characters, not Roman text
-    // - hi-IN accurately captures Punjabi-accented Roman speech (mainu, dasso, layi, etc.)
-    const punjabiWords = /\b(mainu|menu|tenu|tuhanu|dasso|chahida|layi|karda|kardi|gaya|si|naal|hun|kara|vadh|ghat|kinne|hunda|banda|ohi|ehe)\b/i;
-    if (punjabiWords.test(text)) return 'hi-IN';
+    // Roman-script Punjlish detection
+    const punjabiWords = /\b(mainu|menu|tenu|tuhanu|dasso|chahida|layi|karda|kardi|gaya|si|naal|hun|kara|vadh|ghat|kinne|hunda|banda|ohi|ehe|vekh)\b/i;
+    if (punjabiWords.test(textToCheck)) return 'hi-IN';
 
-    // Hinglish words (Roman Hindi) → hi-IN
+    // Hinglish words (Roman Hindi)
     const hinglishWords = /\b(mujhe|batao|chahiye|kya|hain|liye|karna|chawal|paneer|khana|kaise|bataiye|karu|rha|rhi|hai|aur|nahi|bahut|zyada|thoda)\b/i;
-    if (hinglishWords.test(text)) return 'hi-IN';
+    if (hinglishWords.test(textToCheck)) return 'hi-IN';
 
-    // Default: Indian English handles mixed casual input well
+    // Default: English
     return 'en-IN';
   };
 
@@ -466,115 +477,100 @@ export default function AICoach() {
 
     const cleanedText = cleanMarkdownForSpeech(text);
 
-    // Detect target language for number conversion
-    const getTargetLangForNumbers = (responseText) => {
-      if (/[\u0A00-\u0A7F]/.test(responseText)) return 'hi'; // Gurmukhi → use Hindi words (pa-IN TTS reads them)
-      if (/[\u0900-\u097F]/.test(responseText)) return 'hi'; // Devanagari Hindi
-      const punjabiRoman = /\b(mainu|menu|tenu|tuhanu|dasso|chahida|layi|karda|kardi|gaya|si|naal|hun|kara|vadh|ghat|kinne|hunda|banda)\b/i;
-      const hinglishRoman = /\b(mujhe|batao|chahiye|kya|hain|liye|karna|chawal|paneer|khana|kaise|bataiye|karu|rha|rhi|hai|aur|nahi)\b/i;
-      if (punjabiRoman.test(responseText) || hinglishRoman.test(responseText)) return 'hi-roman';
-      return 'en';
+    // ─── STEP 1: Detect language ONCE ──────────────────────────────────────────
+    // Returns: 'pa-roman' | 'hi' | 'hi-roman' | 'en'
+    const detectTTSLang = (responseText) => {
+      // Script-level checks are 100% reliable
+      if (/[\u0A00-\u0A7F]/.test(responseText)) return 'pa-roman'; // Legacy Gurmukhi → Treat as Punjlish
+      if (/[\u0900-\u097F]/.test(responseText)) return 'hi';       // Devanagari → Hindi
+
+      // For Roman script, only use high-confidence, unambiguous words.
+      // Deliberately excluded: 'the', 'ka', 'ki', 'ke', 'ko', 'se', 'bhi', 'tha', 'thi'
+      // because they match normal English text and cause false positives.
+      const PUNJLISH = new Set([
+        'mainu', 'menu', 'tenu', 'tuhanu', 'dasso', 'chahida', 'chahide',
+        'layi', 'naal', 'vadh', 'ghat', 'kinne', 'hunda', 'vekh',
+        'peenda', 'janda', 'tusi', 'kive', 'kiven', 'chaida', 'chaide',
+        'kitta', 'kita', 'kidda', 'kiddan', 'ohi', 'ehe', 'vadhia'
+      ]);
+      const HINGLISH = new Set([
+        'mujhe', 'batao', 'chahiye', 'karna', 'kaise', 'bataiye',
+        'karu', 'nahi', 'bahut', 'zyada', 'thoda', 'dijiye',
+        'btao', 'hoon', 'kuch', 'krna', 'btaye', 'jaiye',
+        'karenge', 'milega', 'milegi', 'chahte', 'chahti', 'raha', 'rahi'
+      ]);
+
+      const words = responseText.toLowerCase().split(/[^a-z]+/).filter(Boolean);
+      let pCount = 0, hCount = 0;
+      for (const w of words) {
+        if (PUNJLISH.has(w)) pCount++;
+        if (HINGLISH.has(w)) hCount++;
+      }
+
+      // Require at least 2 matching tokens to avoid false positives
+      if (pCount >= 2 && pCount >= hCount) return 'pa-roman'; // Punjlish
+      if (hCount >= 2) return 'hi-roman';                      // Hinglish
+      // Single strong match still counts
+      if (pCount === 1 && hCount === 0) return 'pa-roman';
+      if (hCount === 1 && pCount === 0) return 'hi-roman';
+
+      return 'en'; // Pure English
     };
 
-    const targetNumberLang = getTargetLangForNumbers(cleanedText);
+    const ttsLang = detectTTSLang(cleanedText);
+
+    // ─── STEP 2: Map TTS lang → number-conversion lang ─────────────────────────
+    // 'hi' and 'hi-roman' → use Hindi words for Devanagari or Roman Hindi
+    // 'en' and 'pa-roman' → leave numbers as-is (English TTS handles digits natively)
+    const numberLangMap = { 'pa-roman': 'en', hi: 'hi', 'hi-roman': 'hi-roman', en: 'en' };
+    const targetNumberLang = numberLangMap[ttsLang] || 'en';
     const speechText = convertNumbersForSpeech(cleanedText, targetNumberLang);
     const utterance = new SpeechSynthesisUtterance(speechText);
 
-    // Automatically select the best voice based on the response content language and gender preference
-    const selectVoiceForText = (responseText) => {
-      let targetLang = 'en';
-      if (/[\u0A00-\u0A7F]/.test(responseText)) {
-        targetLang = 'pa';
-      } else if (/[\u0900-\u097F]/.test(responseText)) {
-        targetLang = 'hi';
-      } else {
-        // Scan Roman script text for Hinglish or Punjlish tokens
-        const punjabiWords = /\b(mainu|dasso|chahida|karda|gaya|si|layi|tuhanu|karo|vadh|ghat|ditt|vekh|aa|naal|hun|kara)\b/i;
-        const hinglishWords = /\b(mujhe|batao|chahiye|kya|tha|hain|liye|karna|chawal|paneer|khana|kaise|sugesst|bataiye|karu|rha|rhi|hai)\b/i;
+    // ─── STEP 3: Pick best voice using the same detected lang ──────────────────
+    const selectVoice = () => {
+      // Determine the required voice category from the detected lang
+      // Punjlish uses English TTS per requirements
+      const needsHi = ttsLang === 'hi' || ttsLang === 'hi-roman';
+      const needsEn = ttsLang === 'en' || ttsLang === 'pa-roman';
 
-        if (punjabiWords.test(responseText)) {
-          targetLang = 'pa';
-        } else if (hinglishWords.test(responseText)) {
-          targetLang = 'hi';
-        }
-      }
-
-      // If user selected a specific voice and it supports the target language, use it!
+      // If user selected a voice, only honour it if it matches the required language
       if (voiceSettings.voiceURI) {
-        const selected = voices.find(v => v.voiceURI === voiceSettings.voiceURI);
-        if (selected) {
-          const hasHindiCharacters = /[\u0900-\u097F]/.test(responseText) || /[\u0A00-\u0A7F]/.test(responseText);
-          const voiceLang = selected.lang.toLowerCase();
-          
-          if (hasHindiCharacters) {
-            // Must be a Hindi/Punjabi voice to read Devanagari/Gurmukhi characters
-            if (voiceLang.startsWith('hi') || voiceLang.startsWith('pa')) {
-              return selected;
-            }
-          } else {
-            // Roman text can be spoken by any user selected voice!
-            return selected;
-          }
+        const sel = voices.find(v => v.voiceURI === voiceSettings.voiceURI);
+        if (sel) {
+          const vl = sel.lang.toLowerCase();
+          if (needsHi && (vl.startsWith('hi') || sel.name.toLowerCase().includes('hindi'))) return sel;
+          if (needsEn && (vl.startsWith('en')))                                            return sel;
         }
       }
 
-      let chosenVoice = null;
-      if (targetLang === 'pa') {
-        // Try to find a Punjabi voice
-        chosenVoice = voices.find(v => v.lang.startsWith('pa') || v.name.toLowerCase().includes('punjabi'));
-        if (!chosenVoice) {
-          // Graceful fallback to Hindi voice
-          chosenVoice = voices.find(v => v.lang.startsWith('hi') || v.name.toLowerCase().includes('hindi'));
-        }
-      } else if (targetLang === 'hi') {
-        // Try to find a Hindi voice
-        chosenVoice = voices.find(v => v.lang.startsWith('hi') || v.name.toLowerCase().includes('hindi'));
+      if (needsHi) {
+        return voices.find(v => v.lang.startsWith('hi') || v.name.toLowerCase().includes('hindi'))
+            || voices.find(v => v.lang.startsWith('en'))
+            || voices[0];
       }
 
-      // Fallback for English or if no matched voice
-      if (!chosenVoice) {
-        // Try Indian English first, then general English
-        chosenVoice = voices.find(v => v.lang === 'en-IN' || v.name.toLowerCase().includes('india'));
-        if (!chosenVoice) {
-          chosenVoice = voices.find(v => v.lang.startsWith('en'));
-        }
-      }
-
-      return chosenVoice || voices[0];
+      // English & Punjlish — prefer en-IN, then any en-*
+      return voices.find(v => v.lang === 'en-IN' || v.name.toLowerCase().includes('india'))
+          || voices.find(v => v.lang.startsWith('en'))
+          || voices[0];
     };
 
-    const activeVoice = selectVoiceForText(cleanedText);
+    const activeVoice = selectVoice();
     if (activeVoice) {
       utterance.voice = activeVoice;
       utterance.lang = activeVoice.lang;
     }
 
-    utterance.rate = voiceSettings.rate;
-    utterance.pitch = voiceSettings.pitch;
+    utterance.rate   = voiceSettings.rate;
+    utterance.pitch  = voiceSettings.pitch;
     utterance.volume = voiceSettings.volume;
 
-    utterance.onstart = () => {
-      setSpeakingMessageId(messageId);
-      setIsSpeechPaused(false);
-    };
-
-    utterance.onpause = () => {
-      setIsSpeechPaused(true);
-    };
-
-    utterance.onresume = () => {
-      setIsSpeechPaused(false);
-    };
-
-    utterance.onend = () => {
-      setSpeakingMessageId(null);
-      setIsSpeechPaused(false);
-    };
-
-    utterance.onerror = () => {
-      setSpeakingMessageId(null);
-      setIsSpeechPaused(false);
-    };
+    utterance.onstart = () => { setSpeakingMessageId(messageId); setIsSpeechPaused(false); };
+    utterance.onpause  = () => setIsSpeechPaused(true);
+    utterance.onresume = () => setIsSpeechPaused(false);
+    utterance.onend    = () => { setSpeakingMessageId(null); setIsSpeechPaused(false); };
+    utterance.onerror  = () => { setSpeakingMessageId(null); setIsSpeechPaused(false); };
 
     utteranceRef.current = utterance;
     window.speechSynthesis.speak(utterance);
@@ -993,21 +989,30 @@ export default function AICoach() {
     });
   };
 
-  // Log visual analysis estimate to daily log using POST /api/calorie/log
+  // Log visual analysis or cheat meal estimate to daily log using POST /api/calorie/log
   const handleLogToTracker = async (messageId, analysis) => {
     setErrorMsg('');
     try {
       const todayStr = new Date().toISOString().split('T')[0];
 
+      // Support mapping fields from both imageAnalysis and cheatMealAnalysis
+      const foodName = analysis.foodName || analysis.mealName || 'Cheat Meal';
+      const calories = analysis.calories ?? analysis.estimatedCalories ?? 0;
+      const protein = analysis.protein ?? analysis.estimatedProtein ?? 0;
+      const carbs = analysis.carbs ?? analysis.estimatedCarbs ?? 0;
+      const fat = analysis.fat ?? analysis.estimatedFat ?? 0;
+      const fiber = analysis.fiber ?? analysis.estimatedFiber ?? 0;
+
       // Log to Calorie Counter
       const logRes = await api.post('/calorie/log', {
         date: todayStr,
         customFood: {
-          name: analysis.foodName,
-          calories: analysis.calories,
-          protein: analysis.protein,
-          carbs: analysis.carbs,
-          fat: analysis.fat
+          name: foodName,
+          calories: Number(calories),
+          protein: Number(protein),
+          carbs: Number(carbs),
+          fat: Number(fat),
+          fiber: Number(fiber)
         },
         quantity: 1
       });
@@ -1448,23 +1453,39 @@ export default function AICoach() {
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <label className="block text-[10px] font-bold uppercase tracking-wider text-snow-dim">Voice</label>
-                      {voices.length === 0 ? (
-                        <div className="text-[10px] text-snow-dim italic">Loading system voices...</div>
-                      ) : (
+                    <div className="space-y-4">
+                      <div className="space-y-2">
+                        <label className="block text-[10px] font-bold uppercase tracking-wider text-snow-dim">Voice</label>
+                        {voices.length === 0 ? (
+                          <div className="text-[10px] text-snow-dim italic">Loading system voices...</div>
+                        ) : (
+                          <select
+                            value={voiceSettings.voiceURI}
+                            onChange={(e) => setVoiceSettings(prev => ({ ...prev, voiceURI: e.target.value }))}
+                            className="w-full bg-navy border border-gold/15 rounded-lg px-2.5 py-1.5 text-snow text-xs focus:outline-none focus:border-gold transition-colors"
+                          >
+                            {voices.map((voice) => (
+                              <option key={voice.voiceURI} value={voice.voiceURI}>
+                                {voice.name} ({voice.lang})
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </div>
+
+                      <div className="space-y-2">
+                        <label className="block text-[10px] font-bold uppercase tracking-wider text-snow-dim">Speech Input Language</label>
                         <select
-                          value={voiceSettings.voiceURI}
-                          onChange={(e) => setVoiceSettings(prev => ({ ...prev, voiceURI: e.target.value }))}
+                          value={voiceSettings.speechLanguage || 'auto'}
+                          onChange={(e) => setVoiceSettings(prev => ({ ...prev, speechLanguage: e.target.value }))}
                           className="w-full bg-navy border border-gold/15 rounded-lg px-2.5 py-1.5 text-snow text-xs focus:outline-none focus:border-gold transition-colors"
                         >
-                          {voices.map((voice) => (
-                            <option key={voice.voiceURI} value={voice.voiceURI}>
-                              {voice.name} ({voice.lang})
-                            </option>
-                          ))}
+                          <option value="auto">Auto (Detect from chat)</option>
+                          <option value="en-IN">English (India)</option>
+                          <option value="hi-IN">Hindi (Devanagari)</option>
+                          <option value="pa-IN">Punjabi (Gurmukhi)</option>
                         </select>
-                      )}
+                      </div>
                     </div>
 
                     <div className="space-y-3">
@@ -1557,6 +1578,175 @@ export default function AICoach() {
                 {chatHistory.map((msg) => {
                   const isUser = msg.role === 'user';
                   const analysis = msg.imageAnalysis;
+                  const cheatData = msg.cheatMealAnalysis;
+
+                  // ── Cheat Meal Analyzer Card ──────────────────────────────
+                  if (cheatData && msg.role === 'model') {
+                    const consumed = cheatData.caloriesConsumedToday || 0;
+                    const goal = cheatData.calorieGoal || 2000;
+                    const remaining = cheatData.caloriesRemaining ?? (goal - consumed);
+                    const totalWithMeal = consumed + (cheatData.estimatedCalories || 0);
+                    const budgetPct = Math.min((totalWithMeal / goal) * 100, 100);
+                    const isOver = remaining < 0;
+                    const isClose = remaining >= 0 && remaining <= 200;
+
+                    const SUGGESTION_ICONS = {
+                      protein:  { icon: <Zap className="h-3.5 w-3.5" />,        bg: 'bg-blue-500/15',   border: 'border-blue-500/25',   text: 'text-blue-400' },
+                      fiber:    { icon: <Heart className="h-3.5 w-3.5" />,       bg: 'bg-emerald-500/15',border: 'border-emerald-500/25', text: 'text-emerald-400' },
+                      water:    { icon: <Droplets className="h-3.5 w-3.5" />,    bg: 'bg-cyan-500/15',   border: 'border-cyan-500/25',   text: 'text-cyan-400' },
+                      activity: { icon: <Footprints className="h-3.5 w-3.5" />,  bg: 'bg-purple-500/15', border: 'border-purple-500/25', text: 'text-purple-400' },
+                      default:  { icon: <Sparkles className="h-3.5 w-3.5" />,    bg: 'bg-gold/10',       border: 'border-gold/20',       text: 'text-gold' },
+                    };
+
+                    const budgetBarColor = isOver ? 'bg-red-500' : isClose ? 'bg-amber-400' : 'bg-emerald-400';
+                    const budgetTextColor = isOver ? 'text-red-400' : isClose ? 'text-amber-400' : 'text-emerald-400';
+
+                    return (
+                      <div key={msg._id} className="flex items-start gap-2.5 justify-start">
+                        {/* Coach avatar */}
+                        <div className="h-7 w-7 rounded-lg bg-gold/10 border border-gold/20 flex items-center justify-center text-gold shrink-0 mt-0.5">
+                          <Brain className="h-3.5 w-3.5" />
+                        </div>
+
+                        <div className="max-w-[88%] md:max-w-[72%] space-y-2">
+                          {/* ── Main Analysis Card ── */}
+                          <motion.div
+                            initial={{ opacity: 0, y: 8 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.35 }}
+                            className="rounded-2xl rounded-tl-none overflow-hidden shadow-xl border border-orange-500/20 bg-navy-light"
+                          >
+                            {/* Header */}
+                            <div className="bg-gradient-to-r from-orange-600/20 via-red-600/10 to-transparent px-4 py-3 flex items-center justify-between border-b border-orange-500/15">
+                              <div className="flex items-center gap-2">
+                                <div className="h-6 w-6 rounded-lg bg-orange-500/20 border border-orange-500/30 flex items-center justify-center">
+                                  <Cookie className="h-3.5 w-3.5 text-orange-400" />
+                                </div>
+                                <div>
+                                  <span className="text-[9px] font-black uppercase tracking-widest text-orange-400">Cheat Meal Analyzed</span>
+                                  <p className="text-xs font-black text-snow leading-tight">{cheatData.mealName || 'Cheat Meal'}</p>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1 text-[9px] font-bold text-snow-dim bg-navy/40 border border-gold/10 px-2 py-1 rounded-lg">
+                                {isOver ? <TrendingUp className="h-3 w-3 text-red-400" /> : <TrendingDown className="h-3 w-3 text-emerald-400" />}
+                                <span className={isOver ? 'text-red-400' : 'text-emerald-400'}>{isOver ? 'Over Budget' : 'In Budget'}</span>
+                              </div>
+                            </div>
+
+                            <div className="px-4 py-3 space-y-3">
+                              {/* Macro Grid */}
+                              <div className="grid grid-cols-5 gap-1.5 text-center">
+                                {[
+                                  { label: 'Calories', value: `${cheatData.estimatedCalories ?? 0}`, unit: 'kcal', color: 'text-orange-400' },
+                                  { label: 'Protein',  value: `${cheatData.estimatedProtein ?? 0}`,  unit: 'g',    color: 'text-blue-400' },
+                                  { label: 'Carbs',    value: `${cheatData.estimatedCarbs ?? 0}`,    unit: 'g',    color: 'text-amber-400' },
+                                  { label: 'Fat',      value: `${cheatData.estimatedFat ?? 0}`,      unit: 'g',    color: 'text-rose-400' },
+                                  { label: 'Fiber',    value: `${cheatData.estimatedFiber ?? 0}`,    unit: 'g',    color: 'text-emerald-400' },
+                                ].map((m, i) => (
+                                  <div key={i} className="bg-navy/40 rounded-xl px-1 py-2 border border-gold/5">
+                                    <p className="text-[8px] font-bold text-snow-dim uppercase tracking-wider">{m.label}</p>
+                                    <p className={`text-xs font-black mt-0.5 ${m.color}`}>{m.value}<span className="text-[8px] font-normal text-snow-dim ml-0.5">{m.unit}</span></p>
+                                  </div>
+                                ))}
+                              </div>
+
+                              {/* Daily Budget Bar */}
+                              <div className="space-y-1">
+                                <div className="flex items-center justify-between text-[9px] font-semibold">
+                                  <span className="text-snow-dim uppercase tracking-wider">Daily Budget</span>
+                                  <span className={budgetTextColor}>
+                                    {isOver
+                                      ? `${Math.abs(remaining)} kcal over`
+                                      : `${remaining} kcal remaining`}
+                                  </span>
+                                </div>
+                                <div className="h-2 w-full bg-navy/60 rounded-full overflow-hidden border border-gold/5">
+                                  <motion.div
+                                    initial={{ width: 0 }}
+                                    animate={{ width: `${budgetPct}%` }}
+                                    transition={{ duration: 0.7, ease: 'easeOut' }}
+                                    className={`h-full rounded-full ${budgetBarColor}`}
+                                  />
+                                </div>
+                                <div className="flex justify-between text-[8px] text-snow-dim/60">
+                                  <span>{totalWithMeal} kcal consumed</span>
+                                  <span>Goal: {goal} kcal</span>
+                                </div>
+                              </div>
+
+                              {/* Suggestions */}
+                              {Array.isArray(cheatData.suggestions) && cheatData.suggestions.length > 0 && (
+                                <div className="space-y-1.5">
+                                  <p className="text-[9px] font-black text-snow-dim uppercase tracking-widest">Balance the rest of your day</p>
+                                  {cheatData.suggestions.map((s, i) => {
+                                    const style = (s && s.icon && SUGGESTION_ICONS[s.icon]) || SUGGESTION_ICONS.default;
+                                    const text = typeof s === 'string' ? s : (s && s.text) || '';
+                                    if (!text) return null;
+                                    return (
+                                      <motion.div
+                                        key={i}
+                                        initial={{ opacity: 0, x: -6 }}
+                                        animate={{ opacity: 1, x: 0 }}
+                                        transition={{ delay: 0.1 * i, duration: 0.3 }}
+                                        className={`flex items-start gap-2 rounded-xl px-3 py-2 border ${style.bg} ${style.border}`}
+                                      >
+                                        <span className={`shrink-0 mt-0.5 ${style.text}`}>{style.icon}</span>
+                                        <p className="text-[10px] text-snow/80 leading-snug">{text}</p>
+                                      </motion.div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+
+                              {/* Motivational Note */}
+                              {cheatData.motivationalNote && (
+                                <div className="flex items-start gap-2 border-t border-gold/10 pt-2.5">
+                                  <Flame className="h-3.5 w-3.5 text-gold shrink-0 mt-0.5" />
+                                  <p className="text-[10px] italic text-gold/90 leading-relaxed">{cheatData.motivationalNote}</p>
+                                </div>
+                              )}
+
+                              {/* Log to Tracker Button */}
+                              <div className="flex justify-end pt-2 border-t border-gold/10 mt-2">
+                                {cheatData.isLogged ? (
+                                  <div className="flex items-center gap-1.5 bg-green-500/10 border border-green-500/20 text-green-400 py-1.5 px-4 rounded-xl text-[10px] font-bold shadow-md">
+                                    <Check className="h-3.5 w-3.5" />
+                                    <span>Logged to Calorie Counter</span>
+                                  </div>
+                                ) : (
+                                  <button
+                                    onClick={() => handleLogToTracker(msg._id, cheatData)}
+                                    className="flex items-center gap-1.5 bg-gold hover:bg-gold-hover text-navy text-[10px] font-extrabold py-2 px-4 rounded-xl shadow-lg transition-colors cursor-pointer"
+                                  >
+                                    <Plus className="h-3.5 w-3.5" />
+                                    <span>Log to Tracker</span>
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </motion.div>
+
+                          {/* ── Conversational AI reply below the card ── */}
+                          {msg.content && (
+                            <div className="rounded-2xl rounded-tl-none px-4 py-3 text-xs leading-relaxed shadow-sm bg-navy-light border border-gold/10 text-snow font-medium">
+                              <ReactMarkdown
+                                components={{
+                                  p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+                                  ul: ({ children }) => <ul className="list-disc pl-4 mb-2 space-y-1">{children}</ul>,
+                                  ol: ({ children }) => <ol className="list-decimal pl-4 mb-2 space-y-1">{children}</ol>,
+                                  li: ({ children }) => <li>{children}</li>,
+                                  strong: ({ children }) => <strong className="font-black text-gold">{children}</strong>,
+                                  em: ({ children }) => <em className="text-snow-dim">{children}</em>,
+                                }}
+                              >
+                                {msg.content}
+                              </ReactMarkdown>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  }
 
                   if (analysis && msg.role === 'model' && (analysis.confidence !== undefined || analysis.message)) {
                     const hasLog = analysis.isLogged;
@@ -1618,7 +1808,7 @@ export default function AICoach() {
                             <strong>* ESTIMATE ONLY:</strong> Calories/macros are visually calculated guesses.
                           </div>
 
-                          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-center bg-navy/30 p-3 rounded-xl border border-gold/5">
+                          <div className="grid grid-cols-5 gap-2 text-center bg-navy/30 p-3 rounded-xl border border-gold/5">
                             <div>
                               <p className="text-[9px] font-bold text-snow-dim uppercase tracking-wider">Calories</p>
                               <p className="text-sm font-black text-gold mt-0.5">{analysis.calories} kcal</p>
@@ -1634,6 +1824,10 @@ export default function AICoach() {
                             <div className="border-l border-gold/10">
                               <p className="text-[9px] font-bold text-snow-dim uppercase tracking-wider">Fat</p>
                               <p className="text-sm font-black text-snow mt-0.5">{analysis.fat}g</p>
+                            </div>
+                            <div className="border-l border-gold/10">
+                              <p className="text-[9px] font-bold text-snow-dim uppercase tracking-wider">Fiber</p>
+                              <p className="text-sm font-black text-snow mt-0.5">{analysis.fiber ?? 0}g</p>
                             </div>
                           </div>
 

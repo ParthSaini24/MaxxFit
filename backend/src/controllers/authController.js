@@ -3,6 +3,7 @@ const User = require('../models/User');
 const jwt = require('jsonwebtoken');
 const { OAuth2Client } = require('google-auth-library');
 const { sendVerificationEmail } = require('../utils/sendEmail');
+const { validatePasswordStrength } = require('../utils/passwordValidation');
 
 const generateToken = (id) => {
   return jwt.sign({ id }, process.env.JWT_SECRET || 'maxxfit_jwt_secret_token_key_987654321', {
@@ -21,8 +22,9 @@ const registerUser = async (req, res, next) => {
       return res.status(400).json({ success: false, error: 'Please provide an email and password' });
     }
 
-    if (password.length < 6) {
-      return res.status(400).json({ success: false, error: 'Password must be at least 6 characters' });
+    const pwdError = validatePasswordStrength(password);
+    if (pwdError) {
+      return res.status(400).json({ success: false, error: pwdError });
     }
 
     // Check if user exists
@@ -42,6 +44,7 @@ const registerUser = async (req, res, next) => {
       isEmailVerified: false,
       emailVerificationToken: verificationToken,
       emailVerificationExpires: verificationExpires,
+      linkedAuthProviders: ['email'],
     });
 
     if (user) {
@@ -90,7 +93,8 @@ const loginUser = async (req, res, next) => {
     }
 
     // Block unverified local accounts
-    if (user.authProvider === 'local' && user.isEmailVerified === false) {
+    const isEmailUser = user.linkedAuthProviders?.includes('email') || user.authProvider === 'local' || user.authProvider === 'email';
+    if (isEmailUser && user.isEmailVerified === false) {
       return res.status(403).json({
         success: false,
         error: 'Please verify your email before logging in.',
@@ -215,11 +219,26 @@ const googleAuth = async (req, res, next) => {
       let changed = false;
       // Link Google to an existing email/password account if not already linked
       if (!user.googleId) {
+        // Security Guard: Ensure existing account is verified
+        if (user.isEmailVerified !== true) {
+          return res.status(403).json({
+            success: false,
+            error: 'Please verify the existing email account before linking Google login.',
+            code: 'EMAIL_NOT_VERIFIED',
+            email: user.email
+          });
+        }
         user.googleId = googleId;
-        user.authProvider = 'google';
-        user.isEmailVerified = true;
         changed = true;
       }
+
+      // Ensure google is in linkedAuthProviders uniquely
+      if (!user.linkedAuthProviders || !user.linkedAuthProviders.includes('google')) {
+        user.linkedAuthProviders = user.linkedAuthProviders || [];
+        user.linkedAuthProviders.push('google');
+        changed = true;
+      }
+
       // Populate name if the user doesn't have one yet
       if (displayName && (!user.profile || !user.profile.name)) {
         if (!user.profile) user.profile = {};
@@ -236,6 +255,8 @@ const googleAuth = async (req, res, next) => {
         isEmailVerified: true,
         isOnboarded: false,
         profile: { name: displayName },
+        linkedAuthProviders: ['google'],
+        hasPassword: false,
       });
     }
 
@@ -251,10 +272,130 @@ const googleAuth = async (req, res, next) => {
   }
 };
 
+// @desc    Set password for Google OAuth users
+// @route   POST /api/auth/set-password
+// @access  Private
+const setPassword = async (req, res, next) => {
+  try {
+    const { newPassword, confirmPassword } = req.body;
+    
+    if (!newPassword || !confirmPassword) {
+      return res.status(400).json({ success: false, error: 'Please provide both new password and confirm password' });
+    }
+
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({ success: false, error: 'Passwords do not match' });
+    }
+
+    const pwdError = validatePasswordStrength(newPassword);
+    if (pwdError) {
+      return res.status(400).json({ success: false, error: pwdError });
+    }
+
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ success: false, error: 'User not found' });
+    }
+
+    // Determine if eligible
+    if (user.hasPassword) {
+      return res.status(400).json({ success: false, error: 'User already has a password. Use change password instead.' });
+    }
+
+    user.password = newPassword;
+    
+    // Add 'email' to linkedAuthProviders uniquely
+    if (!user.linkedAuthProviders.includes('email')) {
+      user.linkedAuthProviders.push('email');
+    }
+    
+    await user.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'Password set successfully. You can now sign in using either Google or your email and password.',
+      user: {
+        _id: user._id,
+        email: user.email,
+        isOnboarded: user.isOnboarded,
+        hasPassword: true,
+        linkedAuthProviders: user.linkedAuthProviders,
+        profile: user.profile
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Change password for users
+// @route   POST /api/auth/change-password
+// @access  Private
+const changePassword = async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword, confirmPassword } = req.body;
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      return res.status(400).json({ success: false, error: 'Please provide current password, new password, and confirm password' });
+    }
+
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({ success: false, error: 'New passwords do not match' });
+    }
+
+    const pwdError = validatePasswordStrength(newPassword);
+    if (pwdError) {
+      return res.status(400).json({ success: false, error: pwdError });
+    }
+
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ success: false, error: 'User not found' });
+    }
+
+    // Determine if eligible
+    if (!user.hasPassword) {
+      return res.status(400).json({ success: false, error: 'User does not have a password. Use set password instead.' });
+    }
+
+    // Verify current password
+    const isMatch = await user.matchPassword(currentPassword);
+    if (!isMatch) {
+      return res.status(400).json({ success: false, error: 'Incorrect current password' });
+    }
+
+    // Prevent using the same password again
+    const isSame = await user.matchPassword(newPassword);
+    if (isSame) {
+      return res.status(400).json({ success: false, error: 'New password cannot be the same as your current password' });
+    }
+
+    user.password = newPassword;
+    await user.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'Password changed successfully.',
+      user: {
+        _id: user._id,
+        email: user.email,
+        isOnboarded: user.isOnboarded,
+        hasPassword: true,
+        linkedAuthProviders: user.linkedAuthProviders,
+        profile: user.profile
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   registerUser,
   loginUser,
   verifyEmail,
   resendVerification,
   googleAuth,
+  setPassword,
+  changePassword,
 };

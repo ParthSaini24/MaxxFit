@@ -232,6 +232,10 @@ const getUserProfile = async (req, res, next) => {
         _id: user._id,
         email: user.email,
         isOnboarded: user.isOnboarded,
+        hasPassword: user.hasPassword !== false,
+        linkedAuthProviders: user.linkedAuthProviders && user.linkedAuthProviders.length > 0 
+          ? user.linkedAuthProviders 
+          : (user.authProvider === 'google' ? ['google'] : ['email']),
         profile: user.profile,
         metrics: metrics || {}
       }
@@ -451,6 +455,10 @@ const updateUserProfile = async (req, res, next) => {
         _id: user._id,
         email: user.email,
         isOnboarded: user.isOnboarded,
+        hasPassword: user.hasPassword !== false,
+        linkedAuthProviders: user.linkedAuthProviders && user.linkedAuthProviders.length > 0 
+          ? user.linkedAuthProviders 
+          : (user.authProvider === 'google' ? ['google'] : ['email']),
         profile: user.profile,
         metrics: metrics || {}
       }

@@ -13,7 +13,10 @@ import {
   AlertCircle,
   Beef,
   Wheat,
-  Droplet
+  Droplet,
+  UtensilsCrossed,
+  Clock,
+  Check
 } from 'lucide-react';
 import api from '../services/api';
 import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer } from 'recharts';
@@ -41,6 +44,7 @@ const CalorieCalculator = () => {
   const [searching, setSearching] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
   const searchRef = useRef(null);
+  const [selectedFoodModal, setSelectedFoodModal] = useState(null);
 
   // Custom Food Modal State
   const [showCustomModal, setShowCustomModal] = useState(false);
@@ -408,20 +412,36 @@ const CalorieCalculator = () => {
                           key={food._id}
                           whileHover={{ x: 6, backgroundColor: "rgba(var(--color-navy-card), 0.5)" }}
                           onClick={() => handleAddFood(food)}
-                          className="flex items-center justify-between p-3.5 border-b border-gold/5 last:border-b-0 cursor-pointer transition-colors"
+                          className="flex items-center justify-between p-3.5 border-b border-gold/5 last:border-b-0 cursor-pointer transition-colors gap-3"
                         >
-                          <div>
-                            <p className="text-sm font-bold text-snow flex items-center gap-2">
-                              <span>{food.name}</span>
-                              {food.isHealthy === false && (
-                                <span className="text-[9px] bg-red-500/10 text-red-400 border border-red-500/20 px-1.5 py-0.5 rounded font-black tracking-wider uppercase shrink-0">
-                                  Limit/Avoid
-                                </span>
+                          <div className="flex items-center gap-3 min-w-0">
+                            {/* Food Image Thumbnail */}
+                            <div className="w-10 h-10 rounded-lg overflow-hidden bg-navy border border-gold/20 shrink-0 flex items-center justify-center relative">
+                              {food.imageUrl ? (
+                                <img
+                                  src={food.imageUrl}
+                                  alt={food.name}
+                                  className="w-full h-full object-cover"
+                                  onError={(e) => { e.target.style.display = 'none'; }}
+                                />
+                              ) : (
+                                <UtensilsCrossed className="w-4 h-4 text-gold/60" />
                               )}
-                            </p>
-                            <p className="text-[10px] text-snow-dim font-medium uppercase tracking-wider mt-0.5">
-                              {food.category} • {food.servingSize} {food.servingUnit} serving
-                            </p>
+                            </div>
+
+                            <div className="min-w-0">
+                              <p className="text-sm font-bold text-snow flex items-center gap-2 truncate">
+                                <span>{food.name}</span>
+                                {food.isHealthy === false && (
+                                  <span className="text-[9px] bg-red-500/10 text-red-400 border border-red-500/20 px-1.5 py-0.5 rounded font-black tracking-wider uppercase shrink-0">
+                                    Limit/Avoid
+                                  </span>
+                                )}
+                              </p>
+                              <p className="text-[10px] text-snow-dim font-medium uppercase tracking-wider mt-0.5 truncate">
+                                {food.category} • {food.servingSize} {food.servingUnit} serving
+                              </p>
+                            </div>
                           </div>
                           <div className="text-right flex items-center gap-4">
                             <div>
@@ -477,15 +497,37 @@ const CalorieCalculator = () => {
                           transition={{ type: "spring", stiffness: 200, damping: 20 }}
                           className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4 overflow-hidden"
                         >
-                          <div className="space-y-1">
-                            <h4 className="text-sm font-bold text-snow">{item.name}</h4>
-                            <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-snow-dim">
-                              <span>{logSize} {stdUnit}</span>
-                              <span>•</span>
-                              <span>P: {scaledProt}g</span>
-                              <span>C: {scaledCarbs}g</span>
-                              <span>F: {scaledFat}g</span>
-                              <span>Fib: {scaledFiber}g</span>
+                          <div
+                            onClick={() => setSelectedFoodModal(item.food || item)}
+                            className="flex items-center gap-3.5 min-w-0 cursor-pointer group/item hover:opacity-90 transition-all"
+                            title="Click to view food recipe details"
+                          >
+                            {/* Logged Item Image Thumbnail */}
+                            <div className="w-12 h-12 rounded-xl overflow-hidden bg-navy-light/60 border border-gold/20 shrink-0 flex items-center justify-center relative shadow-sm group-hover/item:border-gold/50 group-hover/item:scale-105 transition-all">
+                              {item.food?.imageUrl || item.imageUrl ? (
+                                <img
+                                  src={item.food?.imageUrl || item.imageUrl}
+                                  alt={item.name}
+                                  className="w-full h-full object-cover"
+                                  onError={(e) => { e.target.style.display = 'none'; }}
+                                />
+                              ) : (
+                                <UtensilsCrossed className="w-5 h-5 text-gold/60" />
+                              )}
+                            </div>
+
+                            <div className="space-y-1 min-w-0">
+                              <h4 className="text-sm font-bold text-snow truncate group-hover/item:text-gold transition-colors flex items-center gap-1.5">
+                                <span>{item.name}</span>
+                              </h4>
+                              <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-snow-dim">
+                                <span>{logSize} {stdUnit}</span>
+                                <span>•</span>
+                                <span>P: {scaledProt}g</span>
+                                <span>C: {scaledCarbs}g</span>
+                                <span>F: {scaledFat}g</span>
+                                <span>Fib: {scaledFiber}g</span>
+                              </div>
                             </div>
                           </div>
 
@@ -915,6 +957,158 @@ const CalorieCalculator = () => {
                   Save Goals Override
                 </motion.button>
               </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Food Details Popup Modal */}
+      <AnimatePresence>
+        {selectedFoodModal && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md"
+            onClick={() => setSelectedFoodModal(null)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              onClick={(e) => e.stopPropagation()}
+              className="glass-panel max-w-2xl w-full max-h-[90vh] overflow-y-auto rounded-3xl border border-gold/25 p-6 shadow-2xl space-y-6 relative"
+            >
+              {/* Close Button */}
+              <button
+                onClick={() => setSelectedFoodModal(null)}
+                className="absolute top-4 right-4 p-2 rounded-full bg-navy-light/60 text-snow-dim hover:text-gold hover:bg-navy-light transition-all border border-gold/10 z-10"
+              >
+                <X className="h-5 w-5" />
+              </button>
+
+              {/* Modal Banner Image */}
+              <div className="rounded-2xl overflow-hidden border border-gold/15 h-52 bg-navy-light/40 relative">
+                {selectedFoodModal.imageUrl || selectedFoodModal.food?.imageUrl ? (
+                  <img
+                    src={selectedFoodModal.imageUrl || selectedFoodModal.food?.imageUrl}
+                    alt={selectedFoodModal.name}
+                    className="w-full h-full object-cover"
+                    onError={(e) => { e.target.style.display = 'none'; }}
+                  />
+                ) : (
+                  <div className="w-full h-full flex flex-col items-center justify-center text-gold bg-gradient-to-br from-navy-light via-navy to-navy-light">
+                    <UtensilsCrossed className="w-12 h-12 opacity-80 mb-2" />
+                    <span className="text-xs font-bold text-snow-dim tracking-wider uppercase">
+                      {selectedFoodModal.category || selectedFoodModal.food?.category || 'Nutritional Food'}
+                    </span>
+                  </div>
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-navy/95 via-navy/30 to-transparent pointer-events-none" />
+              </div>
+
+              {/* Title & Badges */}
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full bg-gold/15 text-gold border border-gold/30">
+                    {selectedFoodModal.category || selectedFoodModal.food?.category || 'General'}
+                  </span>
+                  {(selectedFoodModal.dietType || selectedFoodModal.food?.dietType) && (
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full bg-navy-light text-snow-dim border border-gold/10">
+                      {selectedFoodModal.dietType || selectedFoodModal.food?.dietType}
+                    </span>
+                  )}
+                  {(selectedFoodModal.isHealthy ?? selectedFoodModal.food?.isHealthy) && (
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full bg-teal-500/15 text-teal-300 border border-teal-500/30 flex items-center gap-1">
+                      <Check className="w-3 h-3 text-teal-400" /> Healthy Choice
+                    </span>
+                  )}
+                </div>
+                <h3 className="text-2xl font-black text-snow">{selectedFoodModal.name}</h3>
+                {(selectedFoodModal.prepTime || selectedFoodModal.food?.prepTime) && (
+                  <p className="text-xs text-gold flex items-center gap-1 font-semibold">
+                    <Clock className="h-3.5 w-3.5" /> Prep Time: {selectedFoodModal.prepTime || selectedFoodModal.food?.prepTime}
+                  </p>
+                )}
+              </div>
+
+              {/* Nutrition Grid */}
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-4 bg-navy/40 p-4 rounded-xl border border-gold/10">
+                <div className="text-center">
+                  <p className="text-[10px] font-bold text-snow-dim uppercase tracking-wider">Calories</p>
+                  <p className="text-lg font-black text-gold mt-1">
+                    {Math.round((selectedFoodModal.calories || 0) * (selectedFoodModal.quantity || 1))} kcal
+                  </p>
+                  <p className="text-[10px] text-snow-dim mt-0.5">
+                    {selectedFoodModal.quantity ? `(x${selectedFoodModal.quantity} logged)` : 'per serving'}
+                  </p>
+                </div>
+                <div className="text-center border-l border-gold/10">
+                  <p className="text-[10px] font-bold text-snow-dim uppercase tracking-wider">Protein</p>
+                  <p className="text-lg font-black text-snow mt-1">
+                    {Math.round((selectedFoodModal.protein || 0) * (selectedFoodModal.quantity || 1))}g
+                  </p>
+                </div>
+                <div className="text-center border-l border-gold/10">
+                  <p className="text-[10px] font-bold text-snow-dim uppercase tracking-wider">Carbs</p>
+                  <p className="text-lg font-black text-snow mt-1">
+                    {Math.round((selectedFoodModal.carbs || 0) * (selectedFoodModal.quantity || 1))}g
+                  </p>
+                </div>
+                <div className="text-center border-l border-gold/10">
+                  <p className="text-[10px] font-bold text-snow-dim uppercase tracking-wider">Fat</p>
+                  <p className="text-lg font-black text-snow mt-1">
+                    {Math.round((selectedFoodModal.fat || 0) * (selectedFoodModal.quantity || 1))}g
+                  </p>
+                </div>
+                <div className="text-center border-l border-gold/10">
+                  <p className="text-[10px] font-bold text-snow-dim uppercase tracking-wider">Fiber</p>
+                  <p className="text-lg font-black text-snow mt-1">
+                    {Math.round((selectedFoodModal.fiber || 0) * (selectedFoodModal.quantity || 1))}g
+                  </p>
+                </div>
+              </div>
+
+              {/* Serving Size Info */}
+              <p className="text-xs text-snow-dim bg-navy-light/40 p-3 rounded-lg border border-gold/5">
+                Standard Serving Size: <span className="text-snow font-bold">{selectedFoodModal.food?.servingSize || selectedFoodModal.servingSize || 100} {selectedFoodModal.food?.servingUnit || selectedFoodModal.servingUnit || 'g'}</span>
+              </p>
+
+              {/* Ingredients & Instructions if present */}
+              {((selectedFoodModal.ingredients || selectedFoodModal.food?.ingredients)?.length > 0) ? (
+                <div className="grid grid-cols-1 md:grid-cols-5 gap-6 pt-2 border-t border-gold/10">
+                  {/* Ingredients */}
+                  <div className="md:col-span-2 space-y-3">
+                    <h4 className="text-sm font-extrabold text-snow tracking-wider uppercase flex items-center gap-1.5">
+                      <span className="h-1.5 w-1.5 rounded-full bg-gold"></span>
+                      Ingredients
+                    </h4>
+                    <ul className="space-y-2 text-xs text-snow-dim list-disc pl-4">
+                      {(selectedFoodModal.ingredients || selectedFoodModal.food?.ingredients || []).map((ing, i) => (
+                        <li key={i}>{ing}</li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  {/* Instructions */}
+                  <div className="md:col-span-3 space-y-3">
+                    <h4 className="text-sm font-extrabold text-snow tracking-wider uppercase flex items-center gap-1.5">
+                      <span className="h-1.5 w-1.5 rounded-full bg-gold"></span>
+                      Instructions
+                    </h4>
+                    <ol className="space-y-3 text-xs text-snow-dim list-decimal pl-4 leading-relaxed">
+                      {(selectedFoodModal.instructions || selectedFoodModal.food?.instructions || []).map((step, i) => (
+                        <li key={i} className="pl-1">
+                          {step}
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                </div>
+              ) : (
+                <div className="pt-2 border-t border-gold/10 text-center py-4">
+                  <p className="text-xs text-snow-dim italic">
+                    Whole food item — no complex recipe preparation steps required.
+                  </p>
+                </div>
+              )}
             </motion.div>
           </div>
         )}

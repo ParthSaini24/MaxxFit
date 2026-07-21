@@ -7,10 +7,10 @@ const api = axios.create({
   },
 });
 
-// Interceptor to add JWT token from localStorage
+// Interceptor to add JWT token from sessionStorage
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('maxxfit_token');
+    const token = sessionStorage.getItem('maxxfit_token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }

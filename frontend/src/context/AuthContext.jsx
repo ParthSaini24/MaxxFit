@@ -1,3 +1,4 @@
+/* global __APP_SESSION_ID__ */
 import React, { createContext, useState, useEffect, useContext } from 'react';
 import * as authService from '../services/authService';
 import api from '../services/api';
@@ -10,7 +11,7 @@ export const AuthProvider = ({ children }) => {
 
   // Load user profile if token exists
   const loadUser = async () => {
-    const token = localStorage.getItem('maxxfit_token');
+    const token = sessionStorage.getItem('maxxfit_token');
     if (!token) {
       setUser(null);
       setLoading(false);
@@ -33,14 +34,44 @@ export const AuthProvider = ({ children }) => {
   };
 
   useEffect(() => {
+    // Dev Session validation (only in development mode)
+    if (import.meta.env.DEV === true) {
+      const storedSessionId = sessionStorage.getItem('maxxfit_dev_session_id');
+      const currentSessionId = typeof __APP_SESSION_ID__ !== 'undefined' ? __APP_SESSION_ID__ : '';
+      
+      if (storedSessionId && storedSessionId !== currentSessionId) {
+        // Fresh development session: Clear authentication state & token
+        sessionStorage.removeItem('maxxfit_token');
+      }
+      
+      if (currentSessionId) {
+        sessionStorage.setItem('maxxfit_dev_session_id', currentSessionId);
+      }
+    }
+
+    // Setup global interceptor for 401 Unauthorized errors
+    const interceptor = api.interceptors.response.use(
+      (response) => response,
+      (error) => {
+        if (error.response && error.response.status === 401) {
+          logout();
+        }
+        return Promise.reject(error);
+      }
+    );
+
     loadUser();
+
+    return () => {
+      api.interceptors.response.eject(interceptor);
+    };
   }, []);
 
   const login = async (email, password) => {
     setLoading(true);
     try {
       const data = await authService.login(email, password);
-      localStorage.setItem('maxxfit_token', data.token);
+      sessionStorage.setItem('maxxfit_token', data.token);
       await loadUser();
       return data;
     } catch (err) {
@@ -66,7 +97,7 @@ export const AuthProvider = ({ children }) => {
     setLoading(true);
     try {
       const data = await authService.googleAuth(idToken);
-      localStorage.setItem('maxxfit_token', data.token);
+      sessionStorage.setItem('maxxfit_token', data.token);
       await loadUser();
       return data;
     } catch (err) {
@@ -76,7 +107,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
-    localStorage.removeItem('maxxfit_token');
+    sessionStorage.removeItem('maxxfit_token');
     setUser(null);
     setLoading(false);
   };

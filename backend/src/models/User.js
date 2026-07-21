@@ -12,7 +12,7 @@ const userSchema = new mongoose.Schema({
   },
   password: { 
     type: String,
-    minlength: [6, 'Password must be at least 6 characters']
+    minlength: [8, 'Password must be at least 8 characters']
   },
   googleId: {
     type: String,
@@ -21,8 +21,15 @@ const userSchema = new mongoose.Schema({
   },
   authProvider: {
     type: String,
-    enum: ['local', 'google'],
-    default: 'local',
+    enum: ['local', 'google', 'email'],
+    default: 'email',
+  },
+  linkedAuthProviders: {
+    type: [String]
+  },
+  hasPassword: {
+    type: Boolean,
+    default: true
   },
   isEmailVerified: { type: Boolean, default: false },
   emailVerificationToken: { type: String },
@@ -90,8 +97,23 @@ const userSchema = new mongoose.Schema({
   }
 }, { timestamps: true });
 
-// Encrypt password using bcrypt
+// Encrypt password and keep hasPassword & linkedAuthProviders synchronized
 userSchema.pre('save', async function(next) {
+  // Sync hasPassword with the presence of password field
+  this.hasPassword = !!this.password;
+
+  // Backward-compatible migration for linkedAuthProviders
+  if (!this.linkedAuthProviders || this.linkedAuthProviders.length === 0) {
+    if (this.authProvider === 'google') {
+      this.linkedAuthProviders = ['google'];
+    } else {
+      this.linkedAuthProviders = ['email'];
+    }
+  }
+
+  // Ensure linkedAuthProviders elements are clean, unique, and ordered correctly
+  this.linkedAuthProviders = [...new Set(this.linkedAuthProviders)];
+
   if (!this.password || !this.isModified('password')) {
     return next();
   }

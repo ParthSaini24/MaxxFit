@@ -30,3 +30,34 @@ export const validateHeightVal = (height) => {
   }
   return '';
 };
+
+export const getPasswordState = (pwd) => {
+  return {
+    length: pwd ? pwd.length >= 8 : false,
+    uppercase: pwd ? /[A-Z]/.test(pwd) : false,
+    lowercase: pwd ? /[a-z]/.test(pwd) : false,
+    number: pwd ? /\d/.test(pwd) : false,
+    special: pwd ? /[\W_]/.test(pwd) : false,
+  };
+};
+
+export const getMissingPasswordRequirements = (pwd) => {
+  const state = getPasswordState(pwd || '');
+  const missing = [];
+  if (!state.length) missing.push('at least 8 characters');
+  if (!state.uppercase) missing.push('one uppercase letter');
+  if (!state.lowercase) missing.push('one lowercase letter');
+  if (!state.number) missing.push('one number');
+  return missing;
+};
+
+export const validatePasswordVal = (password) => {
+  if (!password) {
+    return 'Password is required';
+  }
+  const missing = getMissingPasswordRequirements(password);
+  if (missing.length > 0) {
+    return `Password requires: ${missing.join(', ')}`;
+  }
+  return '';
+};

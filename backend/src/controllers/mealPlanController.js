@@ -4,10 +4,19 @@ const DailyLog = require('../models/DailyLog');
 const { calculateMetrics } = require('./profileController');
 const { MEDICAL_CONDITIONS } = require('../config/medicalConditionsRules');
 
-// Heuristic Daily Meal Plan Generator optimized to balance macros and calories with a protein-first approach
+const {
+  MEAL_COMPOSITION_TEMPLATES,
+  HARD_RESTRICTIONS,
+  FOOD_PAIRINGS,
+  getPairingScore,
+  GOAL_WEIGHTS
+} = require('../config/mealPlanRules');
+
+// Intelligent Daily Meal Plan Generator
 // previousFoodIds: Set of food ID strings from yesterday's plan — used to penalise repeated foods
 const generatePlan = (foods, targets, profile = {}, previousFoodIds = new Set()) => {
   const { calories: targetCal, protein: targetProt, carbs: targetCarb, fat: targetFat, fiber: targetFiber = 25 } = targets;
+  const userGoal = (profile.goal || 'maintenance').toLowerCase().replace(' ', '_');
 
   // 1. Respect allergies, excluded foods, and medical condition rules
   const { allergies = [], exclusions = [], excludedFoods = [], medicalConditions = [] } = profile;
@@ -40,26 +49,22 @@ const generatePlan = (foods, targets, profile = {}, previousFoodIds = new Set())
     const name = food.name.toLowerCase();
     const ingredients = (food.ingredients || []).map(i => i.toLowerCase());
 
-    // 1. added sugar / low GI
     if (name.includes('sugar') || name.includes('sweet') || name.includes('jaggery') || name.includes('honey') || name.includes('cola') || name.includes('soda') || name.includes('dessert') || name.includes('chocolate') || name.includes('barfi') || name.includes('halwa')) {
       tags.push('high_added_sugar');
     } else {
       tags.push('low_gi');
     }
 
-    // 2. high fiber
     if (food.fiber >= 5 || (food.carbs > 0 && (food.fiber / food.carbs) > 0.15)) {
       tags.push('high_fiber');
     }
 
-    // 3. sodium
     if (name.includes('pickle') || name.includes('salt') || name.includes('papad') || name.includes('chips') || name.includes('sauce') || name.includes('canned')) {
       tags.push('high_sodium');
     } else {
       tags.push('low_sodium');
     }
 
-    // 4. fat types
     if (name.includes('olive oil') || name.includes('walnut') || name.includes('almond') || name.includes('chia') || name.includes('flax') || name.includes('avocado') || name.includes('mustard oil')) {
       tags.push('healthy_fats');
     }
@@ -67,25 +72,17 @@ const generatePlan = (foods, targets, profile = {}, previousFoodIds = new Set())
       tags.push('high_saturated_fat');
     }
 
-    // 5. gluten free
     const glutenGrains = ['wheat', 'barley', 'rye', 'gluten', 'maida', 'suji', 'rawa', 'semolina'];
     const hasGluten = glutenGrains.some(grain => 
-      name.includes(grain) || 
-      ingredients.some(ing => ing.includes(grain))
+      name.includes(grain) || ingredients.some(ing => ing.includes(grain))
     );
-    if (!hasGluten) {
-      tags.push('gluten_free');
-    }
+    if (!hasGluten) tags.push('gluten_free');
 
-    // 6. purine
     const highPurineFoods = ['spinach', 'mushroom', 'cauliflower', 'shellfish', 'anchovies', 'sardines', 'red meat', 'organ meat', 'yeast', 'lentils', 'rajma', 'chole'];
     const isHighPurine = highPurineFoods.some(p => 
-      name.includes(p) || 
-      ingredients.some(ing => ing.includes(p))
+      name.includes(p) || ingredients.some(ing => ing.includes(p))
     );
-    if (isHighPurine) {
-      tags.push('high_purine');
-    }
+    if (isHighPurine) tags.push('high_purine');
 
     return tags;
   };
@@ -96,187 +93,111 @@ const generatePlan = (foods, targets, profile = {}, previousFoodIds = new Set())
     const ingredients = (f.ingredients || []).map(i => i.toLowerCase());
     const tags = getVirtualTags(f);
     
-    // Check exclusions (names, categories, ingredients, or tags matching exclusions)
     const isExcluded = allExclusions.some(exc => {
-      // Safety net: do not exclude gluten-free / nut-free products when filtering gluten or nuts
-      if (exc === 'gluten' && (name.includes('gluten-free') || name.includes('gluten free'))) {
-        return false;
-      }
-      if (exc === 'nut' && (name.includes('nut-free') || name.includes('nut free'))) {
-        return false;
-      }
+      if (exc === 'gluten' && (name.includes('gluten-free') || name.includes('gluten free'))) return false;
+      if (exc === 'nut' && (name.includes('nut-free') || name.includes('nut free'))) return false;
       return (
-        name.includes(exc) || 
-        category.includes(exc) ||
-        ingredients.some(ing => ing.includes(exc)) ||
-        tags.includes(exc)
+        name.includes(exc) || category.includes(exc) || ingredients.some(ing => ing.includes(exc)) || tags.includes(exc)
       );
     });
     if (isExcluded) return false;
 
-    // Check tags to avoid from medical conditions
-    const hasAvoidTag = medicalAvoidTags.some(avoidTag => 
-      tags.includes(avoidTag.toLowerCase())
-    );
+    const hasAvoidTag = medicalAvoidTags.some(avoidTag => tags.includes(avoidTag.toLowerCase()));
     if (hasAvoidTag) return false;
 
     return true;
   });
 
-  // Helper to calculate protein density
-  const getProteinDensity = (food) => {
-    if (!food.calories) return 0;
-    return food.protein / food.calories;
-  };
+  // Helper to calculate score of a candidate food for a specific meal slot
+  const getFoodScore = (food, slotName, alreadySelectedNames) => {
+    const nameLower = food.name.toLowerCase();
+    
+    // 1. Goal-based weight multiplier
+    const goalWeightFn = GOAL_WEIGHTS[userGoal] || GOAL_WEIGHTS.maintenance;
+    const goalWeight = goalWeightFn(food);
 
-  const preferredKeywords = [
-    'paneer', 'greek yogurt', 'curd', 'milk', 'egg', 'chicken breast', 'grilled chicken', 'fish',
-    'soya chunk', 'soya chunks', 'soya granule', 'soya granules', 'tofu', 'rajma', 'chole', 
-    'moong dal', 'mixed dal', 'sprouted moong', 'sprouted chana', 'besan chilla', 
-    'moong dal chilla', 'paneer chilla', 'peanut butter', 'roasted chana', 'protein shake', 'whey protein', 'casein protein', 'plant protein'
-  ];
+    // 2. Meal Priority multiplier
+    const priorityObj = (food.mealPriority || []).find(p => p.mealType === slotName);
+    const priorityWeight = priorityObj ? (priorityObj.priority / 10) : 0.8;
 
-  // Helper to score foods based on protein density, preferences, and variety
-  const getScore = (food, alreadySelectedNames) => {
-    const density = getProteinDensity(food);
-    const lowercaseName = food.name.toLowerCase();
-    const tags = getVirtualTags(food);
-    
-    // Check if food matches any preferred protein sources
-    const isPreferred = preferredKeywords.some(keyword => lowercaseName.includes(keyword)) ||
-                        ['chicken', 'fish', 'eggs', 'supplements', 'soy', 'pulses', 'lentils'].includes(food.category.toLowerCase());
-    
-    let preferenceBoost = isPreferred ? 3.0 : 1.0;
-
-    // Boost score for foods that contain prioritized medical condition tags (e.g. low-sodium, low-GI)
-    medicalPrioritizedTags.forEach(prioTag => {
-      if (tags.includes(prioTag.toLowerCase())) {
-        preferenceBoost *= 1.5;
-      }
-    });
-    
-    // Variety check: penalize duplicates
-    const isDuplicate = alreadySelectedNames.has(lowercaseName);
-    const duplicatePenalty = isDuplicate ? 0.05 : 1.0;
-    
+    // 3. Database preference weight
     const dbWeight = food.preferenceWeight !== undefined ? food.preferenceWeight : 3;
-    
-    // Heavy penalty for foods that appeared in yesterday's plan
+
+    // 4. Same-day & Consecutive-day non-repetition penalty
+    const isSameDayDuplicate = alreadySelectedNames.has(nameLower);
+    const sameDayPenalty = isSameDayDuplicate ? 0.05 : 1.0;
+
     const wasYesterday = previousFoodIds.has(food._id.toString());
     const yesterdayPenalty = wasYesterday ? 0.02 : 1.0;
-    
-    return (density * 10 + 1) * preferenceBoost * dbWeight * duplicatePenalty * yesterdayPenalty;
+
+    return goalWeight * priorityWeight * dbWeight * sameDayPenalty * yesterdayPenalty;
   };
 
-  // Selection method prioritizing top-ranked foods (highest score) with variety
-  const selectCandidate = (candidates, alreadySelectedNames) => {
+  // Selection helper prioritizing candidates with top scores
+  const selectCandidate = (candidates, slotName, alreadySelectedNames, anchorFood = null) => {
     if (!candidates || candidates.length === 0) return null;
-    
-    const scored = candidates.map(c => ({
-      food: c,
-      score: getScore(c, alreadySelectedNames)
-    }));
-    
-    // Sort descending by score
+
+    const scored = candidates.map(c => {
+      let score = getFoodScore(c, slotName, alreadySelectedNames);
+      if (anchorFood) {
+        score *= getPairingScore(anchorFood, c);
+      }
+      return { food: c, score };
+    });
+
     scored.sort((a, b) => b.score - a.score);
-    
-    // Select from top pool (top 5 or top 33%)
-    const poolSize = Math.max(1, Math.min(5, Math.ceil(scored.length * 0.3)));
+
+    const poolSize = Math.max(1, Math.min(5, Math.ceil(scored.length * 0.35)));
     const pool = scored.slice(0, poolSize);
-    
+
     const totalScore = pool.reduce((sum, item) => sum + item.score, 0);
-    if (totalScore === 0) {
-      return pool[0].food;
-    }
-    
+    if (totalScore === 0) return pool[0].food;
+
     let rand = Math.random() * totalScore;
     for (const item of pool) {
-      if (rand < item.score) {
-        return item.food;
-      }
+      if (rand < item.score) return item.food;
       rand -= item.score;
     }
     return pool[pool.length - 1].food;
   };
 
-  // Grouping eligible foods for compiling structured meals
-  // Breakfast candidates
-  let bfCandidates = eligibleFoods.filter(f => 
-    ['eggs', 'supplements'].includes(f.category.toLowerCase()) ||
-    f.name.toLowerCase().includes('chilla') ||
-    f.name.toLowerCase().includes('oats') ||
-    f.name.toLowerCase().includes('yogurt') ||
-    f.name.toLowerCase().includes('shake') ||
-    f.name.toLowerCase().includes('smoothie')
-  );
-  if (bfCandidates.length === 0) {
-    bfCandidates = eligibleFoods.filter(f => ['breakfast', 'dairy'].includes(f.category.toLowerCase()));
-  }
-  if (bfCandidates.length === 0) bfCandidates = eligibleFoods;
+  // Filter candidates per meal slot enforcing HARD_RESTRICTIONS & mealTypes
+  const getSlotCandidates = (slotName) => {
+    const exclusions = HARD_RESTRICTIONS[slotName] || [];
+    return eligibleFoods.filter(f => {
+      const nameLower = f.name.toLowerCase();
+      // Hard exclusion check
+      if (exclusions.some(exc => nameLower.includes(exc))) {
+        return false;
+      }
+      // Meal type check
+      return (f.mealTypes || []).includes(slotName);
+    });
+  };
 
-  // Lunch/Dinner main protein candidates
-  let mainProteins = eligibleFoods.filter(f => 
-    ['chicken', 'fish', 'meat', 'soy', 'pulses', 'lentils', 'protein'].includes(f.category.toLowerCase()) ||
-    f.name.toLowerCase().includes('paneer') ||
-    f.name.toLowerCase().includes('tofu') ||
-    f.name.toLowerCase().includes('soya')
-  );
-  if (mainProteins.length === 0) {
-    mainProteins = eligibleFoods.filter(f => f.protein > 5);
-  }
-  if (mainProteins.length === 0) mainProteins = eligibleFoods;
+  const bfPool = getSlotCandidates('Breakfast');
+  const lunchPool = getSlotCandidates('Lunch');
+  const dinnerPool = getSlotCandidates('Dinner');
+  const snackPool = getSlotCandidates('Snacks');
 
-  // Lunch/Dinner carb/grain candidates
-  let mainCarbs = eligibleFoods.filter(f => 
-    ['grains', 'indian breads', 'millets'].includes(f.category.toLowerCase())
-  );
-  if (mainCarbs.length === 0) {
-    mainCarbs = eligibleFoods.filter(f => f.carbs > f.protein);
-  }
-  if (mainCarbs.length === 0) mainCarbs = eligibleFoods;
+  // Sub-grouping for Lunch / Dinner templates
+  const lunchGrains = lunchPool.filter(f => f.foodCategory === 'Grain' || ['grains', 'indian breads', 'millets'].includes(f.category.toLowerCase()));
+  const lunchProteins = lunchPool.filter(f => f.foodCategory === 'Protein' || f.foodCategory === 'Main Course' || f.protein > 6);
+  const lunchVeggies = lunchPool.filter(f => f.foodCategory === 'Vegetable' || f.foodCategory === 'Salad' || ['vegetables', 'salads'].includes(f.category.toLowerCase()));
 
-  // Lunch/Dinner veggie/salad candidates
-  let veggieGroup = eligibleFoods.filter(f => 
-    ['vegetables', 'salads'].includes(f.category.toLowerCase()) ||
-    (f.category.toLowerCase() === 'indian dishes' && 
-     !f.name.toLowerCase().includes('paneer') && 
-     !f.name.toLowerCase().includes('chicken') && 
-     !f.name.toLowerCase().includes('mutton') && 
-     !f.name.toLowerCase().includes('fish') && 
-     !f.name.toLowerCase().includes('dal'))
-  );
-  if (veggieGroup.length === 0) {
-    veggieGroup = eligibleFoods.filter(f => ['vegetables', 'salads', 'indian dishes'].includes(f.category.toLowerCase()));
-  }
-  if (veggieGroup.length === 0) veggieGroup = eligibleFoods;
+  const dinnerProteins = dinnerPool.filter(f => f.foodCategory === 'Protein' || f.foodCategory === 'Main Course' || f.protein > 6);
+  const dinnerVeggies = dinnerPool.filter(f => f.foodCategory === 'Vegetable' || f.foodCategory === 'Salad' || ['vegetables', 'salads'].includes(f.category.toLowerCase()));
+  const dinnerGrains = dinnerPool.filter(f => f.foodCategory === 'Grain' || ['grains', 'indian breads', 'millets'].includes(f.category.toLowerCase()));
 
-  // Snack candidates
-  let snackCandidates = eligibleFoods.filter(f => 
-    f.name.toLowerCase().includes('chana') ||
-    f.name.toLowerCase().includes('sprouts') ||
-    f.name.toLowerCase().includes('sprouted') ||
-    f.name.toLowerCase().includes('yogurt') ||
-    f.name.toLowerCase().includes('curd') ||
-    f.name.toLowerCase().includes('paneer') ||
-    f.name.toLowerCase().includes('shake') ||
-    f.name.toLowerCase().includes('protein') ||
-    ['supplements', 'nuts', 'seeds', 'snacks'].includes(f.category.toLowerCase())
-  );
-  if (snackCandidates.length === 0) {
-    snackCandidates = eligibleFoods.filter(f => ['snacks', 'fruits', 'dairy'].includes(f.category.toLowerCase()));
-  }
-  if (snackCandidates.length === 0) snackCandidates = eligibleFoods;
-
-  // Helper to pick realistic serving multipliers as quantity options
+  // Dynamic Portion Scaling Helper
   const getQuantityOptions = (food) => {
     const unit = food.servingUnit;
-    const cat = food.category.toLowerCase();
+    const cat = (food.category || '').toLowerCase();
     const name = food.name.toLowerCase();
     
-    // Scale portions based on target calories
     const isHighCal = targetCal >= 2200;
     const isVeryHighCal = targetCal >= 2600;
-    
+
     if (unit === 'piece' || unit === 'pieces') {
       if (name.includes('egg')) {
         return isHighCal ? [3, 4, 5] : [2, 3, 4];
@@ -286,32 +207,22 @@ const generatePlan = (foods, targets, profile = {}, previousFoodIds = new Set())
       }
       return isHighCal ? [2, 3, 4] : [1, 2, 3];
     }
-    if (unit === 'scoop') {
-      return isHighCal ? [1.5, 2] : [1, 1.5, 2];
-    }
-    if (unit === 'slice') {
-      return [1, 2];
-    }
-    
-    // For foods measured in g/ml, serving size in the database is typically 100g or 100ml.
-    // Therefore, the quantity acts as a multiplier of the serving size.
-    // A value of 1.0 = 100g, 1.5 = 150g, 2.0 = 200g, 0.5 = 50g.
+    if (unit === 'scoop') return isHighCal ? [1.5, 2] : [1, 1.5, 2];
+    if (unit === 'slice') return [1, 2];
+
     if (name.includes('milk') && !name.includes('tea') && !name.includes('coffee')) {
-      return isHighCal ? [2.5, 3, 3.5, 4] : [1.5, 2, 2.5, 3];
+      return isHighCal ? [2.5, 3, 3.5] : [1.5, 2, 2.5];
     }
-    if (cat === 'grains' || cat === 'millets') {
-      return isHighCal ? [1.5, 2, 2.5, 3] : [1, 1.5, 2];
-    }
-    if (['pulses', 'lentils', 'chicken', 'fish', 'meat', 'soy', 'protein'].includes(cat) || name.includes('paneer')) {
-      return isHighCal ? [1.5, 2, 2.5] : [1, 1.25, 1.5, 2];
-    }
-    if (['vegetables', 'salads'].includes(cat)) {
-      return [0.5, 1, 1.5];
-    }
-    if (cat === 'dairy' && (name.includes('curd') || name.includes('yogurt'))) {
+    if (cat === 'grains' || food.foodCategory === 'Grain') {
       return isHighCal ? [1.5, 2, 2.5] : [1, 1.5, 2];
     }
-    return isHighCal ? [1, 1.5, 2, 2.5] : [0.5, 1, 1.5, 2];
+    if (food.foodCategory === 'Protein' || name.includes('paneer')) {
+      return isHighCal ? [1.5, 2, 2.5] : [1, 1.25, 1.5];
+    }
+    if (food.foodCategory === 'Vegetable' || food.foodCategory === 'Salad') {
+      return [0.5, 1, 1.5];
+    }
+    return isHighCal ? [1, 1.5, 2] : [0.5, 1, 1.5];
   };
 
   const pickRandomQty = (food) => {
@@ -320,10 +231,10 @@ const generatePlan = (foods, targets, profile = {}, previousFoodIds = new Set())
   };
 
   let bestPlan = null;
-  let minCost = Infinity;
+  let bestQualityScore = -Infinity;
 
-  // Run population-based guided search
-  const iterations = 2000;
+  // Run multi-candidate quality evaluation loop
+  const iterations = 300;
 
   for (let i = 0; i < iterations; i++) {
     const breakfast = [];
@@ -331,108 +242,90 @@ const generatePlan = (foods, targets, profile = {}, previousFoodIds = new Set())
     const dinner = [];
     const snacks = [];
     const selectedNames = new Set();
+    let pairingPoints = 0;
 
-    // --- 1. Breakfast ---
-    const bfMain = selectCandidate(bfCandidates, selectedNames);
+    // --- 1. Breakfast Assembly ---
+    const bfMain = selectCandidate(bfPool.length > 0 ? bfPool : eligibleFoods, 'Breakfast', selectedNames);
     if (bfMain) {
-      const mainQty = pickRandomQty(bfMain);
-      breakfast.push({ food: bfMain, quantity: mainQty });
+      breakfast.push({ food: bfMain, quantity: pickRandomQty(bfMain) });
       selectedNames.add(bfMain.name.toLowerCase());
 
-      // Pair breakfast carbs or proteins nicely
-      const mainName = bfMain.name.toLowerCase();
-      if (mainName.includes('chilla')) {
-        // Pair with curd/yogurt if available
-        const sideCurd = eligibleFoods.find(f => 
-          (f.name.toLowerCase().includes('curd') || f.name.toLowerCase().includes('yogurt')) && 
-          !selectedNames.has(f.name.toLowerCase())
-        );
-        if (sideCurd) {
-          breakfast.push({ food: sideCurd, quantity: pickRandomQty(sideCurd) });
-          selectedNames.add(sideCurd.name.toLowerCase());
-        }
-      } else if (mainName.includes('egg') || mainName.includes('omelette')) {
-        // Pair eggs with a slice of bread or roti
-        const sideToast = mainCarbs.find(f => 
-          (f.name.toLowerCase().includes('bread') || f.name.toLowerCase().includes('roti') || f.name.toLowerCase().includes('phulka')) && 
-          !selectedNames.has(f.name.toLowerCase())
-        );
-        if (sideToast) {
-          const qty = sideToast.servingUnit === 'g' ? 50 : 1;
-          breakfast.push({ food: sideToast, quantity: qty });
-          selectedNames.add(sideToast.name.toLowerCase());
-        }
-      } else if (mainName.includes('yogurt') || mainName.includes('oats')) {
-        // Pair yogurt/oats with fruit
-        const fruitsList = eligibleFoods.filter(f => f.category.toLowerCase() === 'fruits');
-        const sideFruit = selectCandidate(fruitsList, selectedNames);
-        if (sideFruit) {
-          breakfast.push({ food: sideFruit, quantity: pickRandomQty(sideFruit) });
-          selectedNames.add(sideFruit.name.toLowerCase());
+      // Optional paired side drink / fruit
+      const bfSides = bfPool.filter(f => 
+        (f.foodCategory === 'Dairy' || f.foodCategory === 'Beverage' || f.foodCategory === 'Fruit') &&
+        !selectedNames.has(f.name.toLowerCase())
+      );
+      if (bfSides.length > 0 && Math.random() > 0.3) {
+        const side = selectCandidate(bfSides, 'Breakfast', selectedNames, bfMain);
+        if (side) {
+          breakfast.push({ food: side, quantity: pickRandomQty(side) });
+          selectedNames.add(side.name.toLowerCase());
+          pairingPoints += getPairingScore(bfMain, side);
         }
       }
     }
 
-    // --- 2. Lunch ---
-    const lunchCarb = selectCandidate(mainCarbs, selectedNames);
-    const lunchProtein = selectCandidate(mainProteins, selectedNames);
-    const lunchVeg = selectCandidate(veggieGroup, selectedNames);
-
-    if (lunchCarb) {
-      lunch.push({ food: lunchCarb, quantity: pickRandomQty(lunchCarb) });
-      selectedNames.add(lunchCarb.name.toLowerCase());
-    }
-    if (lunchProtein) {
-      lunch.push({ food: lunchProtein, quantity: pickRandomQty(lunchProtein) });
-      selectedNames.add(lunchProtein.name.toLowerCase());
-    }
-    if (lunchVeg) {
-      lunch.push({ food: lunchVeg, quantity: pickRandomQty(lunchVeg) });
-      selectedNames.add(lunchVeg.name.toLowerCase());
+    // --- 2. Lunch Assembly (Grain + Protein + Veggie) ---
+    const lGrain = selectCandidate(lunchGrains.length > 0 ? lunchGrains : lunchPool, 'Lunch', selectedNames);
+    if (lGrain) {
+      lunch.push({ food: lGrain, quantity: pickRandomQty(lGrain) });
+      selectedNames.add(lGrain.name.toLowerCase());
     }
 
-    // --- 3. Dinner ---
-    // Try to pick different grain and protein sources for dinner (variety)
-    const dinnerCarbCandidates = mainCarbs.filter(c => !selectedNames.has(c.name.toLowerCase()));
-    const dinnerCarb = selectCandidate(dinnerCarbCandidates.length > 0 ? dinnerCarbCandidates : mainCarbs, selectedNames);
-
-    const dinnerProtCandidates = mainProteins.filter(p => !selectedNames.has(p.name.toLowerCase()));
-    const dinnerProtein = selectCandidate(dinnerProtCandidates.length > 0 ? dinnerProtCandidates : mainProteins, selectedNames);
-
-    const dinnerVegCandidates = veggieGroup.filter(v => !selectedNames.has(v.name.toLowerCase()));
-    const dinnerVeg = selectCandidate(dinnerVegCandidates.length > 0 ? dinnerVegCandidates : veggieGroup, selectedNames);
-
-    if (dinnerCarb) {
-      dinner.push({ food: dinnerCarb, quantity: pickRandomQty(dinnerCarb) });
-      selectedNames.add(dinnerCarb.name.toLowerCase());
-    }
-    if (dinnerProtein) {
-      dinner.push({ food: dinnerProtein, quantity: pickRandomQty(dinnerProtein) });
-      selectedNames.add(dinnerProtein.name.toLowerCase());
-    }
-    if (dinnerVeg) {
-      dinner.push({ food: dinnerVeg, quantity: pickRandomQty(dinnerVeg) });
-      selectedNames.add(dinnerVeg.name.toLowerCase());
+    const lProtein = selectCandidate(lunchProteins.length > 0 ? lunchProteins : lunchPool, 'Lunch', selectedNames, lGrain);
+    if (lProtein) {
+      lunch.push({ food: lProtein, quantity: pickRandomQty(lProtein) });
+      selectedNames.add(lProtein.name.toLowerCase());
+      if (lGrain) pairingPoints += getPairingScore(lGrain, lProtein);
     }
 
-    // --- 4. Snacks ---
-    const snack1 = selectCandidate(snackCandidates, selectedNames);
+    const lVeg = selectCandidate(lunchVeggies.length > 0 ? lunchVeggies : lunchPool, 'Lunch', selectedNames, lProtein);
+    if (lVeg) {
+      lunch.push({ food: lVeg, quantity: pickRandomQty(lVeg) });
+      selectedNames.add(lVeg.name.toLowerCase());
+    }
+
+    // --- 3. Dinner Assembly (Protein + Veggie + Optional Light Grain) ---
+    const dProtCandidates = dinnerProteins.filter(p => !selectedNames.has(p.name.toLowerCase()));
+    const dProtein = selectCandidate(dProtCandidates.length > 0 ? dProtCandidates : dinnerProteins, 'Dinner', selectedNames);
+    if (dProtein) {
+      dinner.push({ food: dProtein, quantity: pickRandomQty(dProtein) });
+      selectedNames.add(dProtein.name.toLowerCase());
+    }
+
+    const dVegCandidates = dinnerVeggies.filter(v => !selectedNames.has(v.name.toLowerCase()));
+    const dVeg = selectCandidate(dVegCandidates.length > 0 ? dVegCandidates : dinnerVeggies, 'Dinner', selectedNames, dProtein);
+    if (dVeg) {
+      dinner.push({ food: dVeg, quantity: pickRandomQty(dVeg) });
+      selectedNames.add(dVeg.name.toLowerCase());
+    }
+
+    const dGrainCandidates = dinnerGrains.filter(g => !selectedNames.has(g.name.toLowerCase()));
+    const dGrain = selectCandidate(dGrainCandidates.length > 0 ? dGrainCandidates : dinnerGrains, 'Dinner', selectedNames, dProtein);
+    if (dGrain) {
+      dinner.push({ food: dGrain, quantity: pickRandomQty(dGrain) });
+      selectedNames.add(dGrain.name.toLowerCase());
+      if (dProtein) pairingPoints += getPairingScore(dProtein, dGrain);
+    }
+
+    // --- 4. Snacks Assembly (Strictly Light Healthy Snacks) ---
+    const snack1 = selectCandidate(snackPool.length > 0 ? snackPool : eligibleFoods, 'Snacks', selectedNames);
     if (snack1) {
       snacks.push({ food: snack1, quantity: pickRandomQty(snack1) });
       selectedNames.add(snack1.name.toLowerCase());
     }
 
-    // Optional second snack or fruit if needed to reach protein/calorie goals
     if (Math.random() > 0.4) {
-      const snack2Candidates = snackCandidates.filter(s => !selectedNames.has(s.name.toLowerCase()));
-      const snack2 = selectCandidate(snack2Candidates.length > 0 ? snack2Candidates : snackCandidates, selectedNames);
+      const s2Candidates = snackPool.filter(s => !selectedNames.has(s.name.toLowerCase()));
+      const snack2 = selectCandidate(s2Candidates.length > 0 ? s2Candidates : snackPool, 'Snacks', selectedNames, snack1);
       if (snack2) {
         snacks.push({ food: snack2, quantity: pickRandomQty(snack2) });
         selectedNames.add(snack2.name.toLowerCase());
+        if (snack1) pairingPoints += getPairingScore(snack1, snack2);
       }
     }
 
-    // Calculate candidate totals
+    // Calculate Totals
     let cal = 0, prot = 0, carb = 0, fat = 0, fib = 0;
     const addTotals = (list) => {
       list.forEach(item => {
@@ -449,36 +342,19 @@ const generatePlan = (foods, targets, profile = {}, previousFoodIds = new Set())
     addTotals(dinner);
     addTotals(snacks);
 
-    // Heuristic Optimization Cost Function
-    // 1. Calorie target deviation: limit within ±5%
-    const calDiff = cal - targetCal;
-    const calPct = Math.abs(calDiff) / targetCal;
-    let calCost = 0;
-    if (calPct > 0.05) {
-      calCost = 1000 + calPct * 100; // Enormous penalty for exceeding calorie target range (±5%)
-    } else {
-      calCost = calPct * 5;
-    }
+    // Multi-Candidate Quality Scoring Function
+    const calDiff = Math.abs(cal - targetCal) / targetCal;
+    const calPenalty = calDiff > 0.05 ? (calDiff * 1000) : (calDiff * 10);
 
-    // 2. Protein target deviation: must reach or exceed target
-    let protCost = 0;
-    if (prot < targetProt) {
-      protCost = ((targetProt - prot) / targetProt) * 85; // Massive penalty for failing protein target
-    } else {
-      // Exceeding target is fine and encouraged (muscle gain/maintaining lean muscle)
-      const excess = prot - targetProt;
-      protCost = -Math.min(12, excess * 0.3); // Reward exceeding up to 40g over target
-    }
+    const protDiff = prot < targetProt ? ((targetProt - prot) / targetProt) * 100 : -Math.min(10, (prot - targetProt) * 0.2);
+    const carbDiff = Math.abs(carb - targetCarb) / (targetCarb || 1);
+    const fatDiff = Math.abs(fat - targetFat) / (targetFat || 1);
 
-    // 3. Carb, fat, and fiber deviations (lower weights)
-    const diffCarb = Math.abs(carb - targetCarb) / (targetCarb || 1);
-    const diffFat = Math.abs(fat - targetFat) / (targetFat || 1);
-    const diffFiber = Math.abs(fib - targetFiber) / (targetFiber || 1);
+    const macroCost = calPenalty + protDiff + (carbDiff * 2.0) + (fatDiff * 1.5);
+    const totalQualityScore = (pairingPoints * 15) - macroCost;
 
-    const cost = calCost + protCost + diffCarb * 1.5 + diffFat * 1.0 + diffFiber * 0.5;
-
-    if (cost < minCost) {
-      minCost = cost;
+    if (totalQualityScore > bestQualityScore) {
+      bestQualityScore = totalQualityScore;
       bestPlan = {
         meals: {
           breakfast: breakfast.map(i => ({ food: i.food._id, quantity: i.quantity })),

@@ -229,7 +229,8 @@ const addFoodToLog = async (req, res, next) => {
         carbs: food.carbs,
         fat: food.fat,
         fiber: food.fiber || 0,
-        quantity: Number(quantity) || 1
+        quantity: Number(quantity) || 1,
+        imageUrl: food.imageUrl || ''
       };
     } else if (customFood) {
       // Log manual food details directly

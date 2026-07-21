@@ -19,7 +19,8 @@ import {
   Sparkles,
   BarChart3,
   Award,
-  Brain
+  Brain,
+  Lock
 } from 'lucide-react';
 import api from '../services/api';
 import VoiceAssistant from './VoiceAssistant';
@@ -51,6 +52,32 @@ const AppLayout = ({ children }) => {
       fetchNotifications();
     }
   }, [user]);
+
+  const [showPrompt, setShowPrompt] = useState(false);
+
+  useEffect(() => {
+    if (user) {
+      const linkedProviders = user.linkedAuthProviders || [];
+      const isGoogleOnly = linkedProviders.length === 1 && linkedProviders[0] === 'google';
+      const isDismissed = localStorage.getItem(`maxxfit_dismissed_pwd_prompt_${user._id}`) === 'true';
+
+      if (isGoogleOnly && !user.hasPassword && !isDismissed) {
+        setShowPrompt(true);
+      }
+    }
+  }, [user]);
+
+  const handleMaybeLater = () => {
+    if (user) {
+      localStorage.setItem(`maxxfit_dismissed_pwd_prompt_${user._id}`, 'true');
+    }
+    setShowPrompt(false);
+  };
+
+  const handleSetPasswordNav = () => {
+    setShowPrompt(false);
+    navigate('/profile');
+  };
 
   const handleMarkAsRead = async (id) => {
     try {
@@ -403,6 +430,46 @@ const AppLayout = ({ children }) => {
           </div>
         </main>
       </div>
+
+      {/* Post-signup/login password prompt modal */}
+      <AnimatePresence>
+        {showPrompt && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy/80 backdrop-blur-sm">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="glass-panel w-full max-w-md rounded-2xl border border-gold/20 p-6 shadow-2xl space-y-4"
+            >
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 bg-gold/10 text-gold rounded-xl border border-gold/25">
+                  <Lock className="h-6 w-6" />
+                </div>
+                <h3 className="text-lg font-bold text-snow">Enable Email Login</h3>
+              </div>
+
+              <p className="text-sm text-snow-dim leading-relaxed">
+                You signed in with Google. Set a password to also sign in using your email and password whenever you want.
+              </p>
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  onClick={handleMaybeLater}
+                  className="flex-1 px-4 py-2.5 bg-navy-light/40 hover:bg-navy-light/60 border border-gold/10 hover:border-gold/30 rounded-lg text-xs font-bold uppercase tracking-wider text-snow-dim hover:text-snow transition-all cursor-pointer text-center"
+                >
+                  Maybe Later
+                </button>
+                <button
+                  onClick={handleSetPasswordNav}
+                  className="flex-1 px-4 py-2.5 bg-gold hover:bg-gold-hover text-navy rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer text-center"
+                >
+                  Set Password
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

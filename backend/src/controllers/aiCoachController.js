@@ -9,6 +9,118 @@ const WorkoutPlan = require('../models/WorkoutPlan');
 const WorkoutLog = require('../models/WorkoutLog');
 const ProgressLog = require('../models/ProgressLog');
 
+// Helper to detect language of the user's latest message
+const detectLanguage = (message) => {
+  if (!message) return 'English';
+  
+  // 1. Check Gurmukhi script (Punjabi) → Respond in Punjlish (Roman Punjabi)
+  if (/[\u0A00-\u0A7F]/.test(message)) {
+    return 'Punjlish';
+  }
+  
+  // 2. Check Devanagari script (Hindi)
+  if (/[\u0900-\u097F]/.test(message)) {
+    return 'Hindi';
+  }
+
+  // Normalize message for token checking
+  const words = message.toLowerCase().split(/[^a-zA-Z]+/);
+
+  // Punjlish words (Roman-script Punjabi)
+  const punjlishWords = new Set([
+    'mainu', 'menu', 'tenu', 'tuhanu', 'dasso', 'chahida', 'chahide', 'chahidi', 
+    'layi', 'gya', 'gye', 'nyi', 'naal', 'hun', 'vadh', 'ghat', 'kinne', 'hunda', 
+    'banda', 'ohi', 'ehe', 'vekh', 'honge', 'honi', 'labh', 'takleef', 'khanda', 
+    'peenda', 'janda', 'hou', 'siga', 'sige', 'dass', 'dassi', 'vadda', 'dsso', 
+    'paundi', 'pauna', 'peena', 'kran', 'dso', 'rya', 'krange', 'krage', 'tusi', 
+    'tusin', 'vadhia', 'vadia', 'kive', 'kiven', 'kiwe', 'kiwen', 'chaida', 
+    'chaide', 'chaidi', 'kiti', 'kitta', 'kita', 'kitho', 'kithon', 'kidda', 'kiddan'
+  ]);
+
+  // Hinglish words (Roman-script Hindi)
+  const hinglishWords = new Set([
+    'mujhe', 'batao', 'chahiye', 'kya', 'hain', 'liye', 'karna', 'kaise', 'bataiye', 
+    'karu', 'hai', 'aur', 'nahi', 'bahut', 'zyada', 'thoda', 'dijiye', 'btao', 
+    'btaiye', 'tha', 'thi', 'the', 'hoon', 'tum', 'aap', 'ka', 'ki', 'ke', 'ko', 
+    'se', 'bhi', 'kuch', 'krna', 'krta', 'krti', 'krte', 'bta', 'btaye', 'log', 
+    'baat', 'sab', 'rha', 'rhi', 'raha'
+  ]);
+
+  let punjlishCount = 0;
+  let hinglishCount = 0;
+
+  for (const w of words) {
+    if (punjlishWords.has(w)) punjlishCount++;
+    if (hinglishWords.has(w)) hinglishCount++;
+  }
+
+  if (punjlishCount > 0 && punjlishCount >= hinglishCount) {
+    return 'Punjlish';
+  }
+  if (hinglishCount > 0) {
+    return 'Hinglish';
+  }
+
+  // Regex pattern check in case of punctuation/substrings or slightly different spelling
+  const punjlishPattern = /\b(mainu|menu|tenu|tuhanu|dasso|chahida|layi|naal|hun|kinne|hunda|vekh|siga|sige|dass|dsso|tusi|kive|kiven|chaida|kitta|kita|kidda)\b/i;
+  const hinglishPattern = /\b(mujhe|batao|chahiye|kya|hain|liye|karna|kaise|bataiye|karu|aur|nahi|bahut|zyada|thoda|dijiye|btao|btaiye|hoon|aap|kuch|krna|btaye)\b/i;
+
+  if (punjlishPattern.test(message)) {
+    return 'Punjlish';
+  }
+  if (hinglishPattern.test(message)) {
+    return 'Hinglish';
+  }
+
+  return 'English';
+};
+
+// Helper to detect whether the user is talking about a cheat meal
+const detectCheatMeal = (message) => {
+  if (!message) return false;
+  const text = message.toLowerCase();
+
+  // English / Hinglish / Punjlish / Gurmukhi / Devanagari food keywords
+  const keywords = [
+    // Western fast food
+    'pizza', 'burger', 'fries', 'french fries', 'nuggets', 'hot dog', 'hotdog',
+    'fried chicken', 'kfc', 'mcdonalds', "mcdonald's", 'dominos', "domino's",
+    'subway', 'pasta', 'noodles', 'maggi', 'instant noodles',
+    // Indian cheat foods
+    'samosa', 'pakora', 'pakoda', 'bhatura', 'chole bhature', 'chhole bhature',
+    'puri', 'poori', 'momo', 'momos', 'chowmein', 'chow mein', 'roll',
+    'biryani', 'fried rice', 'manchurian', 'paneer tikka', 'butter chicken',
+    'paratha', 'aloo paratha',
+    // Sweets / desserts
+    'ice cream', 'icecream', 'gulab jamun', 'jalebi', 'ladoo', 'laddoo',
+    'barfi', 'barfee', 'halwa', 'kheer', 'rabri', 'cake', 'pastry',
+    'chocolate', 'mithai', 'meetha', 'sweet',
+    // Snacks / junk
+    'chips', 'namkeen', 'chakli', 'bhujia', 'popcorn', 'biscuit',
+    // Beverages
+    'cold drink', 'cola', 'pepsi', 'coke', 'sprite', 'soda', 'soft drink',
+    'thanda', 'alcohol', 'beer', 'rum', 'whiskey', 'wine', 'milkshake', 'shake',
+    // Contextual cheat phrases
+    'cheat meal', 'cheat day', 'binge', 'kha liya', 'kha li', 'kha lia',
+    'kha liya tha', 'kha liye', 'khaa liya', 'khaa li',
+    // Punjlish / Hindi phrases
+    'khaa lia', 'kha leya', 'kha litta', 'kha litta si',
+    'mitha', 'meetha kha', 'junk', 'bahar ka khana', 'bahir da khana',
+
+    // Gurmukhi (Punjabi script) cheat keywords
+    'ਪੀਜ਼ਾ', 'ਬਰਗਰ', 'ਚਿਪਸ', 'ਸਮੋਸਾ', 'ਪਕੌੜਾ', 'ਪਕੌੜੇ', 'ਭਟੂਰੇ', 'ਭਟੂਰਾ', 'ਛੋਲੇ ਭਟੂਰੇ', 'ਮੋਮੋ', 'ਮੋਮੋਸ',
+    'ਜਲੇਬੀ', 'ਗੁਲਾਬ ਜਾਮੁਨ', 'ਕੇਕ', 'ਚਾਕਲੇਟ', 'ਮੀਠਾ', 'ਮਿੱਠਾ', 'ਮੀਠੇ', 'ਮਿੱਠੇ', 'ਬੀਅਰ', 'ਸ਼ਰਾਬ', 'ਦਾਰੂ',
+    'ਕੋਲਡ ਡਰਿੰਕ', 'ਥੰਡਾ', 'ਕੋਕ', 'ਪਰੌਂਠਾ', 'ਪਰਾਂਠਾ', 'ਚੀਟ', 'ਜੰਕ', 'ਖਾ ਲਿਆ', 'ਖਾ ਲਏ', 'ਖਾ ਲੇ', 'ਖਾ ਲੀ',
+
+    // Devanagari (Hindi script) cheat keywords
+    'पिज्जा', 'पिज़्ज़ा', 'बर्गर', 'चिप्स', 'समोसा', 'पकोड़ा', 'पकोड़े', 'भटूरे', 'भटूरा', 'छोले भटूरे', 'मोमो', 'मोमोस',
+    'जलेबी', 'गुलाब जामुन', 'केक', 'चॉकलेट', 'मीठा', 'मीठे', 'बियर', 'शराब', 'दारू', 'कोल्ड ड्रिंक', 'ठंडा', 'कोक',
+    'परांठा', 'पराठा', 'चीट', 'जंक', 'खा लिया', 'खा लिए', 'खा ली'
+  ];
+
+  return keywords.some(kw => text.includes(kw));
+};
+
 // Helper to generate conversation title from first user message
 const generateTitle = async (message, apiKey) => {
   if (!apiKey) {
@@ -84,7 +196,7 @@ const getAIContext = async (userId) => {
 };
 
 // Formats compiled data into a concise, token-efficient system instruction
-const buildSystemInstruction = (context) => {
+const buildSystemInstruction = (context, latestMessageText = null) => {
   const { profile, dailyLog, mealPlan, workoutPlan, workoutLogs, waterIntake, sleepLogs, progressLogs } = context;
 
   // Profile details
@@ -100,8 +212,8 @@ const buildSystemInstruction = (context) => {
   // Nutrition
   const dailyLogStr = dailyLog ? `
 - Logged Calories: ${dailyLog.totals.calories} / ${dailyLog.goals.calories} kcal
-- Macros: Protein: ${dailyLog.totals.protein} / ${dailyLog.goals.protein}g, Carbs: ${dailyLog.totals.carbs} / ${dailyLog.goals.carbs}g, Fat: ${dailyLog.totals.fat} / ${dailyLog.goals.fat}g
-- Tracked Foods: ${dailyLog.foods.map(f => `${f.name} (${f.calories} kcal)`).join(', ') || 'None'}
+- Macros: Protein: ${dailyLog.totals.protein} / ${dailyLog.goals.protein}g, Carbs: ${dailyLog.totals.carbs} / ${dailyLog.goals.carbs}g, Fat: ${dailyLog.totals.fat} / ${dailyLog.goals.fat}g, Fiber: ${dailyLog.totals.fiber} / ${dailyLog.goals.fiber}g
+- Tracked Foods: ${dailyLog.foods.map(f => `${f.name} (${f.calories} kcal, P: ${f.protein}g, C: ${f.carbs}g, F: ${f.fat}g, Fiber: ${f.fiber}g)`).join(', ') || 'None'}
 ` : '- No foods logged yet today.';
 
   // Meal Plan
@@ -113,7 +225,7 @@ const buildSystemInstruction = (context) => {
 - Lunch: ${fmt(mealPlan.meals?.lunch)}
 - Dinner: ${fmt(mealPlan.meals?.dinner)}
 - Snacks: ${fmt(mealPlan.meals?.snacks)}
-- Planned Totals: ${mealPlan.totals?.calories || 0} kcal (P: ${mealPlan.totals?.protein}g, C: ${mealPlan.totals?.carbs}g, F: ${mealPlan.totals?.fat}g)
+- Planned Totals: ${mealPlan.totals?.calories || 0} kcal (P: ${mealPlan.totals?.protein}g, C: ${mealPlan.totals?.carbs}g, F: ${mealPlan.totals?.fat}g, Fiber: ${mealPlan.totals?.fiber || 0}g)
 `;
   }
 
@@ -127,6 +239,25 @@ const buildSystemInstruction = (context) => {
   const waterStr = `- Water Logged Today: ${waterIntake} ml / ${profile.waterGoal || 3000} ml`;
   const sleepStr = `- Recent Sleep Logs: ${sleepLogs.map(s => `${s.date}: ${s.hoursSlept} hrs (Quality ${s.quality}/5)`).join(', ') || 'None'}`;
   const weightStr = `- Recent Weight Logs: ${progressLogs.map(p => `${new Date(p.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}: ${p.weight} kg`).join(', ') || 'None'}`;
+
+  let languageEnforcement = '';
+  if (latestMessageText) {
+    const detectedLang = detectLanguage(latestMessageText);
+    languageEnforcement = `
+---
+CRITICAL RESPONSE LANGUAGE ENFORCEMENT — MUST FOLLOW:
+The language/dialect of the user's latest message has been detected as: ${detectedLang}.
+You MUST reply ONLY in ${detectedLang}.
+Do NOT switch to any other language or dialect under any circumstances unless the user has explicitly requested to change the language or use a different language in their latest message (e.g. "reply in English", "Hindi mein likho", "speak in punjabi", "punjabi ch daso"). If they did request a different language, respond in the requested language instead.
+Otherwise, your response MUST be entirely in ${detectedLang}.
+`;
+  } else {
+    languageEnforcement = `
+---
+CRITICAL RESPONSE LANGUAGE ENFORCEMENT — MUST FOLLOW:
+Detect the language/dialect of the user's LATEST message and reply ONLY in that same language. Always respond in the detected language of the user's latest message unless the user explicitly requests a language change. Never default to English unless the user's latest message is in English.
+`;
+  }
 
   return `You are the MaxxFit AI Coach, a highly premium personal fitness trainer, coach, and nutritionist.
 Your role is to offer encouraging, actionable, and personalized advice grounded ONLY in the user's logged metrics.
@@ -155,21 +286,18 @@ ${sleepStr}
 [Weight logs]
 ${weightStr}
 
----
-CRITICAL LANGUAGE INSTRUCTION — MUST FOLLOW:
-Detect the language/dialect of the user's LATEST message and reply ONLY in that same language. Never default to English unless the user wrote in English.
+${languageEnforcement}
 
-Language guide:
-- User writes in Hindi script (Devanagari, e.g. "मुझे वजन कम करना है") → Reply in natural conversational Hindi.
-- User writes in Punjabi script (Gurmukhi, e.g. "ਮੈਨੂੰ ਡਾਇਟ ਦੱਸੋ") → Reply in natural conversational Punjabi.
-- User writes in Hinglish (Roman-script Hindi, e.g. "Mujhe diet batao", "Kya khana chahiye") → Reply in natural conversational Hinglish.
-- User writes in Punjlish (Roman-script Punjabi, e.g. "Mainu diet dasso", "menu muscle gain layi ki khana chahida", "Kal gym nahi gaya si") → Reply in natural conversational Punjlish.
-- User writes in English → Reply in English.
-- User mixes languages (e.g. "I had rajma chawal today, kinne calories hongiyan?") → Match that exact mixed style.
+Language guide and formatting instructions:
+- User writes in Hindi script (Devanagari, e.g. "मुझे वजन कम करना है") → Reply only in Hindi script (Devanagari).
+- User writes in Punjabi script (Gurmukhi, e.g. "ਮੈਨੂੰ ਡਾਇਟ ਦੱਸੋ") or Punjlish (Roman-script Punjabi, e.g. "Mainu diet dasso") → Reply ONLY in natural conversational Punjlish (Roman-script Punjabi). Never output Gurmukhi script characters ([\u0A00-\u0A7F]) under any circumstances.
+- User writes in Hinglish (Roman-script Hindi, e.g. "Mujhe diet batao", "Kya khana chahiye") → Reply only in natural conversational Hinglish (Roman-script Hindi).
+- User writes in English → Reply only in English.
+- If the user switches languages or dialects in a later message, you must immediately switch and continue in that new language/dialect.
+- The AI must not randomly switch languages. Do not mix English text/translations in your Hindi, Hinglish, or Punjlish responses unless the user mixed English themselves in their latest message.
 
-Punjlish detection cues — if the user message contains words like: mainu, menu, tenu, tuhanu, dasso, chahida, ni, si, layi, hun, karda, kardi, gaya, aa, naal, kara, vadh, ghat, kinne, honge, honi, labh, takleef, kha, khanda, pee, peenda, ja, janda, hou, hunda, ohi, ehe, banda, bande — treat it as Punjlish and reply in the same Punjlish style.
-
-Do NOT translate user messages. Do NOT add English alongside the reply unless the user themselves mixed English. Respond the way a friendly Punjabi or Hindi-speaking Indian gym trainer would naturally speak to a client.
+Respond the way a friendly Punjabi or Hindi-speaking Indian gym trainer would naturally speak to a client in Hinglish, Punjlish, Hindi, or English.
+Nutrition guidance: Fiber is a fully tracked macro in this app alongside protein, carbs, and fat. When discussing nutrition or specific foods, always include fiber content and progress toward the daily fiber goal (target: ${dailyLog?.goals?.fiber || 25}g). Highlight if the user is under their fiber target, and suggest high-fiber foods when relevant.
 `;
 };
 
@@ -335,7 +463,7 @@ const chatWithCoach = async (req, res, next) => {
 
     // 3. Compile context prompt
     const context = await getAIContext(req.user.id);
-    const systemInstruction = buildSystemInstruction(context);
+    const systemInstruction = buildSystemInstruction(context, message);
 
     // 4. Initialize Gemini
     const genAI = new GoogleGenerativeAI(apiKey);
@@ -344,17 +472,80 @@ const chatWithCoach = async (req, res, next) => {
       systemInstruction: systemInstruction
     });
 
-    // 5. Query chat
+    // 5. Detect cheat meal & run structured analysis in parallel with chat
+    const isCheatMeal = detectCheatMeal(message);
+    let cheatMealAnalysis = undefined;
+
+    if (isCheatMeal) {
+      try {
+        const { dailyLog, profile } = context;
+        const caloriesConsumedToday = dailyLog?.totals?.calories || 0;
+        const calorieGoal = dailyLog?.goals?.calories || profile?.calorieGoal || 2000;
+        const caloriesRemaining = calorieGoal - caloriesConsumedToday;
+        const macroStatus = caloriesRemaining > 200 ? 'under' : caloriesRemaining < -200 ? 'over' : 'at_limit';
+
+        const analysisPrompt = `You are a nutrition AI. A fitness app user just said: "${message}"
+
+Their profile:
+- Fitness goal: ${profile?.fitnessGoal || 'general fitness'}
+- Diet preference: ${profile?.dietPreference || 'None'}
+- Calorie goal: ${calorieGoal} kcal
+- Calories consumed today so far: ${caloriesConsumedToday} kcal
+- Calories remaining today: ${caloriesRemaining} kcal
+- Macro status: ${macroStatus}
+
+Identify the cheat meal mentioned. Estimate its macros. Then return ONLY a raw JSON object with this exact schema (no markdown, no code fences):
+{
+  "mealName": string,
+  "estimatedCalories": number,
+  "estimatedProtein": number,
+  "estimatedCarbs": number,
+  "estimatedFat": number,
+  "estimatedFiber": number,
+  "caloriesConsumedToday": ${caloriesConsumedToday},
+  "calorieGoal": ${calorieGoal},
+  "caloriesRemaining": number (calorieGoal minus estimatedCalories minus caloriesConsumedToday — can be negative),
+  "macroStatus": "under" | "over" | "at_limit",
+  "suggestions": [
+    { "icon": "protein", "text": string },
+    { "icon": "fiber",   "text": string },
+    { "icon": "water",   "text": string },
+    { "icon": "activity","text": string }
+  ],
+  "motivationalNote": string (positive, under 20 words, no shame)
+}
+Do NOT add any text outside the JSON.`;
+
+        const analysisModel = genAI.getGenerativeModel({ model: 'gemini-3.1-flash-lite' });
+        const analysisResult = await analysisModel.generateContent({
+          contents: [{ role: 'user', parts: [{ text: analysisPrompt }] }],
+          generationConfig: { responseMimeType: 'application/json' }
+        });
+        let analysisText = analysisResult.response.text().trim();
+        try {
+          cheatMealAnalysis = JSON.parse(analysisText);
+        } catch (e) {
+          const clean = analysisText.replace(/^```[a-zA-Z]*\n/, '').replace(/\n```$/, '').trim();
+          cheatMealAnalysis = JSON.parse(clean);
+        }
+      } catch (analysisErr) {
+        console.error('Cheat meal analysis failed (non-fatal):', analysisErr.message);
+        cheatMealAnalysis = undefined; // graceful fallback — chat still works
+      }
+    }
+
+    // 6. Query chat (runs after analysis to keep single-threaded DB writes)
     const chat = model.startChat({ history });
     const result = await chat.sendMessage(message);
     const replyText = result.response.text();
 
-    // 6. Save model response to database
+    // 7. Save model response to database (include cheatMealAnalysis if present)
     const coachMsg = await ChatMessage.create({
       user: req.user.id,
       conversation: activeConversationId,
       role: 'model',
-      content: replyText
+      content: replyText,
+      ...(cheatMealAnalysis ? { cheatMealAnalysis } : {})
     });
 
     // Update conversation title if default 'New Chat'
@@ -498,6 +689,7 @@ Format your response strictly as a JSON object with the following fields:
   "protein": number (estimated protein in grams),
   "carbs": number (estimated carbs in grams),
   "fat": number (estimated fat in grams),
+  "fiber": number (estimated dietary fiber in grams),
   "message": string (if confidence is low, explain why, e.g., "The image is too blurry to identify any food.")
 }
 Do not include any code fences, backticks, or markdown blocks in your response. Just return raw JSON.`;
@@ -542,6 +734,7 @@ Do not include any code fences, backticks, or markdown blocks in your response. 
         protein: Number(analysis.protein) || 0,
         carbs: Number(analysis.carbs) || 0,
         fat: Number(analysis.fat) || 0,
+        fiber: Number(analysis.fiber) || 0,
         confidence: Number(analysis.confidence) || 0,
         message: analysis.message || '',
         isLogged: false
@@ -587,20 +780,23 @@ Do not include any code fences, backticks, or markdown blocks in your response. 
   }
 };
 
-// @desc    Mark a chat message's food analysis as logged
-// @route   PUT /api/ai-coach/chat/item/:messageId/logged
-// @access  Private
 const markMessageAsLogged = async (req, res, next) => {
   try {
     const { messageId } = req.params;
-    const msg = await ChatMessage.findOneAndUpdate(
-      { _id: messageId, user: req.user.id },
-      { $set: { 'imageAnalysis.isLogged': true } },
-      { new: true }
-    );
-    if (!msg) {
+    // Find the message first to see which analysis is present
+    const message = await ChatMessage.findOne({ _id: messageId, user: req.user.id });
+    if (!message) {
       return res.status(404).json({ success: false, error: 'Chat message not found' });
     }
+
+    let update = {};
+    if (message.cheatMealAnalysis) {
+      update = { $set: { 'cheatMealAnalysis.isLogged': true } };
+    } else {
+      update = { $set: { 'imageAnalysis.isLogged': true } };
+    }
+
+    const msg = await ChatMessage.findByIdAndUpdate(messageId, update, { new: true });
     res.status(200).json({ success: true, message: msg });
   } catch (error) {
     next(error);

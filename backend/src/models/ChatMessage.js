@@ -36,8 +36,30 @@ const chatMessageSchema = new mongoose.Schema({
       protein: { type: Number },
       carbs: { type: Number },
       fat: { type: Number },
+      fiber: { type: Number, default: 0 },
       confidence: { type: Number },
       message: { type: String },
+      isLogged: { type: Boolean, default: false }
+    },
+    default: undefined
+  },
+  cheatMealAnalysis: {
+    type: {
+      mealName:              { type: String },
+      estimatedCalories:     { type: Number },
+      estimatedProtein:      { type: Number },
+      estimatedCarbs:        { type: Number },
+      estimatedFat:          { type: Number },
+      estimatedFiber:        { type: Number, default: 0 },
+      caloriesConsumedToday: { type: Number },
+      calorieGoal:           { type: Number },
+      caloriesRemaining:     { type: Number },
+      macroStatus:           { type: String },
+      suggestions: [{
+        icon: { type: String },
+        text: { type: String }
+      }],
+      motivationalNote: { type: String },
       isLogged: { type: Boolean, default: false }
     },
     default: undefined

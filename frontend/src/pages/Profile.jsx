@@ -15,7 +15,10 @@ import {
   Plus,
   Search,
   X,
-  Loader2
+  Loader2,
+  Lock,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import BrandedLoader from '../components/BrandedLoader';
 
@@ -50,7 +53,7 @@ const CONDITION_CATEGORIES = {
   ]
 };
 import api from '../services/api';
-import { validateWeightVal, validateAgeVal, validateHeightVal } from '../utils/validation';
+import { validateWeightVal, validateAgeVal, validateHeightVal, validatePasswordVal } from '../utils/validation';
 
 const Profile = () => {
   const { user, reloadUser } = useAuth();
@@ -76,6 +79,62 @@ const Profile = () => {
   const [showModal, setShowModal] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [customCondition, setCustomCondition] = useState('');
+
+  const [passwordData, setPasswordData] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: ''
+  });
+  const [passwordLoading, setPasswordLoading] = useState(false);
+  const [passwordSuccess, setPasswordSuccess] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  const handlePasswordSubmit = async (e) => {
+    e.preventDefault();
+    setPasswordSuccess('');
+    setPasswordError('');
+
+    const linkedProviders = user?.linkedAuthProviders || [];
+    const isSetFlow = linkedProviders.length === 1 && linkedProviders[0] === 'google';
+
+    const pwdErr = validatePasswordVal(passwordData.newPassword);
+    if (pwdErr) {
+      setPasswordError(pwdErr);
+      return;
+    }
+
+    if (passwordData.newPassword !== passwordData.confirmPassword) {
+      setPasswordError('Passwords do not match.');
+      return;
+    }
+
+    setPasswordLoading(true);
+    try {
+      const endpoint = isSetFlow ? '/auth/set-password' : '/auth/change-password';
+      const payload = isSetFlow 
+        ? { newPassword: passwordData.newPassword, confirmPassword: passwordData.confirmPassword }
+        : { currentPassword: passwordData.currentPassword, newPassword: passwordData.newPassword, confirmPassword: passwordData.confirmPassword };
+
+      const res = await api.post(endpoint, payload);
+      if (res.data.success) {
+        setPasswordSuccess(res.data.message);
+        setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
+        setShowCurrentPassword(false);
+        setShowNewPassword(false);
+        setShowConfirmPassword(false);
+        await reloadUser();
+      }
+    } catch (err) {
+      console.error(err);
+      setPasswordError(err.response?.data?.error || 'Failed to update password.');
+    } finally {
+      setPasswordLoading(false);
+    }
+  };
 
   const getConditionLabel = (key) => {
     const list = {
@@ -208,8 +267,8 @@ const Profile = () => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Profile Edit Form */}
-        <div className="lg:col-span-2">
+        {/* Profile Edit Form Column */}
+        <div className="lg:col-span-2 space-y-6">
           <motion.div
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
@@ -614,6 +673,136 @@ const Profile = () => {
               </motion.button>
             </form>
           </motion.div>
+
+          {/* Security Settings (Set/Change Password) */}
+          <motion.div
+            variants={{
+              hidden: { opacity: 0, scale: 0.9, y: 20 },
+              show: { opacity: 1, scale: 1, y: 0, transition: { type: "spring", stiffness: 120 } }
+            }}
+            className="glass-panel p-6 rounded-2xl border border-gold/15"
+          >
+            <div className="flex items-center gap-3 mb-6">
+              <div className="p-2 bg-gold/10 text-gold rounded-lg">
+                <Lock className="h-5 w-5" />
+              </div>
+              <h3 className="text-lg font-bold text-snow">
+                {user?.linkedAuthProviders?.length === 1 && user?.linkedAuthProviders[0] === 'google' 
+                  ? 'Set Password' 
+                  : 'Change Password'}
+              </h3>
+            </div>
+
+            {passwordSuccess && (
+              <div className="bg-emerald-950/40 text-emerald-200 border border-emerald-500/20 p-3 rounded-lg text-xs mb-4 flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span className="leading-relaxed">{passwordSuccess}</span>
+              </div>
+            )}
+
+            {passwordError && (
+              <div className="bg-red-950/40 text-red-200 border border-red-500/20 p-3 rounded-lg text-xs mb-4 flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-full bg-red-500 shrink-0"></span>
+                <span className="leading-relaxed">{passwordError}</span>
+              </div>
+            )}
+
+            {!user?.hasPassword && (
+              <div className="bg-gold/10 border border-gold/20 text-snow p-3.5 rounded-xl text-xs mb-4 flex gap-2.5">
+                <AlertCircle className="h-4.5 w-4.5 text-gold shrink-0 mt-0.5" />
+                <span className="leading-relaxed">
+                  Tip: Enable email login to secure your account and log in using either Google or your email.
+                </span>
+              </div>
+            )}
+
+            <form onSubmit={handlePasswordSubmit} className="space-y-4">
+              {!(user?.linkedAuthProviders?.length === 1 && user?.linkedAuthProviders[0] === 'google') && (
+                <div>
+                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-snow-dim mb-1.5">
+                    Current Password
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showCurrentPassword ? 'text' : 'password'}
+                      value={passwordData.currentPassword}
+                      onChange={(e) => setPasswordData(prev => ({ ...prev, currentPassword: e.target.value }))}
+                      className="w-full bg-navy-light/20 border border-gold/10 focus:border-gold/30 rounded-lg pl-3 pr-10 py-2 text-xs text-snow focus:outline-none"
+                      placeholder="Enter current password"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-snow-dim hover:text-snow cursor-pointer"
+                    >
+                      {showCurrentPassword ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-[10px] font-semibold uppercase tracking-wider text-snow-dim mb-1.5">
+                  New Password
+                </label>
+                <div className="relative">
+                  <input
+                    type={showNewPassword ? 'text' : 'password'}
+                    value={passwordData.newPassword}
+                    onChange={(e) => setPasswordData(prev => ({ ...prev, newPassword: e.target.value }))}
+                    className="w-full bg-navy-light/20 border border-gold/10 focus:border-gold/30 rounded-lg pl-3 pr-10 py-2 text-xs text-snow focus:outline-none"
+                    placeholder="At least 8 characters, with letters & numbers"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword(!showNewPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-snow-dim hover:text-snow cursor-pointer"
+                  >
+                    {showNewPassword ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-semibold uppercase tracking-wider text-snow-dim mb-1.5">
+                  Confirm Password
+                </label>
+                <div className="relative">
+                  <input
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    value={passwordData.confirmPassword}
+                    onChange={(e) => setPasswordData(prev => ({ ...prev, confirmPassword: e.target.value }))}
+                    className="w-full bg-navy-light/20 border border-gold/10 focus:border-gold/30 rounded-lg px-3 py-2 text-xs text-snow focus:outline-none"
+                    placeholder="Confirm new password"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-snow-dim hover:text-snow cursor-pointer"
+                  >
+                    {showConfirmPassword ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={passwordLoading}
+                className="w-full bg-gold hover:bg-gold-hover text-navy font-bold py-2.5 rounded-lg text-xs tracking-wider uppercase transition-colors flex justify-center items-center gap-2 shadow-lg cursor-pointer"
+              >
+                {passwordLoading ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (user?.linkedAuthProviders?.length === 1 && user?.linkedAuthProviders[0] === 'google') ? (
+                  'Set Password'
+                ) : (
+                  'Change Password'
+                )}
+              </button>
+            </form>
+          </motion.div>
         </div>
 
         {/* Health Metrics & Target Card */}
@@ -709,6 +898,7 @@ const Profile = () => {
               </div>
             </div>
           </motion.div>
+
         </motion.div>
       </div>
 

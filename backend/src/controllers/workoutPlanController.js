@@ -214,8 +214,21 @@ const regenerateWorkoutPlan = async (req, res, next) => {
   }
 };
 
+// @desc    Get all available exercises in the database
+// @route   GET /api/workout-plan/exercises
+// @access  Private
+const getAllExercises = async (req, res, next) => {
+  try {
+    const exercises = await Exercise.find({});
+    res.status(200).json({ success: true, exercises });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   getWorkoutPlan,
   regenerateWorkoutPlan,
-  generateSplit
+  generateSplit,
+  getAllExercises
 };

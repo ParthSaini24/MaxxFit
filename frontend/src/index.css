@@ -102,3 +102,19 @@
 .scrollbar-thin::-webkit-scrollbar-thumb:hover {
   background: rgba(var(--color-accent), 0.4);
 }
+
+/* Calendar Picker Indicator visibility styles */
+input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+  cursor: pointer;
+  opacity: 0.8;
+  transition: opacity 0.2s;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+}
+
+[data-theme='light'] input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(0);
+}
