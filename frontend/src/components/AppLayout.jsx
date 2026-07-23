@@ -236,9 +236,9 @@ const AppLayout = ({ children }) => {
         </div>
       </motion.aside>
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 md:h-screen md:overflow-hidden">
         {/* Top Header - Shared on Desktop and Mobile */}
-        <header className="flex items-center justify-between px-6 py-4 bg-navy-light/35 border-b border-gold/10 sticky top-0 z-20 backdrop-blur-md">
+        <header className="flex items-center justify-between px-6 py-4 bg-navy-light/35 border-b border-gold/10 sticky top-0 z-20 backdrop-blur-md shrink-0">
           {/* Mobile Logo */}
           <div className="flex md:hidden items-center gap-2">
             <div className="p-1.5 bg-gold/10 text-gold rounded-lg">

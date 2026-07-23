@@ -21,4 +21,8 @@ api.interceptors.request.use(
   }
 );
 
+export const dashboardAPI = {
+  getSummary: () => api.get('/dashboard/summary')
+};
+
 export default api;

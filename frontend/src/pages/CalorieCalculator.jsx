@@ -667,12 +667,12 @@ const CalorieCalculator = () => {
               {/* Protein Bar */}
               <div className="space-y-2">
                 <div className="flex justify-between text-xs font-bold">
-                  <span className="flex items-center gap-1.5 text-snow"><Beef className="h-3.5 w-3.5 text-gold" /> Protein</span>
-                  <span className="text-snow-dim">{totals.protein}g / <span className="text-gold">{goals.protein}g</span></span>
+                  <span className="flex items-center gap-1.5 text-snow"><Beef className="h-3.5 w-3.5 text-red-400" /> Protein</span>
+                  <span className="text-snow font-bold">{totals.protein}g / <span className="text-snow-dim">{goals.protein}g</span></span>
                 </div>
                 <div className="h-2 bg-navy-light rounded-full overflow-hidden border border-gold/5">
                   <motion.div
-                    className="h-full bg-gold shadow-lg"
+                    className="h-full bg-red-400 rounded-full shadow-lg"
                     initial={{ width: 0 }}
                     animate={{ width: `${getPercentage(totals.protein, goals.protein)}%` }}
                     transition={{ duration: 0.5 }}
@@ -683,12 +683,12 @@ const CalorieCalculator = () => {
               {/* Carbs Bar */}
               <div className="space-y-2">
                 <div className="flex justify-between text-xs font-bold">
-                  <span className="flex items-center gap-1.5 text-snow"><Wheat className="h-3.5 w-3.5 text-gold" /> Carbs</span>
-                  <span className="text-snow-dim">{totals.carbs}g / <span className="text-gold">{goals.carbs}g</span></span>
+                  <span className="flex items-center gap-1.5 text-snow"><Wheat className="h-3.5 w-3.5 text-amber-400" /> Carbs</span>
+                  <span className="text-snow font-bold">{totals.carbs}g / <span className="text-snow-dim">{goals.carbs}g</span></span>
                 </div>
                 <div className="h-2 bg-navy-light rounded-full overflow-hidden border border-gold/5">
                   <motion.div
-                    className="h-full bg-gold shadow-lg"
+                    className="h-full bg-amber-400 rounded-full shadow-lg"
                     initial={{ width: 0 }}
                     animate={{ width: `${getPercentage(totals.carbs, goals.carbs)}%` }}
                     transition={{ duration: 0.5 }}
@@ -699,12 +699,12 @@ const CalorieCalculator = () => {
               {/* Fats Bar */}
               <div className="space-y-2">
                 <div className="flex justify-between text-xs font-bold">
-                  <span className="flex items-center gap-1.5 text-snow"><Droplet className="h-3.5 w-3.5 text-gold" /> Fats</span>
-                  <span className="text-snow-dim">{totals.fat}g / <span className="text-gold">{goals.fat}g</span></span>
+                  <span className="flex items-center gap-1.5 text-snow"><Droplet className="h-3.5 w-3.5 text-blue-400" /> Fats</span>
+                  <span className="text-snow font-bold">{totals.fat}g / <span className="text-snow-dim">{goals.fat}g</span></span>
                 </div>
                 <div className="h-2 bg-navy-light rounded-full overflow-hidden border border-gold/5">
                   <motion.div
-                    className="h-full bg-gold shadow-lg"
+                    className="h-full bg-blue-400 rounded-full shadow-lg"
                     initial={{ width: 0 }}
                     animate={{ width: `${getPercentage(totals.fat, goals.fat)}%` }}
                     transition={{ duration: 0.5 }}
@@ -715,12 +715,12 @@ const CalorieCalculator = () => {
               {/* Fiber Bar */}
               <div className="space-y-2">
                 <div className="flex justify-between text-xs font-bold">
-                  <span className="flex items-center gap-1.5 text-snow"><Apple className="h-3.5 w-3.5 text-gold" /> Fiber</span>
-                  <span className="text-snow-dim">{totals.fiber}g / <span className="text-gold">{goals.fiber}g</span></span>
+                  <span className="flex items-center gap-1.5 text-snow"><Apple className="h-3.5 w-3.5 text-emerald-400" /> Fiber</span>
+                  <span className="text-snow font-bold">{totals.fiber}g / <span className="text-snow-dim">{goals.fiber}g</span></span>
                 </div>
                 <div className="h-2 bg-navy-light rounded-full overflow-hidden border border-gold/5">
                   <motion.div
-                    className="h-full bg-gold shadow-lg"
+                    className="h-full bg-emerald-400 rounded-full shadow-lg"
                     initial={{ width: 0 }}
                     animate={{ width: `${getPercentage(totals.fiber, goals.fiber)}%` }}
                     transition={{ duration: 0.5 }}

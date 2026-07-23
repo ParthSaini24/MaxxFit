@@ -30,6 +30,7 @@ app.use('/api/conversations', require('./routes/conversationRoutes'));
 app.use('/api/analytics', require('./routes/analyticsRoutes'));
 app.use('/api/challenges', require('./routes/challengeRoutes'));
 app.use('/api/fitness-twin', require('./routes/fitnessTwinRoutes'));
+app.use('/api/dashboard', require('./routes/dashboardRoutes'));
 app.use('/api', require('./routes/calorieRoutes'));
 
 // Root Endpoint for verification

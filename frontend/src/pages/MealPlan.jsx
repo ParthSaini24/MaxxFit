@@ -209,13 +209,40 @@ export default function MealPlan() {
     setLoggedStatus({ breakfast: false, lunch: false, dinner: false, snacks: false });
     setLoggedFoodIds(new Set());
     try {
-      const res = await api.get(`/meal-plan?date=${date}`);
-      if (res.data.success) {
-        setMealPlan(res.data.mealPlan);
+      const [mpRes, logRes] = await Promise.allSettled([
+        api.get(`/meal-plan?date=${date}`),
+        api.get(`/calorie/log?date=${date}`)
+      ]);
+
+      let planData = null;
+      if (mpRes.status === 'fulfilled' && mpRes.value.data.success) {
+        planData = mpRes.value.data.mealPlan;
+        setMealPlan(planData);
+      }
+
+      if (logRes.status === 'fulfilled' && logRes.value.data.success && logRes.value.data.log) {
+        const loggedFoods = logRes.value.data.log.foods || [];
+        const loggedIds = new Set(loggedFoods.map(item => (item.food?._id || item.food || '').toString()).filter(Boolean));
+        setLoggedFoodIds(loggedIds);
+
+        if (planData && planData.meals) {
+          const newStatus = { breakfast: false, lunch: false, dinner: false, snacks: false };
+          ['breakfast', 'lunch', 'dinner', 'snacks'].forEach(slot => {
+            const slotItems = planData.meals[slot] || [];
+            if (slotItems.length > 0) {
+              const allItemsLogged = slotItems.every(i => {
+                const fid = (i.food?._id || i.food || i._id || '').toString();
+                return loggedIds.has(fid);
+              });
+              if (allItemsLogged) newStatus[slot] = true;
+            }
+          });
+          setLoggedStatus(newStatus);
+        }
       }
     } catch (err) {
       console.error(err);
-      setErrorMsg(err.response?.data?.error || 'Failed to load meal plan.');
+      setErrorMsg('Failed to load meal plan.');
     } finally {
       setLoading(false);
     }
@@ -257,10 +284,16 @@ export default function MealPlan() {
     }
   };
 
-  // Log a specific meal slot to Calorie Counter Log
+  // Log a specific meal slot to Calorie Counter Log (only once per day)
   const handleLogMeal = async (mealType) => {
     setErrorMsg('');
     setSuccessMsg('');
+
+    if (loggedStatus[mealType]) {
+      setErrorMsg(`${mealType.charAt(0).toUpperCase() + mealType.slice(1)} has already been logged for today!`);
+      return;
+    }
+
     try {
       const res = await api.post('/meal-plan/log', {
         date: selectedDate,
@@ -269,27 +302,33 @@ export default function MealPlan() {
       if (res.data.success) {
         setLoggedStatus(prev => ({ ...prev, [mealType]: true }));
 
-        // Mark all individual food IDs inside this meal slot as logged
-        const slotItems = mealPlan?.[mealType] || [];
-        const slotFoodIds = slotItems.map(i => i.food?._id || i._id).filter(Boolean);
+        const slotItems = mealPlan?.meals?.[mealType] || [];
+        const slotFoodIds = slotItems.map(i => (i.food?._id || i._id || '').toString()).filter(Boolean);
         setLoggedFoodIds(prev => new Set([...prev, ...slotFoodIds]));
 
-        setSuccessMsg(`Successfully logged ${mealType} items to Calorie Counter!`);
-        // Dismiss success message after 3 seconds
-        setTimeout(() => setSuccessMsg(''), 3000);
+        setSuccessMsg(`Successfully logged ${mealType} to today's Calorie Tracker!`);
+        setTimeout(() => setSuccessMsg(''), 3500);
       }
     } catch (err) {
       console.error(err);
-      setErrorMsg(err.response?.data?.error || `Failed to log ${mealType} to Calorie Counter.`);
+      setErrorMsg(err.response?.data?.error || `${mealType.charAt(0).toUpperCase() + mealType.slice(1)} has already been logged for today!`);
     }
   };
 
-  // Log an individual food item (or single suggested item from meal plan) to Calorie Counter Log
+  // Log an individual food item (only once per day)
   const handleLogIndividualFood = async (item) => {
     const f = item.food || item;
     const qty = item.quantity || 1;
+    const foodIdStr = (f._id || '').toString();
+
     setErrorMsg('');
     setSuccessMsg('');
+
+    if (foodIdStr && loggedFoodIds.has(foodIdStr)) {
+      setErrorMsg(`"${f.name}" is already logged to today's tracker!`);
+      return;
+    }
+
     try {
       const res = await api.post('/calorie/log', {
         date: selectedDate,
@@ -297,8 +336,8 @@ export default function MealPlan() {
         quantity: qty
       });
       if (res.data.success) {
-        if (f._id) {
-          setLoggedFoodIds(prev => new Set([...prev, f._id]));
+        if (foodIdStr) {
+          setLoggedFoodIds(prev => new Set([...prev, foodIdStr]));
         }
         setSuccessMsg(`Successfully logged "${f.name}" (${Math.round((f.calories || 0) * qty)} kcal) to Calorie Counter!`);
         setTimeout(() => setSuccessMsg(''), 4000);
@@ -493,7 +532,7 @@ export default function MealPlan() {
           </div>
 
           {/* Right Column - running targets & stats comparison panel */}
-          <div className="space-y-6">
+          <div className="space-y-6 lg:sticky lg:top-0 lg:self-start">
             {/* Calories Summary Card */}
             <div className="glass-panel p-6 rounded-2xl border border-gold/15 flex flex-col items-center text-center">
               <span className="text-xs font-bold uppercase tracking-wider text-snow-dim mb-4 block">Planned Calories Summary</span>

@@ -750,7 +750,7 @@ const Profile = () => {
                   <input
                     type={showNewPassword ? 'text' : 'password'}
                     value={passwordData.newPassword}
-                    onChange={(e) => setPasswordData(prev => ({ ...prev, newPassword: e.target.value }))}
+                    onChange={(e) => setFormData ? setPasswordData(prev => ({ ...prev, newPassword: e.target.value })) : null}
                     className="w-full bg-navy-light/20 border border-gold/10 focus:border-gold/30 rounded-lg pl-3 pr-10 py-2 text-xs text-snow focus:outline-none"
                     placeholder="At least 8 characters, with letters & numbers"
                     required
@@ -896,6 +896,66 @@ const Profile = () => {
                 <span className="text-sm text-snow-dim font-medium">Fiber</span>
                 <span className="text-md font-extrabold text-snow">{targets.fiber ? `${targets.fiber}g` : '--'}</span>
               </div>
+            </div>
+          </motion.div>
+
+          {/* Glossary / Terms Explanation Card */}
+          <motion.div
+            variants={{
+              hidden: { opacity: 0, scale: 0.9, y: 20 },
+              show: { opacity: 1, scale: 1, y: 0, transition: { type: "spring", stiffness: 120 } }
+            }}
+            className="glass-panel p-6 rounded-2xl border border-gold/15 flex flex-col justify-between min-h-[350px]"
+          >
+            <div>
+              <div className="flex items-center gap-3 mb-5">
+                <div className="p-2 bg-gold/10 text-gold rounded-lg">
+                  <Sparkles className="h-5 w-5" />
+                </div>
+                <h3 className="text-lg font-bold text-snow">Health Glossary</h3>
+              </div>
+
+              <div className="space-y-1">
+                <div className="space-y-1">
+                  <h4 className="text-xs font-extrabold uppercase text-gold tracking-wide">
+                    📏 BMI (Body Mass Index)
+                  </h4>
+                  <p className="text-[11px] text-snow-dim leading-relaxed">
+                    A quick index relating your weight to height to indicate broad health categories (Normal, Overweight, etc.), helping monitor overall body composition.
+                  </p>
+                </div>
+
+                <div className="space-y-1">
+                  <h4 className="text-xs font-extrabold uppercase text-sky-400 tracking-wide">
+                    🔥 BMR (Basal Metabolic Rate)
+                  </h4>
+                  <p className="text-[11px] text-snow-dim leading-relaxed">
+                    The baseline calorie requirement your body needs to survive at complete rest. It fuels vital physiological functions like breathing and blood circulation.
+                  </p>
+                </div>
+
+                <div className="space-y-1">
+                  <h4 className="text-xs font-extrabold uppercase text-emerald-400 tracking-wide">
+                    ⚡ TDEE (Total Daily Energy Expenditure)
+                  </h4>
+                  <p className="text-[11px] text-snow-dim leading-relaxed">
+                    The total energy burned daily (BMR + physical activity level). This serves as your benchmark weight maintenance calorie target.
+                  </p>
+                </div>
+
+                <div className="space-y-1">
+                  <h4 className="text-xs font-extrabold uppercase text-amber-500 tracking-wide">
+                    💪 Protein Target
+                  </h4>
+                  <p className="text-[11px] text-snow-dim leading-relaxed">
+                    The essential macronutrient requirement needed to support lean muscle tissue repair, optimize metabolic function, and accelerate post-exercise recovery.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 pt-3 border-t border-gold/10 text-[10px] text-snow-dim italic">
+              Targets are dynamically updated on changes to weight, height, or goals.
             </div>
           </motion.div>
 

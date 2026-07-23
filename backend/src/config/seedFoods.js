@@ -5756,6 +5756,349 @@ const indianFoods = [
     isSeed: true,
     isSupplement: false,
     preferenceWeight: 4
+  },
+  {
+    "name": "Chapati with Ghee",
+    "category": "Grains",
+    "calories": 104,
+    "protein": 3.1,
+    "carbs": 15.5,
+    "fat": 3.5,
+    "servingSize": 1,
+    "servingUnit": "piece",
+    "dietType": "veg",
+    "isSeed": true,
+    "isHealthy": true,
+    "prepTime": "10 mins",
+    "ingredients": [
+      "Whole wheat flour",
+      "Water",
+      "Ghee"
+    ],
+    "instructions": [
+      "Roll out dough into a flat chapati.",
+      "Cook on a tawa until brown spots appear.",
+      "Spread fresh ghee evenly on top before serving."
+    ],
+    "servings": 1
+  },
+  {
+    "name": "Greek Yogurt (Plain)",
+    "category": "Dairy",
+    "calories": 100,
+    "protein": 10,
+    "carbs": 4,
+    "fat": 4,
+    "servingSize": 100,
+    "servingUnit": "g",
+    "dietType": "veg",
+    "isSeed": true,
+    "isHealthy": true,
+    "prepTime": "0 mins",
+    "ingredients": [
+      "Pasteurized Milk",
+      "Live Active Yogurt Cultures"
+    ],
+    "instructions": [
+      "Serve chilled plain Greek yogurt in a bowl.",
+      "Can be enjoyed directly or topped with nuts or berries."
+    ],
+    "servings": 1
+  },
+  {
+    "name": "Paneer (Raw / Fresh)",
+    "category": "Dairy",
+    "calories": 265,
+    "protein": 18,
+    "carbs": 3.5,
+    "fat": 20.8,
+    "servingSize": 100,
+    "servingUnit": "g",
+    "dietType": "veg",
+    "isSeed": true,
+    "isHealthy": true,
+    "prepTime": "0 mins",
+    "ingredients": [
+      "Full Cream Milk",
+      "Lemon Juice / Vinegar"
+    ],
+    "instructions": [
+      "Cut fresh paneer block into small cubes.",
+      "Eat fresh or toss lightly with chaat masala."
+    ],
+    "servings": 1
+  },
+  {
+    "name": "Sambhar",
+    "category": "Lentils",
+    "calories": 130,
+    "protein": 6.5,
+    "carbs": 20,
+    "fat": 2.5,
+    "servingSize": 200,
+    "servingUnit": "g",
+    "dietType": "vegan",
+    "isSeed": true,
+    "isHealthy": true,
+    "prepTime": "25 mins",
+    "ingredients": [
+      "Toor Dal",
+      "Mixed Vegetables (Drumstick, Pumpkin, Carrot)",
+      "Tamarind",
+      "Sambhar Powder",
+      "Mustard Seeds",
+      "Curry Leaves"
+    ],
+    "instructions": [
+      "Pressure cook toor dal with turmeric until soft.",
+      "Boil vegetables in tamarind water with sambhar powder.",
+      "Mix cooked dal, add temper with mustard seeds and curry leaves."
+    ],
+    "servings": 1
+  },
+  {
+    "name": "Plain Soy Milk",
+    "category": "Beverage",
+    "calories": 80,
+    "protein": 7,
+    "carbs": 4,
+    "fat": 4,
+    "servingSize": 200,
+    "servingUnit": "ml",
+    "dietType": "vegan",
+    "isSeed": true,
+    "isHealthy": true,
+    "prepTime": "0 mins",
+    "ingredients": [
+      "Filtered Water",
+      "Soybeans"
+    ],
+    "instructions": [
+      "Pour chilled or warmed plain soy milk into a glass and serve."
+    ],
+    "servings": 1
+  },
+  {
+    "name": "Tuna Fish",
+    "category": "Seafood",
+    "calories": 132,
+    "protein": 28,
+    "carbs": 0,
+    "fat": 1.3,
+    "servingSize": 100,
+    "servingUnit": "g",
+    "dietType": "non-veg",
+    "isSeed": true,
+    "isHealthy": true,
+    "prepTime": "15 mins",
+    "ingredients": [
+      "Tuna Fish Fillet",
+      "Olive Oil",
+      "Black Pepper",
+      "Lemon Juice",
+      "Salt"
+    ],
+    "instructions": [
+      "Season tuna fillet with salt, black pepper, and lemon juice.",
+      "Pan-sear in olive oil for 2-3 minutes on each side until cooked."
+    ],
+    "servings": 1
+  },
+  {
+    "name": "Buttermilk (Chaach)",
+    "category": "Beverage",
+    "calories": 40,
+    "protein": 2,
+    "carbs": 4.5,
+    "fat": 1.5,
+    "servingSize": 200,
+    "servingUnit": "ml",
+    "dietType": "veg",
+    "isSeed": true,
+    "isHealthy": true,
+    "prepTime": "5 mins",
+    "ingredients": [
+      "Curd (Dahi)",
+      "Water",
+      "Roasted Cumin Powder",
+      "Black Salt",
+      "Mint Leaves"
+    ],
+    "instructions": [
+      "Whisk curd and cold water together thoroughly until smooth.",
+      "Add roasted cumin powder, black salt, and garnished mint leaves."
+    ],
+    "servings": 1
+  },
+  {
+    "name": "Chapati without Ghee",
+    "category": "Grains",
+    "calories": 71,
+    "protein": 3,
+    "carbs": 15,
+    "fat": 0.4,
+    "servingSize": 1,
+    "servingUnit": "piece",
+    "dietType": "vegan",
+    "isSeed": true,
+    "isHealthy": true,
+    "prepTime": "10 mins",
+    "ingredients": [
+      "Whole Wheat Flour",
+      "Water",
+      "Salt"
+    ],
+    "instructions": [
+      "Knead dough and roll out flat chapatis.",
+      "Cook on tawa until puffed and brown spots appear without applying oil or ghee."
+    ],
+    "servings": 1
+  },
+  {
+    "name": "Egg Whites",
+    "category": "Poultry",
+    "calories": 52,
+    "protein": 11,
+    "carbs": 0.7,
+    "fat": 0.2,
+    "servingSize": 100,
+    "servingUnit": "g",
+    "dietType": "eggetarian",
+    "isSeed": true,
+    "isHealthy": true,
+    "prepTime": "8 mins",
+    "ingredients": [
+      "Egg Whites (3-4 eggs)",
+      "Salt",
+      "Black Pepper"
+    ],
+    "instructions": [
+      "Separate egg whites from yolks.",
+      "Boil or scramble in a non-stick pan with salt and black pepper."
+    ],
+    "servings": 1
+  },
+  {
+    "name": "Toned Milk",
+    "category": "Dairy",
+    "calories": 116,
+    "protein": 6.2,
+    "carbs": 9.4,
+    "fat": 6,
+    "servingSize": 200,
+    "servingUnit": "ml",
+    "dietType": "veg",
+    "isSeed": true,
+    "isHealthy": true,
+    "prepTime": "0 mins",
+    "ingredients": [
+      "Toned Pasteurized Cow Milk"
+    ],
+    "instructions": [
+      "Boil milk if raw or serve chilled directly from the package."
+    ],
+    "servings": 1
+  },
+  {
+    "name": "Plain Parantha",
+    "category": "Grains",
+    "calories": 180,
+    "protein": 4.5,
+    "carbs": 26,
+    "fat": 7,
+    "servingSize": 1,
+    "servingUnit": "piece",
+    "dietType": "veg",
+    "isSeed": true,
+    "isHealthy": true,
+    "prepTime": "15 mins",
+    "ingredients": [
+      "Whole Wheat Flour",
+      "Ghee / Oil",
+      "Water",
+      "Salt"
+    ],
+    "instructions": [
+      "Roll out dough, fold into triangles or layers with ghee inside.",
+      "Cook on hot skillet with ghee until golden crisp."
+    ],
+    "servings": 1
+  },
+  {
+    "name": "Masala Roasted Peanuts",
+    "category": "Nuts & Seeds",
+    "calories": 170,
+    "protein": 7.5,
+    "carbs": 6,
+    "fat": 14,
+    "servingSize": 30,
+    "servingUnit": "g",
+    "dietType": "vegan",
+    "isSeed": true,
+    "isHealthy": true,
+    "prepTime": "5 mins",
+    "ingredients": [
+      "Raw Peanuts",
+      "Chaat Masala",
+      "Red Chili Powder",
+      "Salt",
+      "Lemon Juice"
+    ],
+    "instructions": [
+      "Dry roast peanuts in a pan until crunchy.",
+      "Toss with spices and a drop of lemon juice."
+    ],
+    "servings": 1
+  },
+  {
+    "name": "Salmon Fish",
+    "category": "Seafood",
+    "calories": 208,
+    "protein": 20,
+    "carbs": 0,
+    "fat": 13,
+    "servingSize": 100,
+    "servingUnit": "g",
+    "dietType": "non-veg",
+    "isSeed": true,
+    "isHealthy": true,
+    "prepTime": "15 mins",
+    "ingredients": [
+      "Salmon Fillet",
+      "Garlic",
+      "Olive Oil",
+      "Lemon",
+      "Dill / Black Pepper"
+    ],
+    "instructions": [
+      "Marinate salmon with minced garlic, lemon juice, salt, and pepper.",
+      "Pan fry or bake at 200°C for 12-15 minutes until flaky."
+    ],
+    "servings": 1
+  },
+  {
+    "name": "Til Laddoo (Sesame Laddoo)",
+    "category": "Dessert",
+    "calories": 135,
+    "protein": 3,
+    "carbs": 14,
+    "fat": 8,
+    "servingSize": 1,
+    "servingUnit": "piece",
+    "dietType": "vegan",
+    "isSeed": true,
+    "isHealthy": true,
+    "prepTime": "20 mins",
+    "ingredients": [
+      "White Sesame Seeds (Til)",
+      "Jaggery (Gud)",
+      "Cardamom Powder"
+    ],
+    "instructions": [
+      "Dry roast sesame seeds until fragrant.",
+      "Melt jaggery with a spoonful of water, mix roasted til, roll into small laddoos while warm."
+    ],
+    "servings": 1
   }
 ];
 
@@ -5852,7 +6195,12 @@ const ALIASES = [
   ['bottle gourd', 'lauki'],
   ['lady finger', 'okra'],
   ['ladyfinger', 'okra'],
-  ['corn', 'maize']
+  ['corn', 'maize'],
+  ['buttermilk chaach', 'buttermilk'],
+  ['greek yogurt plain', 'greek yogurt'],
+  ['milk toned', 'toned milk'],
+  ['roasted peanuts masala', 'masala roasted peanuts'],
+  ['soy milk plain', 'plain soy milk']
 ];
 
 const getAlphaVariants = (str) => {

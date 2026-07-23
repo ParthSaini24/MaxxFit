@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const User = require('../models/User');
 const jwt = require('jsonwebtoken');
 const { OAuth2Client } = require('google-auth-library');
-const { sendVerificationEmail } = require('../utils/sendEmail');
+const { sendVerificationEmail, sendPasswordResetEmail } = require('../utils/sendEmail');
 const { validatePasswordStrength } = require('../utils/passwordValidation');
 
 const generateToken = (id) => {
@@ -390,6 +390,166 @@ const changePassword = async (req, res, next) => {
   }
 };
 
+// @desc    Request password reset email
+// @route   POST /api/auth/forgot-password
+// @access  Public
+const forgotPassword = async (req, res, next) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({ success: false, error: 'Please provide an email address' });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await User.findOne({ email: normalizedEmail });
+
+    if (!user) {
+      console.log('[Password Reset] Request received for unregistered email:', normalizedEmail);
+      return res.status(404).json({
+        success: false,
+        error: 'No account found with this email address. Please check your spelling or create a new account.',
+        notFound: true
+      });
+    }
+
+    // Handle Google-only users without a password
+    const isGoogleOnly = user.linkedAuthProviders?.length === 1 && user.linkedAuthProviders[0] === 'google' && !user.hasPassword;
+    if (isGoogleOnly) {
+      console.log('[Password Reset] Request rejected for Google-only account:', normalizedEmail);
+      return res.status(400).json({
+        success: false,
+        error: 'Accounts created with Google cannot use password reset. Please sign in with Google, or set a password from your Profile page once logged in.',
+        isGoogleOnly: true
+      });
+    }
+
+    // Generate unhashed 256-bit token
+    const rawToken = crypto.randomBytes(32).toString('hex');
+
+    // Hash token using SHA-256 for database storage
+    const hashedToken = crypto.createHash('sha256').update(rawToken).digest('hex');
+
+    // Overwrite/clear any active token so only the latest request remains valid
+    user.passwordResetToken = hashedToken;
+    user.passwordResetExpires = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+
+    await user.save({ validateBeforeSave: false });
+
+    // Send email with unhashed token
+    try {
+      await sendPasswordResetEmail(user.email, rawToken);
+      console.log('[Password Reset] Password reset email successfully dispatched to:', user.email);
+    } catch (emailErr) {
+      console.error('Failed to send password reset email:', emailErr.message);
+      user.passwordResetToken = undefined;
+      user.passwordResetExpires = undefined;
+      await user.save({ validateBeforeSave: false });
+
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to send password reset email. Please try again later.'
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'If an account with that email exists, a password reset link has been sent.'
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Verify password reset token validity
+// @route   GET /api/auth/verify-reset-token
+// @access  Public
+const verifyResetToken = async (req, res, next) => {
+  try {
+    const { token } = req.query;
+
+    if (!token) {
+      return res.status(400).json({ success: false, error: 'Reset token is required' });
+    }
+
+    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+
+    const user = await User.findOne({
+      passwordResetToken: hashedToken,
+      passwordResetExpires: { $gt: Date.now() }
+    });
+
+    if (!user) {
+      return res.status(400).json({
+        success: false,
+        error: 'Password reset link is invalid or has expired.'
+      });
+    }
+
+    res.status(200).json({ success: true });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Reset password using token
+// @route   POST /api/auth/reset-password
+// @access  Public
+const resetPassword = async (req, res, next) => {
+  try {
+    const { token, password } = req.body;
+
+    if (!token || !password) {
+      return res.status(400).json({ success: false, error: 'Please provide both token and new password' });
+    }
+
+    const pwdError = validatePasswordStrength(password);
+    if (pwdError) {
+      return res.status(400).json({ success: false, error: pwdError });
+    }
+
+    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+
+    const user = await User.findOne({
+      passwordResetToken: hashedToken,
+      passwordResetExpires: { $gt: Date.now() }
+    });
+
+    if (!user) {
+      return res.status(400).json({
+        success: false,
+        error: 'Password reset link is invalid or has expired.'
+      });
+    }
+
+    // Set new password
+    user.password = password;
+    user.hasPassword = true;
+
+    // Ensure 'email' provider is linked
+    if (!user.linkedAuthProviders) {
+      user.linkedAuthProviders = [];
+    }
+    if (!user.linkedAuthProviders.includes('email')) {
+      user.linkedAuthProviders.push('email');
+    }
+    user.linkedAuthProviders = [...new Set(user.linkedAuthProviders)];
+
+    // Clear reset token fields so link cannot be reused
+    user.passwordResetToken = undefined;
+    user.passwordResetExpires = undefined;
+
+    await user.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'Password reset successful. You can now log in with your new password.'
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   registerUser,
   loginUser,
@@ -398,4 +558,8 @@ module.exports = {
   googleAuth,
   setPassword,
   changePassword,
+  forgotPassword,
+  verifyResetToken,
+  resetPassword,
 };
+

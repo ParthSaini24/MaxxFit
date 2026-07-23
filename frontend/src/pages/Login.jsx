@@ -257,9 +257,17 @@ const Login = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim mb-2">
-              Password
-            </label>
+            <div className="flex items-center justify-between mb-2">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim">
+                Password
+              </label>
+              <Link
+                to="/forgot-password"
+                className="text-xs text-gold hover:text-gold-hover font-semibold transition-colors"
+              >
+                Forgot Password?
+              </Link>
+            </div>
             <div className="relative">
               <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-snow-dim pointer-events-none">
                 <Lock className="h-5 w-5" />

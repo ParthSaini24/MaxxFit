@@ -157,24 +157,33 @@ const getDailyLog = async (req, res, next) => {
 
     let log = await DailyLog.findOne({ user: req.user.id, date }).populate('foods.food');
 
-    if (!log) {
-      // Calculate defaults using user's profile
-      const metrics = calculateMetrics(req.user.profile) || {};
-      const targets = metrics.targets || { calories: 2000, protein: 120, carbs: 250, fat: 65, fiber: 25 };
+    // Calculate current live targets matching Dashboard, Profile, and Meal Plan
+    const metrics = calculateMetrics(req.user.profile) || {};
+    const currentTargets = req.user.metrics?.targets || metrics.targets || { calories: 2000, protein: 120, carbs: 250, fat: 65, fiber: 25 };
 
+    if (!log) {
       log = await DailyLog.create({
         user: req.user.id,
         date,
         goals: {
-          calories: targets.calories,
-          protein: targets.protein,
-          carbs: targets.carbs,
-          fat: targets.fat,
-          fiber: targets.fiber
+          calories: currentTargets.calories,
+          protein: currentTargets.protein,
+          carbs: currentTargets.carbs,
+          fat: currentTargets.fat,
+          fiber: currentTargets.fiber
         },
         totals: { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 },
         foods: []
       });
+    } else if (!log.isGoalsOverridden) {
+      log.goals = {
+        calories: currentTargets.calories,
+        protein: currentTargets.protein,
+        carbs: currentTargets.carbs,
+        fat: currentTargets.fat,
+        fiber: currentTargets.fiber
+      };
+      await log.save();
     }
 
     res.status(200).json({ success: true, log });
@@ -195,19 +204,19 @@ const addFoodToLog = async (req, res, next) => {
     }
 
     let log = await DailyLog.findOne({ user: req.user.id, date });
+    const metrics = calculateMetrics(req.user.profile) || {};
+    const currentTargets = req.user.metrics?.targets || metrics.targets || { calories: 2000, protein: 120, carbs: 250, fat: 65, fiber: 25 };
+
     if (!log) {
-      // Initialize if doesn't exist
-      const metrics = calculateMetrics(req.user.profile) || {};
-      const targets = metrics.targets || { calories: 2000, protein: 120, carbs: 250, fat: 65, fiber: 25 };
       log = new DailyLog({
         user: req.user.id,
         date,
         goals: {
-          calories: targets.calories,
-          protein: targets.protein,
-          carbs: targets.carbs,
-          fat: targets.fat,
-          fiber: targets.fiber
+          calories: currentTargets.calories,
+          protein: currentTargets.protein,
+          carbs: currentTargets.carbs,
+          fat: currentTargets.fat,
+          fiber: currentTargets.fiber
         },
         totals: { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 },
         foods: []
@@ -348,6 +357,7 @@ const updateDailyGoals = async (req, res, next) => {
       fat: Number(fat) || log.goals.fat,
       fiber: Number(fiber) || log.goals.fiber
     };
+    log.isGoalsOverridden = true;
 
     await log.save();
 

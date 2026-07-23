@@ -1,4 +1,12 @@
 const mongoose = require('mongoose');
+const dns = require('dns');
+
+// Ensure reliable DNS SRV resolution for MongoDB Atlas on Windows environments
+try {
+  dns.setServers(['8.8.8.8', '1.1.1.1']);
+} catch (dnsErr) {
+  console.warn('[Warning] Unable to override DNS servers:', dnsErr.message);
+}
 
 const connectDB = async () => {
   const remoteUri = process.env.MONGO_URI;

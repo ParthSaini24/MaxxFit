@@ -607,8 +607,16 @@ const logMealToCalorieTracker = async (req, res, next) => {
       });
     }
 
-    // Add items to DailyLog
-    items.forEach(item => {
+    // Prevent duplicate logging: filter out items that are already logged in DailyLog for today
+    const existingFoodIds = new Set((dailyLog.foods || []).map(f => (f.food?._id || f.food || '').toString()));
+    const itemsToLog = items.filter(item => item.food && !existingFoodIds.has(item.food._id.toString()));
+
+    if (itemsToLog.length === 0) {
+      return res.status(400).json({ success: false, error: `${mealType.charAt(0).toUpperCase() + mealType.slice(1)} has already been logged to today's tracker!` });
+    }
+
+    // Add unlogged items to DailyLog
+    itemsToLog.forEach(item => {
       if (!item.food) return;
       dailyLog.foods.push({
         food: item.food._id,

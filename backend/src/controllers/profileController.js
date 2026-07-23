@@ -425,6 +425,22 @@ const updateUserProfile = async (req, res, next) => {
             console.log('[Auto-Regen] Today\'s meal plan successfully updated.');
           }
         }
+
+        // 3. Update today's Calorie Log goals/targets if DailyLog already exists for today
+        const DailyLog = require('../models/DailyLog');
+        const todayStr = new Date().toISOString().split('T')[0];
+        const todayLog = await DailyLog.findOne({ user: user._id, date: todayStr });
+        if (todayLog && metrics && metrics.targets) {
+          todayLog.goals = {
+            calories: metrics.targets.calories,
+            protein: metrics.targets.protein,
+            carbs: metrics.targets.carbs,
+            fat: metrics.targets.fat,
+            fiber: metrics.targets.fiber
+          };
+          await todayLog.save();
+          console.log('[Auto-Regen] Today\'s DailyLog targets updated to new profile values.');
+        }
       } catch (autoRegenError) {
         console.error('[Warning] Failed to auto-regenerate plans during profile update:', autoRegenError);
       }

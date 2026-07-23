@@ -137,12 +137,47 @@ export default function WorkoutPlan() {
     return localDate.toISOString().split('T')[0];
   };
 
-  const isWorkoutLoggedForToday = () => {
+  const WEEK_DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+
+  const getDayIndex = (dayKey) => {
+    if (!dayKey) return 0;
+    return WEEK_DAYS.indexOf(dayKey.toLowerCase());
+  };
+
+  const getCurrentDayIndex = () => {
+    const jsDay = new Date().getDay(); // 0: Sun, 1: Mon, ... 6: Sat
+    return jsDay === 0 ? 6 : jsDay - 1;
+  };
+
+  const getWorkoutStatusForActiveDay = (dayKey) => {
+    if (!dayKey) return { type: 'FUTURE', label: null };
+    const currentIdx = getCurrentDayIndex();
+    const activeIdx = getDayIndex(dayKey);
     const todayStr = getLocalDateString(new Date());
-    return workoutLogs.some(log => {
-      if (!log.date) return false;
-      return getLocalDateString(log.date) === todayStr;
+
+    const matchingLog = (workoutLogs || []).find(log => {
+      if (!log.dayOfWeek) return false;
+      return log.dayOfWeek.toLowerCase() === dayKey.toLowerCase();
     });
+
+    if (matchingLog) {
+      const logDateStr = getLocalDateString(matchingLog.date);
+      if (logDateStr === todayStr) {
+        return { type: 'COMPLETED_TODAY', label: 'Completed Today' };
+      }
+      return { type: 'COMPLETED', label: 'Completed' };
+    }
+
+    if (activeIdx > currentIdx) {
+      // Future day: remove button completely
+      return { type: 'FUTURE', label: null };
+    } else if (activeIdx < currentIdx) {
+      // Previous day: not completed
+      return { type: 'NOT_COMPLETED', label: 'Not Completed' };
+    } else {
+      // Today: can mark as completed
+      return { type: 'CAN_LOG', label: 'Mark Complete' };
+    }
   };
 
   const daysList = [
@@ -576,23 +611,49 @@ export default function WorkoutPlan() {
                             <p className="text-xs text-gold font-semibold tracking-wider mt-0.5">{currentDayData.type}</p>
                           </div>
                           <div className="flex flex-wrap items-center gap-2.5">
-                            {isWorkoutLoggedForToday() ? (
-                              <div className="flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[11px] font-extrabold py-2 px-3.5 rounded-xl shadow-sm shrink-0">
-                                <Check className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                                <span>Completed Today</span>
-                              </div>
-                            ) : (
-                              <button
-                                onClick={() => {
-                                  setLogDate(new Date().toISOString().split('T')[0]);
-                                  setShowCompleteDialog(true);
-                                }}
-                                className="bg-gold hover:bg-gold-hover text-navy text-[11px] font-extrabold py-2 px-3.5 rounded-xl shadow-md transition-all flex items-center gap-1.5 shrink-0"
-                              >
-                                <Check className="h-3.5 w-3.5" />
-                                <span>Mark Complete</span>
-                              </button>
-                            )}
+                            {(() => {
+                              const status = getWorkoutStatusForActiveDay(activeDay);
+                              if (status.type === 'COMPLETED_TODAY') {
+                                return (
+                                  <div className="flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[11px] font-extrabold py-2 px-3.5 rounded-xl shadow-sm shrink-0">
+                                    <Check className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                                    <span>Completed Today</span>
+                                  </div>
+                                );
+                              }
+                              if (status.type === 'COMPLETED') {
+                                return (
+                                  <div className="flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[11px] font-extrabold py-2 px-3.5 rounded-xl shadow-sm shrink-0">
+                                    <Check className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                                    <span>Completed</span>
+                                  </div>
+                                );
+                              }
+                              if (status.type === 'NOT_COMPLETED') {
+                                return (
+                                  <div className="flex items-center gap-1.5 bg-rose-500/10 border border-rose-500/20 text-rose-400 text-[11px] font-extrabold py-2 px-3.5 rounded-xl shadow-sm shrink-0">
+                                    <X className="h-3.5 w-3.5 text-rose-400 shrink-0" />
+                                    <span>Not Completed</span>
+                                  </div>
+                                );
+                              }
+                              if (status.type === 'CAN_LOG') {
+                                return (
+                                  <button
+                                    onClick={() => {
+                                      setLogDate(new Date().toISOString().split('T')[0]);
+                                      setShowCompleteDialog(true);
+                                    }}
+                                    className="bg-gold hover:bg-gold-hover text-navy text-[11px] font-extrabold py-2 px-3.5 rounded-xl shadow-md transition-all flex items-center gap-1.5 shrink-0 cursor-pointer"
+                                  >
+                                    <Check className="h-3.5 w-3.5" />
+                                    <span>Mark Complete</span>
+                                  </button>
+                                );
+                              }
+                              // Future days: return null (no button displayed)
+                              return null;
+                            })()}
                             <button
                               onClick={() => setExercisesCollapsed(!exercisesCollapsed)}
                               className="bg-gold/15 border border-gold/25 hover:bg-gold/25 text-gold px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 flex items-center gap-1.5 transition-all shadow-sm active:scale-95 cursor-pointer"

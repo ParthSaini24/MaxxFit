@@ -12,7 +12,6 @@ import {
   Save,
   ChevronDown,
   ChevronUp,
-  Camera,
   Ruler,
   Sparkles,
   Info,
@@ -45,8 +44,7 @@ export default function ProgressTracking() {
     chest: '',
     biceps: '',
     waist: '',
-    thighs: '',
-    photoUrl: ''
+    thighs: ''
   });
 
   const profile = user?.profile || {};
@@ -96,8 +94,7 @@ export default function ProgressTracking() {
       chest: '',
       biceps: '',
       waist: '',
-      thighs: '',
-      photoUrl: ''
+      thighs: ''
     });
     setEditingId(null);
     setShowForm(false);
@@ -115,8 +112,7 @@ export default function ProgressTracking() {
       chest: log.measurements?.chest || '',
       biceps: log.measurements?.biceps || '',
       waist: log.measurements?.waist || '',
-      thighs: log.measurements?.thighs || '',
-      photoUrl: log.photoUrl || ''
+      thighs: log.measurements?.thighs || ''
     });
 
     // Expand measurements if any measurement is logged
@@ -156,8 +152,7 @@ export default function ProgressTracking() {
         // Preserve historical data if editing
         ...(historicalHips !== undefined ? { hips: historicalHips } : {}),
         ...(historicalArms !== undefined ? { arms: historicalArms } : {})
-      },
-      photoUrl: formData.photoUrl || undefined
+      }
     };
 
     try {
@@ -335,7 +330,7 @@ export default function ProgressTracking() {
             </h3>
 
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[10px] font-bold uppercase tracking-wider text-snow-dim mb-2">Log Date</label>
                   <div className="relative">
@@ -380,21 +375,6 @@ export default function ProgressTracking() {
                       </motion.p>
                     )}
                   </AnimatePresence>
-                </div>
-
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-snow-dim mb-2">Photo URL (Optional)</label>
-                  <div className="relative">
-                    <input
-                      type="url"
-                      name="photoUrl"
-                      placeholder="https://example.com/photo.jpg"
-                      value={formData.photoUrl}
-                      onChange={handleInputChange}
-                      className="w-full glass-input px-4 py-3 rounded-xl text-snow text-xs pl-10"
-                    />
-                    <Camera className="h-4 w-4 text-snow-dim absolute left-3.5 top-3.5" />
-                  </div>
                 </div>
               </div>
 
@@ -726,16 +706,6 @@ export default function ProgressTracking() {
                               </span>
                             ) : (
                               <span className="opacity-45 text-[10px]">—</span>
-                            )}
-                            {log.photoUrl && (
-                              <a
-                                href={log.photoUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="ml-3 text-gold hover:underline text-[10px] font-semibold"
-                              >
-                                View Photo
-                              </a>
                             )}
                           </td>
                           <td className="py-4 text-right">

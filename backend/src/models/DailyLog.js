@@ -21,6 +21,7 @@ const dailyLogSchema = new mongoose.Schema({
     fat: { type: Number, required: true },
     fiber: { type: Number, required: true, default: 25 }
   },
+  isGoalsOverridden: { type: Boolean, default: false },
   totals: {
     calories: { type: Number, default: 0 },
     protein: { type: Number, default: 0 },
