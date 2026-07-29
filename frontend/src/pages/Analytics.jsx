@@ -5,10 +5,12 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ComposedChart
 } from 'recharts';
 import {
-  Calendar, Flame, Droplet, Moon, Dumbbell, TrendingUp,
-  Award, AlertCircle, Info, PieChart, Activity
+  Calendar, Flame, Droplet, Moon, Dumbbell, TrendingUp, TrendingDown,
+  Award, AlertCircle, Info, PieChart, Activity, Trophy, Sparkles
 } from 'lucide-react';
 import api from '../services/api';
+import leagueService from '../services/leagueService';
+import LeagueBadge from '../components/league/LeagueBadge';
 import BrandedLoader from '../components/BrandedLoader';
 
 const Analytics = () => {
@@ -23,13 +25,28 @@ const Analytics = () => {
   });
   const [dateRange, setDateRange] = useState(30); // 7, 30, 90 days
 
+  // League & XP Stats State
+  const [leagueStats, setLeagueStats] = useState(null);
+  const [dailySummaries, setDailySummaries] = useState([]);
+
   useEffect(() => {
     const fetchAnalytics = async () => {
       setLoading(true);
       try {
-        const res = await api.get(`/analytics?days=90`); // Always fetch 90 days, filter locally for speed
+        const [res, statsRes, summariesRes] = await Promise.all([
+          api.get(`/analytics?days=90`),
+          leagueService.getStats(),
+          leagueService.getDailySummaries({ limit: 30 })
+        ]);
+
         if (res.data.success) {
           setData(res.data);
+        }
+        if (statsRes.data.success) {
+          setLeagueStats(statsRes.data);
+        }
+        if (summariesRes.data.success) {
+          setDailySummaries(summariesRes.data.summaries || []);
         }
       } catch (err) {
         console.error('Failed to load analytics data:', err);
@@ -337,10 +354,23 @@ const Analytics = () => {
     }));
   };
 
+  const getXpTrendData = () => {
+    if (!dailySummaries || dailySummaries.length === 0) return [];
+    return [...dailySummaries]
+      .reverse()
+      .map(summary => ({
+        date: formatDateLabel(summary.date),
+        'Earned XP': summary.totalEarnedXP || 0,
+        'Deducted XP': summary.totalDeductedXP || 0,
+        'Net XP': summary.netXPChange || 0
+      }));
+  };
+
   const chartWeightCalories = getWeightVsCaloriesData();
   const chartWorkoutWeight = getWorkoutVsWeightData();
   const chartSleepWorkout = getSleepVsWorkoutData();
   const chartMacroAdherence = getMacroAdherenceData();
+  const chartXpTrend = getXpTrendData();
 
   const totalDataEntries = logs.dailyLogs.length + logs.sleepLogs.length + logs.workoutLogs.length + logs.progressLogs.length;
 
@@ -371,6 +401,92 @@ const Analytics = () => {
           ))}
         </div>
       </div>
+
+      {/* League Progression Analytics Section */}
+      <motion.div
+        initial={{ opacity: 0, y: 15 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="space-y-6"
+      >
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+              <Trophy size={20} />
+            </div>
+            <div>
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white">League Progression Analytics</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">XP velocity, earnings vs deductions, and rank milestones</p>
+            </div>
+          </div>
+        </div>
+
+        {/* 4 Stat Cards */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 backdrop-blur-xl shadow-sm">
+            <span className="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold block">Total Season XP</span>
+            <h4 className="text-xl font-black text-amber-600 dark:text-amber-400 mt-1">{leagueStats?.seasonXP || 0} XP</h4>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">Peak: {leagueStats?.highestXP || 0} XP</span>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 backdrop-blur-xl shadow-sm">
+            <span className="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold block">Total Rewards</span>
+            <h4 className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-1">+{leagueStats?.totalXPEarned || 0} XP</h4>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">{leagueStats?.totalRewards || 0} award events</span>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 backdrop-blur-xl shadow-sm">
+            <span className="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold block">Total Deductions</span>
+            <h4 className="text-xl font-black text-red-600 dark:text-red-400 mt-1">-{leagueStats?.totalXPLost || 0} XP</h4>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">{leagueStats?.totalDeductions || 0} deduction events</span>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 backdrop-blur-xl shadow-sm">
+            <span className="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold block">Avg Daily XP</span>
+            <h4 className="text-xl font-black text-purple-600 dark:text-purple-400 mt-1">{leagueStats?.averageDailyXP || 0} XP/day</h4>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">{leagueStats?.leaguePromotions || 0} promotions</span>
+          </div>
+        </div>
+
+        {/* Daily XP Trend Chart (Recharts) */}
+        {chartXpTrend.length > 0 && (
+          <div className="p-6 rounded-3xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 backdrop-blur-xl shadow-md dark:shadow-xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+              <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Sparkles size={16} className="text-amber-500 dark:text-amber-400" />
+                <span>Daily XP Earnings & Net Velocity</span>
+              </h4>
+              <span className="text-xs text-slate-500 dark:text-slate-400">Last 30 Midnight Cycles</span>
+            </div>
+
+            <div className="h-64 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={chartXpTrend} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="earnedGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#10B981" stopOpacity={0.4} />
+                      <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
+                    </linearGradient>
+                    <linearGradient id="netGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#FBBF24" stopOpacity={0.4} />
+                      <stop offset="95%" stopColor="#FBBF24" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
+                  <XAxis dataKey="date" stroke="#64748B" fontSize={11} />
+                  <YAxis stroke="#64748B" fontSize={11} />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: '#0F172A', borderColor: '#334155', borderRadius: '12px', fontSize: '12px' }}
+                  />
+                  <Legend wrapperStyle={{ fontSize: '12px' }} />
+                  <Area type="monotone" dataKey="Earned XP" stroke="#10B981" fillOpacity={1} fill="url(#earnedGradient)" strokeWidth={2} />
+                  <Area type="monotone" dataKey="Net XP" stroke="#FBBF24" fillOpacity={1} fill="url(#netGradient)" strokeWidth={2} />
+                  <Line type="monotone" dataKey="Deducted XP" stroke="#EF4444" strokeWidth={1.5} dot={false} />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        )}
+      </motion.div>
 
       {loading ? (
         <div className="flex h-96 items-center justify-center">
@@ -584,6 +700,52 @@ const Analytics = () => {
               )}
             </div>
 
+            {/* Personal Best Records Summary Card */}
+            <motion.div
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="p-6 rounded-3xl bg-slate-900/70 border border-slate-800 backdrop-blur-xl shadow-xl space-y-4 mt-6"
+            >
+              <div className="flex items-center gap-2.5">
+                <div className="p-2.5 rounded-2xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                  <Trophy size={20} />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-white">Personal Best Records</h3>
+                  <p className="text-xs text-slate-400">All-time fitness, hydration, streak, and XP milestones</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800/80">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">Longest Streak</span>
+                  <h4 className="text-xl font-black text-amber-400 mt-1">{data.workoutStreak || leagueStats?.highestStreak || 0} Days</h4>
+                  <span className="text-[10px] text-slate-500">Unstoppable consistency</span>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800/80">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">Highest XP Earned</span>
+                  <h4 className="text-xl font-black text-emerald-400 mt-1">{leagueStats?.highestXP || 0} XP</h4>
+                  <span className="text-[10px] text-slate-500">Peak season record</span>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800/80">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">Max Single-Day Water</span>
+                  <h4 className="text-xl font-black text-blue-400 mt-1">
+                    {Math.max(...(data.waterLogs?.map(l => l.amount) || [0]), 3000)} ml
+                  </h4>
+                  <span className="text-[10px] text-slate-500">Peak hydration record</span>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800/80">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">Max Sleep Logged</span>
+                  <h4 className="text-xl font-black text-purple-400 mt-1">
+                    {Math.max(...(data.sleepLogs?.map(l => l.hoursSlept) || [0]), 8)} Hours
+                  </h4>
+                  <span className="text-[10px] text-slate-500">Optimal recovery record</span>
+                </div>
+              </div>
+            </motion.div>
           </div>
         </motion.div>
       )}

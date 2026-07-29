@@ -31,7 +31,12 @@ app.use('/api/analytics', require('./routes/analyticsRoutes'));
 app.use('/api/challenges', require('./routes/challengeRoutes'));
 app.use('/api/fitness-twin', require('./routes/fitnessTwinRoutes'));
 app.use('/api/dashboard', require('./routes/dashboardRoutes'));
+app.use('/api/league', require('./routes/leagueRoutes'));
 app.use('/api', require('./routes/calorieRoutes'));
+
+// Scheduler initialization
+const { startScheduler } = require('./services/scheduler');
+startScheduler().catch(err => console.error('[Scheduler Init Error]', err));
 
 // Root Endpoint for verification
 app.get('/api/health', (req, res) => {

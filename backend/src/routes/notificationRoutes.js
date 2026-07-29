@@ -3,7 +3,8 @@ const router = express.Router();
 const {
   getNotifications,
   markAsRead,
-  markAllAsRead
+  markAllAsRead,
+  deleteNotification
 } = require('../controllers/notificationController');
 const { protect } = require('../middleware/auth');
 
@@ -15,5 +16,8 @@ router.route('/read-all')
 
 router.route('/:id/read')
   .put(protect, markAsRead);
+
+router.route('/:id')
+  .delete(protect, deleteNotification);
 
 module.exports = router;

@@ -20,20 +20,216 @@ import {
   BarChart3,
   Award,
   Brain,
-  Lock
+  Lock,
+  Trash2,
+  CheckCheck,
+  MousePointer,
+  Pin
 } from 'lucide-react';
 import api from '../services/api';
 import VoiceAssistant from './VoiceAssistant';
 import { useTheme } from '../context/ThemeContext';
 
 const AppLayout = ({ children }) => {
-  const { user, logout } = useAuth();
+  const { user, logout, updateProfileState } = useAuth();
   const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [isExpanded, setIsExpanded] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [showNotifDropdown, setShowNotifDropdown] = useState(false);
+
+  // Synchronously initialize sidebarPinned from localStorage to prevent UI flickering on page load
+  const [sidebarPinned, setSidebarPinned] = useState(() => {
+    const saved = localStorage.getItem('maxxfit_sidebar_pinned');
+    if (saved !== null) {
+      return saved === 'true';
+    }
+    return user?.sidebarPinned ?? false;
+  });
+
+  const [isHovered, setIsHovered] = useState(false);
+
+  // Synchronously initialize sidebarWidth from localStorage (default 280, min 80, max 420)
+  const [sidebarWidth, setSidebarWidth] = useState(() => {
+    const saved = localStorage.getItem('maxxfit_sidebar_width');
+    const num = Number(saved);
+    if (!isNaN(num) && num >= 80 && num <= 420) {
+      return num;
+    }
+    return user?.sidebarWidth || 280;
+  });
+
+  const [isDragging, setIsDragging] = useState(false);
+
+  // Derived state: expanded when mouse is hovered (or when pinned with width > 130px)
+  const isExpanded = sidebarPinned ? sidebarWidth > 130 : isHovered;
+
+  // Synchronize state when backend user profile loads
+  useEffect(() => {
+    if (user && user.sidebarPinned !== undefined) {
+      if (localStorage.getItem('maxxfit_sidebar_pinned') === null) {
+        setSidebarPinned(user.sidebarPinned);
+        localStorage.setItem('maxxfit_sidebar_pinned', String(user.sidebarPinned));
+      }
+    }
+    if (user && user.sidebarWidth) {
+      if (!localStorage.getItem('maxxfit_sidebar_width')) {
+        setSidebarWidth(user.sidebarWidth);
+        localStorage.setItem('maxxfit_sidebar_width', String(user.sidebarWidth));
+      }
+    }
+  }, [user]);
+
+  // Listen for storage events for instant cross-tab synchronization
+  useEffect(() => {
+    const handleStorageChange = (e) => {
+      if (e.key === 'maxxfit_sidebar_pinned' && e.newValue !== null) {
+        setSidebarPinned(e.newValue === 'true');
+      }
+      if (e.key === 'maxxfit_sidebar_width' && e.newValue) {
+        const val = Number(e.newValue);
+        if (!isNaN(val) && val >= 80 && val <= 420) {
+          setSidebarWidth(val);
+        }
+      }
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, []);
+
+  // Optimistic preference update handler for single pin toggle
+  const handleTogglePin = async (e) => {
+    if (e) e.stopPropagation();
+    const nextPinned = !sidebarPinned;
+    const prevPinned = sidebarPinned;
+
+    // Optimistically update React state & localStorage
+    setSidebarPinned(nextPinned);
+    localStorage.setItem('maxxfit_sidebar_pinned', String(nextPinned));
+
+    if (updateProfileState && user) {
+      updateProfileState({
+        ...user,
+        sidebarPinned: nextPinned,
+      });
+    }
+
+    // Trigger cross-tab storage notification
+    window.dispatchEvent(new Event('storage'));
+
+    try {
+      await api.put('/profile', { sidebarPinned: nextPinned });
+    } catch (err) {
+      console.error('Failed to persist sidebarPinned to backend:', err);
+      // Rollback on network failure
+      setSidebarPinned(prevPinned);
+      localStorage.setItem('maxxfit_sidebar_pinned', String(prevPinned));
+      if (updateProfileState && user) {
+        updateProfileState({
+          ...user,
+          sidebarPinned: prevPinned,
+        });
+      }
+    }
+  };
+
+  // Helper for saving custom sidebar width to local state, storage, and backend
+  const saveSidebarWidth = async (newWidth) => {
+    const clamped = Math.max(80, Math.min(420, newWidth));
+    setSidebarWidth(clamped);
+    localStorage.setItem('maxxfit_sidebar_width', String(clamped));
+
+    if (updateProfileState && user) {
+      updateProfileState({
+        ...user,
+        sidebarWidth: clamped,
+      });
+    }
+
+    window.dispatchEvent(new Event('storage'));
+
+    try {
+      await api.put('/profile', { sidebarWidth: clamped });
+    } catch (err) {
+      console.error('Failed to persist sidebarWidth to backend:', err);
+    }
+  };
+
+  // Mouse drag handler for 60 FPS smooth sidebar resizing down to 80px (logos only)
+  const handleMouseDownResize = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(true);
+
+    document.body.style.userSelect = 'none';
+    document.body.style.cursor = 'col-resize';
+
+    let animationFrameId = null;
+
+    const handleMouseMove = (moveEvent) => {
+      if (animationFrameId) cancelAnimationFrame(animationFrameId);
+
+      animationFrameId = requestAnimationFrame(() => {
+        const newWidth = Math.max(80, Math.min(420, moveEvent.clientX));
+        setSidebarWidth(newWidth);
+        localStorage.setItem('maxxfit_sidebar_width', String(newWidth));
+        window.dispatchEvent(new Event('storage'));
+      });
+    };
+
+    const handleMouseUp = (upEvent) => {
+      if (animationFrameId) cancelAnimationFrame(animationFrameId);
+      setIsDragging(false);
+      document.body.style.userSelect = '';
+      document.body.style.cursor = '';
+
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+
+      const finalWidth = Math.max(80, Math.min(420, upEvent.clientX));
+      saveSidebarWidth(finalWidth);
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+  };
+
+  // Double-click reset to default width (280px)
+  const handleDoubleClickReset = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const defaultWidth = 280;
+    saveSidebarWidth(defaultWidth);
+  };
+
+  // Keyboard accessibility handler for resize handle (Left, Right, Home, End)
+  const handleResizeKeyDown = (e) => {
+    let delta = 0;
+    if (e.key === 'ArrowLeft') delta = -10;
+    else if (e.key === 'ArrowRight') delta = 10;
+    else if (e.key === 'Home') {
+      e.preventDefault();
+      saveSidebarWidth(80);
+      return;
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      saveSidebarWidth(420);
+      return;
+    } else {
+      return;
+    }
+    e.preventDefault();
+    saveSidebarWidth(sidebarWidth + delta);
+  };
+
+  const handleMouseEnter = () => {
+    setIsHovered(true);
+  };
+
+  const handleMouseLeave = () => {
+    setIsHovered(false);
+  };
 
   const fetchNotifications = async () => {
     try {
@@ -101,7 +297,33 @@ const AppLayout = ({ children }) => {
     }
   };
 
-  const unreadCount = notifications.filter(n => !n.read).length;
+  const handleDeleteNotification = async (id, e) => {
+    if (e) e.stopPropagation();
+    try {
+      await api.delete(`/notifications/${id}`);
+      setNotifications(prev => prev.filter(n => n._id !== id));
+    } catch (err) {
+      console.error('Failed to delete notification:', err);
+    }
+  };
+
+  const formatRelativeTime = (timestamp) => {
+    if (!timestamp) return '';
+    const now = new Date();
+    const date = new Date(timestamp);
+    const diffMs = now - date;
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMins / 60);
+    const diffDays = Math.floor(diffHours / 24);
+
+    if (diffMins < 1) return 'Just now';
+    if (diffMins < 60) return `${diffMins}m ago`;
+    if (diffHours < 24) return `${diffHours}h ago`;
+    if (diffDays === 1) return 'Yesterday';
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  };
+
+  const unreadCount = Array.isArray(notifications) ? notifications.filter(n => n && !n.read).length : 0;
 
   const navItems = [
     { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
@@ -113,8 +335,8 @@ const AppLayout = ({ children }) => {
     { name: 'Water Intake', path: '/water', icon: Droplet },
     { name: 'Sleep Tracker', path: '/sleep', icon: Moon },
     { name: 'Progress Tracker', path: '/progress', icon: TrendingUp },
-    { name: 'AI Coach', path: '/coach', icon: Sparkles },
-    { name: 'Fitness Twin', path: '/twin', icon: Brain },
+    { name: 'AI Coach', path: '/ai-coach', icon: Sparkles },
+    { name: 'Fitness Twin', path: '/fitness-twin', icon: Brain },
     { name: 'Profile', path: '/profile', icon: User },
   ];
 
@@ -132,33 +354,104 @@ const AppLayout = ({ children }) => {
     <div className="min-h-screen bg-navy text-snow flex flex-col md:flex-row relative">
       {/* Sidebar - Desktop */}
       <motion.aside
-        animate={{ width: isExpanded ? 240 : 80 }}
-        transition={{ type: 'spring', stiffness: 220, damping: 26 }}
-        onMouseEnter={() => setIsExpanded(true)}
-        onMouseLeave={() => setIsExpanded(false)}
-        onClick={() => setIsExpanded(prev => !prev)}
-        className="hidden md:flex flex-col bg-navy-light/35 border-r border-gold/10 shrink-0 sticky top-0 h-screen p-4 justify-between z-20 backdrop-blur-md overflow-hidden select-none cursor-pointer"
+        animate={{ width: isExpanded ? (sidebarPinned ? sidebarWidth : 280) : 80 }}
+        transition={isDragging ? { duration: 0 } : { type: 'spring', stiffness: 220, damping: 26 }}
+        onMouseEnter={!sidebarPinned ? handleMouseEnter : undefined}
+        onMouseLeave={!sidebarPinned ? handleMouseLeave : undefined}
+        className="hidden md:flex flex-col bg-navy-light/35 border-r border-gold/10 shrink-0 sticky top-0 h-screen p-4 justify-between z-20 backdrop-blur-md overflow-hidden select-none relative"
       >
-        <div className="flex flex-col flex-1 min-h-0 space-y-6">
-          {/* Logo */}
-          <div className={`flex items-center gap-3 shrink-0 ${!isExpanded ? 'justify-center' : ''}`} onClick={(e) => e.stopPropagation()}>
-            <div className="p-2 bg-gold/10 text-gold rounded-xl border border-gold/25 shrink-0">
-              <Dumbbell className="h-6 w-6" />
+        <div className="flex flex-col flex-1 min-h-0 space-y-4">
+          {/* Logo Header */}
+          <div className={`flex items-center justify-between shrink-0 ${!isExpanded ? 'justify-center' : ''}`} onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-gold/10 text-gold rounded-xl border border-gold/25 shrink-0">
+                <Dumbbell className="h-6 w-6" />
+              </div>
+              {isExpanded && (
+                <motion.div
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  className="whitespace-nowrap"
+                >
+                  <h1 className="text-lg font-black text-snow tracking-wide">
+                    Maxx<span className="text-gold">Fit</span>
+                  </h1>
+                  <p className="text-[9px] text-snow-dim tracking-wider font-semibold uppercase -mt-0.5">
+                    Train Smarter
+                  </p>
+                </motion.div>
+              )}
             </div>
-            {isExpanded && (
-              <motion.div
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                className="whitespace-nowrap"
-              >
-                <h1 className="text-lg font-black text-snow tracking-wide">
-                  Maxx<span className="text-gold">Fit</span>
-                </h1>
-                <p className="text-[9px] text-snow-dim tracking-wider font-semibold uppercase -mt-0.5">
-                  Train Smarter
-                </p>
-              </motion.div>
-            )}
+          </div>
+
+          {/* Single Animated Toggle Switch: 📌 Pin Sidebar */}
+          <div
+            className={`shrink-0 bg-navy-light/40 border border-gold/10 rounded-xl p-1.5 transition-all ${!isExpanded ? 'flex flex-col items-center justify-center p-1' : ''}`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              role="switch"
+              aria-checked={sidebarPinned}
+              aria-label="Pin Sidebar"
+              tabIndex={0}
+              onClick={handleTogglePin}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleTogglePin(e);
+                }
+              }}
+              className={`group flex items-center ${isExpanded ? 'justify-between' : 'justify-center'} gap-2 w-full p-1.5 rounded-lg bg-navy-card/80 border border-gold/15 hover:border-gold/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold cursor-pointer transition-all duration-300 select-none`}
+              title={sidebarPinned ? "Unpin Sidebar (Enable Hover Mode)" : "Pin Sidebar (Keep Expanded)"}
+            >
+              {isExpanded ? (
+                <>
+                  {/* Constant Label: 📌 Pin Sidebar */}
+                  <div className="flex items-center gap-2 text-xs font-bold text-snow group-hover:text-gold transition-colors">
+                    <Pin className={`h-4 w-4 transition-transform duration-300 ${sidebarPinned ? 'text-gold rotate-45 scale-110' : 'text-snow-dim'}`} />
+                    <span className="tracking-wide">Pin Sidebar</span>
+                  </div>
+
+                  {/* Single Toggle Switch Outer Track & Inner Thumb */}
+                  <motion.div
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    className={`w-11 h-6 rounded-full p-0.5 transition-all duration-300 relative flex items-center shrink-0 ${
+                      sidebarPinned
+                        ? 'bg-gold shadow-md shadow-gold/25'
+                        : 'bg-navy-dark/90 border border-gold/20'
+                    }`}
+                  >
+                    <motion.div
+                      layout
+                      transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+                      className={`w-5 h-5 rounded-full shadow-md transition-colors ${
+                        sidebarPinned ? 'bg-navy' : 'bg-snow-dim'
+                      }`}
+                      style={{
+                        marginLeft: sidebarPinned ? 'calc(100% - 20px)' : '0px'
+                      }}
+                    />
+                  </motion.div>
+                </>
+              ) : (
+                /* Collapsed View Mini Pin Switch Icon */
+                <motion.div
+                  whileHover={{ scale: 1.1 }}
+                  whileTap={{ scale: 0.9 }}
+                  className={`p-1.5 rounded-lg transition-all duration-300 shadow-sm flex flex-col items-center justify-center ${
+                    sidebarPinned
+                      ? 'bg-gold text-navy font-bold shadow-gold/25'
+                      : 'bg-gold/15 text-gold border border-gold/25 hover:bg-gold/25'
+                  }`}
+                >
+                  <Pin className={`h-4 w-4 transition-transform ${sidebarPinned ? 'rotate-45' : ''}`} />
+                  <span className="text-[8px] font-black tracking-tighter uppercase mt-0.5">
+                    {sidebarPinned ? 'Pinned' : 'Pin'}
+                  </span>
+                </motion.div>
+              )}
+            </div>
           </div>
 
           {/* Nav Links - independently scrollable middle */}
@@ -234,6 +527,28 @@ const AppLayout = ({ children }) => {
             {isExpanded && <span className="text-xs">Logout</span>}
           </button>
         </div>
+
+        {/* Draggable Resize Handle (Pinned Mode Only) */}
+        {sidebarPinned && (
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-valuemin={80}
+            aria-valuemax={420}
+            aria-valuenow={sidebarWidth}
+            aria-label="Resize Sidebar Width"
+            tabIndex={0}
+            onMouseDown={handleMouseDownResize}
+            onDoubleClick={handleDoubleClickReset}
+            onKeyDown={handleResizeKeyDown}
+            className={`absolute right-0 top-0 bottom-0 w-2.5 cursor-col-resize z-30 group flex items-center justify-center transition-colors ${
+              isDragging ? 'bg-gold/60 shadow-lg shadow-gold/30' : 'hover:bg-gold/30 border-r border-gold/15'
+            }`}
+            title="Drag to resize, double-click to reset (280px)"
+          >
+            <div className={`w-0.5 h-10 rounded-full transition-colors ${isDragging ? 'bg-navy font-bold' : 'bg-gold/40 group-hover:bg-gold'}`} />
+          </div>
+        )}
       </motion.aside>
 
       <div className="flex-1 flex flex-col min-w-0 md:h-screen md:overflow-hidden">
@@ -329,28 +644,35 @@ const AppLayout = ({ children }) => {
                           notifications.map((notif) => (
                             <div
                               key={notif._id}
-                              className={`pt-2.5 first:pt-0 flex items-start justify-between gap-3 group ${!notif.read ? 'text-snow' : 'text-snow-dim'}`}
+                              className={`pt-2.5 first:pt-0 flex items-start justify-between gap-2.5 group ${!notif.read ? 'text-snow' : 'text-snow-dim opacity-85'}`}
                             >
-                              <div className="space-y-0.5">
-                                <p className={`text-[10px] leading-relaxed ${!notif.read ? 'font-bold' : 'font-medium'}`}>
+                              <div className="space-y-0.5 flex-1 min-w-0">
+                                <p className={`text-[11px] leading-relaxed ${!notif.read ? 'font-bold text-snow' : 'font-medium text-snow-dim'}`}>
                                   {notif.message}
                                 </p>
-                                <span className="text-[8px] text-snow-dim block">
-                                  {new Date(notif.timestamp).toLocaleTimeString('en-US', {
-                                    hour: 'numeric',
-                                    minute: '2-digit',
-                                    hour12: true
-                                  })}
+                                <span className="text-[9px] text-amber-600 dark:text-amber-400/90 font-semibold block">
+                                  {formatRelativeTime(notif.timestamp)}
                                 </span>
                               </div>
-                              {!notif.read && (
+
+                              <div className="flex items-center gap-1 shrink-0 self-center">
+                                {!notif.read && (
+                                  <button
+                                    onClick={() => handleMarkAsRead(notif._id)}
+                                    className="p-1 rounded bg-gold/15 text-gold hover:bg-gold hover:text-navy text-[9px] font-bold transition-all cursor-pointer"
+                                    title="Mark as read"
+                                  >
+                                    <CheckCheck size={13} />
+                                  </button>
+                                )}
                                 <button
-                                  onClick={() => handleMarkAsRead(notif._id)}
-                                  className="text-[8px] bg-gold/15 text-gold hover:bg-gold hover:text-navy font-bold px-1.5 py-0.5 rounded transition-all shrink-0 self-center"
+                                  onClick={(e) => handleDeleteNotification(notif._id, e)}
+                                  className="p-1 rounded hover:bg-red-500/20 text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition-colors cursor-pointer"
+                                  title="Delete notification"
                                 >
-                                  Read
+                                  <Trash2 size={13} />
                                 </button>
-                              )}
+                              </div>
                             </div>
                           ))
                         )}

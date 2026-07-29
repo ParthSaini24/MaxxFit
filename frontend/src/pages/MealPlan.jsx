@@ -32,7 +32,7 @@ function FoodImage({ src, alt, category }) {
     return (
       <div className="w-full h-44 bg-gradient-to-br from-navy-light/90 via-navy to-navy-light/70 flex flex-col items-center justify-center relative overflow-hidden group-hover:border-gold/30 transition-colors">
         {/* Subtle decorative background pattern */}
-        <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#d4af37_1px,transparent_1px)] [background-size:12px_12px]" />
+        <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#fbbf24_1px,transparent_1px)] [background-size:12px_12px]" />
         <div className="relative z-10 p-3.5 rounded-full bg-navy/80 border border-gold/25 shadow-inner flex items-center justify-center text-gold">
           <UtensilsCrossed className="w-8 h-8 opacity-85" />
         </div>

@@ -8,12 +8,12 @@
   --color-navy-card: 30 45 74;
   --color-snow: 248 249 250;
   --color-snow-dim: 168 178 209;
-  --border-color: rgba(191, 161, 129, 0.1);
+  --border-color: rgba(251, 191, 36, 0.15);
   --glass-panel-bg: rgba(30, 45, 74, 0.4);
   --glass-input-bg: rgba(10, 24, 40, 0.6);
-  --color-accent: 191 161 129;
-  --color-accent-hover: 169 143 112;
-  --color-accent-light: 230 220 210;
+  --color-accent: 251 191 36;
+  --color-accent-hover: 245 158 11;
+  --color-accent-light: 253 230 138;
 }
 
 [data-theme='light'] {
@@ -25,9 +25,9 @@
   --border-color: #E5E7EB;
   --glass-panel-bg: #FFFFFF;
   --glass-input-bg: #FFFFFF;
-  --color-accent: 191 161 129;
-  --color-accent-hover: 169 143 112;
-  --color-accent-light: 230 220 210;
+  --color-accent: 251 191 36;
+  --color-accent-hover: 245 158 11;
+  --color-accent-light: 253 230 138;
 }
 
 @layer base {

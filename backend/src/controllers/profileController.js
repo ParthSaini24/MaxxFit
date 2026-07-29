@@ -232,6 +232,8 @@ const getUserProfile = async (req, res, next) => {
         _id: user._id,
         email: user.email,
         isOnboarded: user.isOnboarded,
+        sidebarPinned: user.sidebarPinned || false,
+        sidebarWidth: user.sidebarWidth || 280,
         hasPassword: user.hasPassword !== false,
         linkedAuthProviders: user.linkedAuthProviders && user.linkedAuthProviders.length > 0 
           ? user.linkedAuthProviders 
@@ -250,7 +252,7 @@ const getUserProfile = async (req, res, next) => {
 // @access  Private
 const updateUserProfile = async (req, res, next) => {
   try {
-    const { name, age, gender, height, weight, activityLevel, fitnessGoal, dietPreference, experienceLevel, includeSupplements, medicalConditions, restDaysCount, preferredRestDays } = req.body;
+    const { name, age, gender, height, weight, activityLevel, fitnessGoal, dietPreference, experienceLevel, includeSupplements, medicalConditions, restDaysCount, preferredRestDays, sidebarPinned, sidebarWidth } = req.body;
 
     const user = await User.findById(req.user.id);
     if (!user) {
@@ -334,6 +336,17 @@ const updateUserProfile = async (req, res, next) => {
 
     if (medicalConditions !== undefined) {
       user.profile.medicalConditions = medicalConditions;
+    }
+
+    if (sidebarPinned !== undefined) {
+      user.sidebarPinned = Boolean(sidebarPinned);
+    }
+
+    if (sidebarWidth !== undefined) {
+      const numWidth = Number(sidebarWidth);
+      if (!isNaN(numWidth) && numWidth >= 80 && numWidth <= 420) {
+        user.sidebarWidth = numWidth;
+      }
     }
 
     // If all required onboarding fields are filled, mark as onboarded
@@ -471,6 +484,8 @@ const updateUserProfile = async (req, res, next) => {
         _id: user._id,
         email: user.email,
         isOnboarded: user.isOnboarded,
+        sidebarPinned: user.sidebarPinned || false,
+        sidebarWidth: user.sidebarWidth || 280,
         hasPassword: user.hasPassword !== false,
         linkedAuthProviders: user.linkedAuthProviders && user.linkedAuthProviders.length > 0 
           ? user.linkedAuthProviders 

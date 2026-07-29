@@ -223,9 +223,36 @@ const markAllAsRead = async (req, res, next) => {
   }
 };
 
+// @desc    Delete a notification
+// @route   DELETE /api/notifications/:id
+// @access  Private
+const deleteNotification = async (req, res, next) => {
+  try {
+    const notif = await Notification.findById(req.params.id);
+
+    if (!notif) {
+      return res.status(404).json({ success: false, error: 'Notification not found' });
+    }
+
+    if (notif.user.toString() !== req.user.id) {
+      return res.status(401).json({ success: false, error: 'Not authorized' });
+    }
+
+    await Notification.deleteOne({ _id: req.params.id });
+
+    res.status(200).json({
+      success: true,
+      message: 'Notification deleted'
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   getNotifications,
   markAsRead,
   markAllAsRead,
+  deleteNotification,
   generateNotifications // Exported for testing purposes
 };

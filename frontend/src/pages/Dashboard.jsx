@@ -28,9 +28,21 @@ import {
   Moon,
   Utensils,
   BarChart3,
-  X
+  X,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 import api, { dashboardAPI } from '../services/api';
+import leagueService from '../services/leagueService';
+import LeagueHeroCard from '../components/league/LeagueHeroCard';
+import LeagueTimeline from '../components/league/LeagueTimeline';
+import LeagueHistory from '../components/league/LeagueHistory';
+import PromotionModal from '../components/league/PromotionModal';
+import { DemotionBanner } from '../components/league/NotificationComponents';
+import LeagueWelcomeModal from '../components/league/LeagueWelcomeModal';
+import LeagueRoadmap from '../components/league/LeagueRoadmap';
+import { LeagueHeroSkeleton } from '../components/league/LeagueSkeleton';
+import LeagueErrorState from '../components/league/LeagueErrorState';
 
 const BACKGROUND_IMAGES = [
   'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=1200&q=70',
@@ -101,7 +113,7 @@ const floatGlowStyle = `
   }
 `;
 
-const CircularProgressRing = ({ value, max, size = 80, strokeWidth = 8, color = "#D4AF37", label, sublabel, icon: Icon }) => {
+const CircularProgressRing = ({ value, max, size = 80, strokeWidth = 8, color = "#FBBF24", label, sublabel, icon: Icon }) => {
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const percentage = Math.min(100, Math.max(0, max > 0 ? (value / max) * 100 : 0));
@@ -115,7 +127,7 @@ const CircularProgressRing = ({ value, max, size = 80, strokeWidth = 8, color = 
             cx={size / 2}
             cy={size / 2}
             r={radius}
-            stroke="rgba(212, 175, 55, 0.1)"
+            stroke="rgba(251, 191, 36, 0.1)"
             strokeWidth={strokeWidth}
             fill="transparent"
           />
@@ -144,6 +156,33 @@ const CircularProgressRing = ({ value, max, size = 80, strokeWidth = 8, color = 
     </div>
   );
 };
+
+// Performance-optimized Background Image Rotator (isolated re-renders)
+const HeroBackgroundRotator = React.memo(() => {
+  const [currentBgIndex, setCurrentBgIndex] = useState(0);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setCurrentBgIndex(prev => (prev + 1) % BACKGROUND_IMAGES.length);
+    }, 9000);
+    return () => clearInterval(interval);
+  }, []);
+
+  return (
+    <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden">
+      {BACKGROUND_IMAGES.map((imgUrl, idx) => (
+        <motion.div
+          key={imgUrl}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: idx === currentBgIndex ? 0.35 : 0 }}
+          transition={{ duration: 1.2, ease: "easeInOut" }}
+          className="absolute inset-0 bg-cover bg-center"
+          style={{ backgroundImage: `url(${imgUrl})` }}
+        />
+      ))}
+    </div>
+  );
+});
 
 const Dashboard = () => {
   const { user } = useAuth();
@@ -215,14 +254,6 @@ const Dashboard = () => {
     img.src = BACKGROUND_IMAGES[0];
   }, [timeInfo]);
 
-  // Rotate Background Images
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setCurrentBgIndex(prev => (prev + 1) % BACKGROUND_IMAGES.length);
-    }, 9000);
-    return () => clearInterval(interval);
-  }, []);
-
   // Fetch Real-time Dashboard Summary from Backend
   const loadDashboardSummary = useCallback(async (isInitial = false) => {
     try {
@@ -238,9 +269,80 @@ const Dashboard = () => {
     }
   }, []);
 
+  // League & XP System States (Batched to prevent cascade re-renders)
+  const [leagueData, setLeagueData] = useState({
+    status: null,
+    progress: null,
+    season: null,
+    transactions: [],
+    events: [],
+    history: [],
+    loading: true,
+    error: null
+  });
+
+  const [showRoadmapModal, setShowRoadmapModal] = useState(false);
+  const [showWelcomeModal, setShowWelcomeModal] = useState(false);
+  const [showPromotionModal, setShowPromotionModal] = useState(false);
+  const [promotionEventToCelebrate, setPromotionEventToCelebrate] = useState(null);
+  const [showDemotionBanner, setShowDemotionBanner] = useState(true);
+  const [isXpFeedOpen, setIsXpFeedOpen] = useState(false);
+
+  const loadLeagueData = useCallback(async () => {
+    try {
+      const [statusRes, progressRes, seasonRes, txnsRes, eventsRes, historyRes] = await Promise.all([
+        leagueService.getStatus(),
+        leagueService.getProgress(),
+        leagueService.getSeason(),
+        leagueService.getTransactions({ limit: 10 }),
+        leagueService.getEvents({ limit: 10 }),
+        leagueService.getHistory()
+      ]);
+
+      const status = statusRes.data.success ? statusRes.data : null;
+      const progress = progressRes.data.success ? progressRes.data : null;
+      const season = seasonRes.data.success ? seasonRes.data : null;
+      const transactions = txnsRes.data.success ? (txnsRes.data.transactions || []) : [];
+      const events = eventsRes.data.success ? (eventsRes.data.events || []) : [];
+      const history = historyRes.data.success ? (historyRes.data.history || []) : [];
+
+      if (status && status.hasSeenLeagueIntro === false) {
+        setShowWelcomeModal(true);
+      }
+
+      const recentPromo = events.find(e => e.type === 'promotion');
+      if (recentPromo) {
+        const celebratedId = localStorage.getItem(`maxxfit_celebrated_${recentPromo._id}`);
+        if (!celebratedId) {
+          setPromotionEventToCelebrate(recentPromo);
+          setShowPromotionModal(true);
+        }
+      }
+
+      setLeagueData({
+        status,
+        progress,
+        season,
+        transactions,
+        events,
+        history,
+        loading: false,
+        error: null
+      });
+    } catch (err) {
+      console.error('Failed to load league data:', err);
+      setLeagueData(prev => ({
+        ...prev,
+        loading: false,
+        error: 'Unable to load league progression data.'
+      }));
+    }
+  }, []);
+
   useEffect(() => {
     loadDashboardSummary(true);
-  }, [loadDashboardSummary]);
+    loadLeagueData();
+  }, [loadDashboardSummary, loadLeagueData]);
 
   const [selectedAchievement, setSelectedAchievement] = useState(null);
 
@@ -418,18 +520,7 @@ const Dashboard = () => {
               variants={itemVariants}
               className={`relative overflow-hidden rounded-3xl h-[340px] md:h-[300px] flex items-center p-6 sm:p-8 md:p-10 border border-gold/20 bg-gradient-to-r ${timeInfo.gradient} shadow-2xl`}
             >
-              <div className="absolute inset-0 z-0">
-                {BACKGROUND_IMAGES.map((imgUrl, idx) => (
-                  <motion.div
-                    key={imgUrl}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: idx === currentBgIndex ? 0.35 : 0 }}
-                    transition={{ duration: 1.2, ease: "easeInOut" }}
-                    className="absolute inset-0 bg-cover bg-center"
-                    style={{ backgroundImage: `url(${imgUrl})` }}
-                  />
-                ))}
-              </div>
+              <HeroBackgroundRotator />
 
               <div className="absolute right-8 top-1/2 w-80 h-80 bg-gold/10 rounded-full blur-[90px] pointer-events-none animate-float-glow z-10 hidden md:block" />
 
@@ -490,6 +581,182 @@ const Dashboard = () => {
             </motion.div>
           )}
 
+          {/* League & XP Progression Hub */}
+          <motion.div variants={itemVariants} className="space-y-6">
+            {/* Daily Challenge Card */}
+            <motion.div
+              variants={itemVariants}
+              className="p-5 sm:p-6 rounded-3xl bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-amber-500/10 dark:from-amber-500/10 dark:via-slate-900 dark:to-indigo-950/40 border border-amber-500/30 backdrop-blur-xl shadow-md dark:shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+            >
+              <div className="flex items-center gap-3.5">
+                <div className="p-3 rounded-2xl bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/40 shrink-0">
+                  <Zap className="h-6 w-6" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 mb-0.5">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-400 bg-amber-500/15 px-2 py-0.5 rounded-full border border-amber-500/30">
+                      Daily Challenge
+                    </span>
+                    <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">+50 XP Bonus</span>
+                  </div>
+                  <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                    Complete Today's Workout & Hydration Goal
+                  </h4>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                    Log your scheduled workout and reach {targets.water || 3000}ml of water today.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+                {workoutDetails.isCompleted && consumed.water >= (targets.water || 3000) ? (
+                  <div className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 text-xs font-extrabold">
+                    <CheckCircle2 size={16} /> Challenge Completed!
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => navigate('/workout-plan')}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border shadow-sm cursor-pointer ${workoutDetails.isCompleted ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-700 dark:text-emerald-300' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'}`}
+                    >
+                      {workoutDetails.isCompleted ? '✓ Workout' : 'Log Workout'}
+                    </button>
+                    <button
+                      onClick={() => navigate('/calculator')}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border shadow-sm cursor-pointer ${consumed.water >= (targets.water || 3000) ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-700 dark:text-emerald-300' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'}`}
+                    >
+                      {consumed.water >= (targets.water || 3000) ? '✓ Water' : 'Log Water'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </motion.div>
+
+            {/* Demotion Alert Banner */}
+            {leagueData.events.some(e => e.type === 'demotion') && (
+              <DemotionBanner
+                show={showDemotionBanner}
+                newLeague={leagueData.status?.currentLeague}
+                onClose={() => setShowDemotionBanner(false)}
+              />
+            )}
+
+            {/* Main League Hero Card */}
+            {leagueData.loading ? (
+              <LeagueHeroSkeleton />
+            ) : leagueData.error ? (
+              <LeagueErrorState message={leagueData.error} onRetry={loadLeagueData} />
+            ) : (
+              <LeagueHeroCard
+                status={leagueData.status}
+                progress={leagueData.progress}
+                season={leagueData.season}
+                onOpenRoadmap={() => setShowRoadmapModal(true)}
+              />
+            )}
+
+            {/* League Timelines & History Split Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Left Column: Recent XP Activity & Promotion Events */}
+              <div className="lg:col-span-7 space-y-6">
+                {/* Collapsible Recent XP Activity Feed */}
+                <div className="p-5 sm:p-6 rounded-3xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 backdrop-blur-xl shadow-xl overflow-hidden">
+                  <div
+                    onClick={() => setIsXpFeedOpen(!isXpFeedOpen)}
+                    className="flex items-center justify-between cursor-pointer group select-none"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <div className="p-2 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 group-hover:scale-105 transition-transform">
+                        <Sparkles className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white group-hover:text-amber-500 dark:group-hover:text-amber-400 transition-colors">
+                          Recent XP Feed
+                        </h4>
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {leagueData.transactions.length} transaction{leagueData.transactions.length !== 1 ? 's' : ''} logged
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <span className="text-xs font-semibold text-amber-600 dark:text-amber-400/90 bg-amber-500/10 px-2.5 py-1 rounded-lg border border-amber-500/20 hidden sm:inline-block">
+                        {isXpFeedOpen ? 'Click to collapse' : 'Click to expand'}
+                      </span>
+                      <button
+                        type="button"
+                        className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 group-hover:bg-slate-200 dark:group-hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition-all border border-slate-200 dark:border-slate-700/60 shadow-md cursor-pointer"
+                        aria-label="Toggle Recent XP Feed"
+                      >
+                        {isXpFeedOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <AnimatePresence>
+                    {isXpFeedOpen && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0, marginTop: 0 }}
+                        animate={{ height: 'auto', opacity: 1, marginTop: 16 }}
+                        exit={{ height: 0, opacity: 0, marginTop: 0 }}
+                        transition={{ duration: 0.3, ease: 'easeInOut' }}
+                        className="pt-4 border-t border-slate-200 dark:border-slate-800/80 overflow-hidden"
+                      >
+                        <LeagueTimeline type="transactions" items={leagueData.transactions} />
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+
+                <div className="p-6 rounded-3xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 backdrop-blur-xl shadow-xl">
+                  <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-200 dark:border-slate-800">
+                    <h4 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                      <Award className="text-purple-500 dark:text-purple-400 h-4 w-4" />
+                      <span>Promotion Milestones</span>
+                    </h4>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">Rank Events</span>
+                  </div>
+                  <LeagueTimeline type="promotions" items={leagueData.events.filter(e => e.type === 'promotion')} />
+                </div>
+              </div>
+
+              {/* Right Column: Season Info & Yearly Season History */}
+              <div className="lg:col-span-5 space-y-6">
+                <div className="p-6 rounded-3xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 backdrop-blur-xl shadow-xl">
+                  <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-200 dark:border-slate-800">
+                    <h4 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                      <Trophy className="text-amber-500 dark:text-amber-400 h-4 w-4" />
+                      <span>Season Info ({leagueData.season?.seasonYear || new Date().getFullYear()})</span>
+                    </h4>
+                    <span className="px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 font-extrabold text-xs">
+                      {leagueData.season?.daysRemaining || 0} Days Left
+                    </span>
+                  </div>
+                  <div className="space-y-3 text-xs text-slate-700 dark:text-slate-300">
+                    <div className="flex justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                      <span className="text-slate-500 dark:text-slate-400">Season Started:</span>
+                      <span className="font-semibold text-slate-900 dark:text-white">{leagueData.season?.seasonStartedAt ? new Date(leagueData.season.seasonStartedAt).toLocaleDateString() : 'Jan 1'}</span>
+                    </div>
+                    <div className="flex justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                      <span className="text-slate-500 dark:text-slate-400">Season Ending:</span>
+                      <span className="font-semibold text-slate-900 dark:text-white">{leagueData.season?.seasonEndsAt ? new Date(leagueData.season.seasonEndsAt).toLocaleDateString() : 'Dec 31'}</span>
+                    </div>
+                    <div className="flex justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                      <span className="text-slate-500 dark:text-slate-400">Current Season XP:</span>
+                      <span className="font-bold text-amber-600 dark:text-amber-400">{leagueData.status?.currentXP || 0} XP</span>
+                    </div>
+                    <div className="flex justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                      <span className="text-slate-500 dark:text-slate-400">Season High XP:</span>
+                      <span className="font-bold text-emerald-600 dark:text-emerald-400">{leagueData.status?.highestXP || 0} XP</span>
+                    </div>
+                  </div>
+                </div>
+
+                <LeagueHistory history={leagueData.history} />
+              </div>
+            </div>
+          </motion.div>
+
           {/* FULL WIDTH SECTION 1: Daily Progress Overview */}
           {widgetPrefs.progress && (
             <motion.div variants={itemVariants} className="glass-panel p-6 sm:p-8 rounded-3xl border border-gold/20 flex flex-col justify-between w-full shadow-2xl">
@@ -517,7 +784,7 @@ const Dashboard = () => {
                   max={targets.calories || 2000}
                   size={95}
                   strokeWidth={9}
-                  color="#D4AF37"
+                  color="#FBBF24"
                   label="Calories"
                   sublabel={`${consumed.calories} / ${targets.calories || 2000}`}
                   icon={Flame}
@@ -852,7 +1119,7 @@ const Dashboard = () => {
                       max={100}
                       size={120}
                       strokeWidth={11}
-                      color="#D4AF37"
+                      color="#FBBF24"
                       icon={Award}
                     />
                   </div>
@@ -1248,6 +1515,31 @@ const Dashboard = () => {
           </AnimatePresence>
 
         </motion.div>
+      )}
+      {/* League & XP Modals */}
+      <LeagueRoadmap
+        isOpen={showRoadmapModal}
+        onClose={() => setShowRoadmapModal(false)}
+        currentXP={leagueData.status?.currentXP || 0}
+        currentLeagueId={leagueData.status?.currentLeague?.id || 'rookie_1'}
+      />
+
+      <LeagueWelcomeModal
+        isOpen={showWelcomeModal}
+        onClose={() => setShowWelcomeModal(false)}
+      />
+
+      {promotionEventToCelebrate && (
+        <PromotionModal
+          isOpen={showPromotionModal}
+          onClose={() => {
+            if (promotionEventToCelebrate?._id) {
+              localStorage.setItem(`maxxfit_celebrated_${promotionEventToCelebrate._id}`, 'true');
+            }
+            setShowPromotionModal(false);
+          }}
+          promotionEvent={promotionEventToCelebrate}
+        />
       )}
     </div>
   );

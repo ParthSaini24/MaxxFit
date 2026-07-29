@@ -18,9 +18,20 @@ import {
   Loader2,
   Lock,
   Eye,
-  EyeOff
+  EyeOff,
+  Trophy,
+  Award,
+  ShieldCheck
 } from 'lucide-react';
 import BrandedLoader from '../components/BrandedLoader';
+import api from '../services/api';
+import leagueService from '../services/leagueService';
+import LeagueBadge from '../components/league/LeagueBadge';
+import XpProgressBar from '../components/league/XpProgressBar';
+import AchievementShowcase from '../components/league/AchievementShowcase';
+import BadgeShowcaseModal from '../components/league/BadgeShowcaseModal';
+import LeagueRoadmap from '../components/league/LeagueRoadmap';
+import { validateWeightVal, validateAgeVal, validateHeightVal, validatePasswordVal } from '../utils/validation';
 
 const CONDITION_CATEGORIES = {
   'Metabolic': [
@@ -52,8 +63,6 @@ const CONDITION_CATEGORIES = {
     { key: 'other', label: 'Other / Not Listed' }
   ]
 };
-import api from '../services/api';
-import { validateWeightVal, validateAgeVal, validateHeightVal, validatePasswordVal } from '../utils/validation';
 
 const Profile = () => {
   const { user, reloadUser } = useAuth();
@@ -77,6 +86,8 @@ const Profile = () => {
   });
 
   const [showModal, setShowModal] = useState(false);
+  const [showShowcaseModal, setShowShowcaseModal] = useState(false);
+  const [showRoadmapModal, setShowRoadmapModal] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [customCondition, setCustomCondition] = useState('');
 
@@ -92,6 +103,29 @@ const Profile = () => {
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  // League & XP Foundation System States
+  const [leagueStatus, setLeagueStatus] = useState(null);
+  const [leagueProgress, setLeagueProgress] = useState(null);
+  const [leagueStats, setLeagueStats] = useState(null);
+
+  React.useEffect(() => {
+    const fetchLeagueData = async () => {
+      try {
+        const [statusRes, progressRes, statsRes] = await Promise.all([
+          leagueService.getStatus(),
+          leagueService.getProgress(),
+          leagueService.getStats()
+        ]);
+        if (statusRes.data.success) setLeagueStatus(statusRes.data);
+        if (progressRes.data.success) setLeagueProgress(progressRes.data);
+        if (statsRes.data.success) setLeagueStats(statsRes.data);
+      } catch (err) {
+        console.error('Failed to fetch league data for profile:', err);
+      }
+    };
+    fetchLeagueData();
+  }, []);
 
   const handlePasswordSubmit = async (e) => {
     e.preventDefault();
@@ -265,6 +299,53 @@ const Profile = () => {
           Keep your body metrics up to date to get precise meal and workout suggestions.
         </p>
       </div>
+
+      {/* Lifetime Platform Stats Overview */}
+      <motion.div
+        initial={{ opacity: 0, y: 15 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="p-6 rounded-3xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 backdrop-blur-xl shadow-xl space-y-4"
+      >
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800/80 pb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center justify-center font-black text-lg">
+              {(user?.profile?.name || 'A')[0].toUpperCase()}
+            </div>
+            <div>
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white">{user?.profile?.name || 'Athlete'}</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Fitness Level: <span className="text-amber-600 dark:text-amber-400 font-semibold uppercase">{user?.profile?.experienceLevel || 'Beginner'}</span> • Joined {user?.createdAt ? new Date(user.createdAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '2026'}
+              </p>
+            </div>
+          </div>
+
+          <div className="px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs">
+            Goal: <span className="text-slate-900 dark:text-white capitalize">{user?.profile?.fitnessGoal?.replace('_', ' ') || 'Fat Loss'}</span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2">
+          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <span className="text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400 block">Total Workouts</span>
+            <h4 className="text-lg font-black text-emerald-600 dark:text-emerald-400 mt-0.5">{user?.stats?.totalWorkoutsCompleted || 0} Completed</h4>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <span className="text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400 block">Active Days</span>
+            <h4 className="text-lg font-black text-amber-600 dark:text-amber-400 mt-0.5">{user?.stats?.processedDays || 0} Days Logged</h4>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <span className="text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400 block">Water Consumed</span>
+            <h4 className="text-lg font-black text-blue-600 dark:text-blue-400 mt-0.5">{((user?.stats?.totalWaterGoalsCompleted || 0) * 3).toLocaleString()} L Total</h4>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <span className="text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400 block">Current Streak</span>
+            <h4 className="text-lg font-black text-purple-600 dark:text-purple-400 mt-0.5">{user?.stats?.currentStreak || 0} Days</h4>
+          </div>
+        </div>
+      </motion.div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Profile Edit Form Column */}
@@ -961,6 +1042,107 @@ const Profile = () => {
 
         </motion.div>
       </div>
+
+      {/* Dedicated League Details Section */}
+      <motion.div
+        initial={{ opacity: 0, y: 15 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="rounded-3xl bg-white dark:bg-gradient-to-br dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/80 border border-slate-200 dark:border-slate-800 p-6 sm:p-8 backdrop-blur-xl shadow-xl dark:shadow-2xl space-y-6"
+      >
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+              <Trophy size={22} />
+            </div>
+            <div>
+              <span className="text-xs uppercase font-extrabold text-amber-600 dark:text-amber-400 tracking-wider">Yearly League Progression</span>
+              <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">League Status & Tier Details</h3>
+            </div>
+          </div>
+          <span className="px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300">
+            Season {leagueStatus?.seasonYear || new Date().getFullYear()}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+          {/* Left: Badge & Core Metrics */}
+          <div className="md:col-span-5 flex items-center gap-6">
+            <LeagueBadge
+              league={leagueStatus?.currentLeague}
+              xp={leagueStatus?.currentXP || 0}
+              stars={leagueStatus?.stars || 0}
+              size="xl"
+              showLevelTag={false}
+              onClick={() => setShowShowcaseModal(true)}
+            />
+            <div className="space-y-1">
+              <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest block">ACTIVE TIER</span>
+              <h4 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white leading-tight">{leagueStatus?.formattedTitle || 'Rookie I'}</h4>
+              <p className="text-xs sm:text-sm text-amber-600 dark:text-amber-400 font-bold">{leagueStatus?.currentXP || 0} Total XP Earned</p>
+
+              <div className="pt-2 space-y-1 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                <div>Highest League: <strong className="text-slate-900 dark:text-white">{typeof leagueStatus?.highestLeague === 'object' ? leagueStatus.highestLeague.name : (leagueStatus?.highestLeague || 'Rookie I')}</strong></div>
+                <div>Highest XP: <strong className="text-emerald-600 dark:text-emerald-400">{leagueStatus?.highestXP || 0} XP</strong></div>
+              </div>
+
+              {/* Roman Numeral Level Pill below Highest XP matching mockup */}
+              <div className="pt-3">
+                <span className="inline-flex items-center justify-center w-7 h-7 rounded-full border border-purple-500/60 bg-purple-950/70 text-purple-300 font-black text-xs shadow-lg ring-2 ring-purple-500/20">
+                  {['', 'I', 'II', 'III', 'IV'][typeof leagueStatus?.currentLeague === 'object' ? (leagueStatus.currentLeague.level || 1) : 1] || 'I'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Right: XP Progress Bar & Tier Benefits */}
+          <div className="md:col-span-7 space-y-4">
+            <XpProgressBar
+              currentXP={leagueStatus?.currentXP || 0}
+              currentLeague={leagueStatus?.currentLeague}
+              nextLeague={leagueStatus?.nextLeague}
+              remainingXP={leagueStatus?.remainingXP || 0}
+              progressPercentage={leagueProgress?.progressPercentage || 0}
+            />
+
+            <BadgeShowcaseModal
+              isOpen={showShowcaseModal}
+              onClose={() => setShowShowcaseModal(false)}
+              onComplete={() => {
+                setShowShowcaseModal(false);
+                setShowRoadmapModal(true);
+              }}
+              league={leagueStatus?.currentLeague}
+              currentXP={leagueStatus?.currentXP || 0}
+              stars={leagueStatus?.stars || 0}
+            />
+
+            <LeagueRoadmap
+              isOpen={showRoadmapModal}
+              onClose={() => setShowRoadmapModal(false)}
+              currentXP={leagueStatus?.currentXP || 0}
+              currentLeagueId={typeof leagueStatus?.currentLeague === 'object' ? leagueStatus.currentLeague.id : 'rookie_1'}
+            />
+
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800/80 text-xs text-slate-700 dark:text-slate-300 shadow-sm">
+              <h5 className="font-bold text-slate-900 dark:text-white mb-1 flex items-center gap-1.5">
+                <ShieldCheck size={14} className="text-emerald-600 dark:text-emerald-400" />
+                <span>Current Tier Description & Benefits</span>
+              </h5>
+              <p className="leading-relaxed text-slate-600 dark:text-slate-400">
+                {typeof leagueStatus?.currentLeague === 'object'
+                  ? (leagueStatus.currentLeague.description || 'Log workouts, meals, water, and sleep daily to progress through 23 league tiers.')
+                  : 'Log workouts, meals, water, and sleep daily to progress through 23 league tiers.'}
+              </p>
+            </div>
+          </div>
+        </div>
+      </motion.div>
+
+      {/* Achievement Showcase */}
+      <AchievementShowcase
+        stats={leagueStats || {}}
+        currentXP={leagueStatus?.currentXP || 0}
+      />
 
       {/* Searchable Modal for Medical Conditions */}
       <AnimatePresence>

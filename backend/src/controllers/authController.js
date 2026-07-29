@@ -108,6 +108,8 @@ const loginUser = async (req, res, next) => {
       _id: user._id,
       email: user.email,
       isOnboarded: user.isOnboarded,
+      sidebarPinned: user.sidebarPinned || false,
+      sidebarWidth: user.sidebarWidth || 280,
       token: generateToken(user._id),
     });
   } catch (error) {
@@ -150,6 +152,8 @@ const verifyEmail = async (req, res, next) => {
       _id: user._id,
       email: user.email,
       isOnboarded: user.isOnboarded,
+      sidebarPinned: user.sidebarPinned || false,
+      sidebarWidth: user.sidebarWidth || 280,
       token: generateToken(user._id),
     });
   } catch (error) {
@@ -265,6 +269,8 @@ const googleAuth = async (req, res, next) => {
       _id: user._id,
       email: user.email,
       isOnboarded: user.isOnboarded,
+      sidebarPinned: user.sidebarPinned || false,
+      sidebarWidth: user.sidebarWidth || 280,
       token: generateToken(user._id),
     });
   } catch (error) {

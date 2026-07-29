@@ -37,6 +37,16 @@ const userSchema = new mongoose.Schema({
   passwordResetToken: { type: String },
   passwordResetExpires: { type: Date },
   isOnboarded: { type: Boolean, default: false },
+  sidebarPinned: {
+    type: Boolean,
+    default: false,
+  },
+  sidebarWidth: {
+    type: Number,
+    default: 280,
+    min: 80,
+    max: 420,
+  },
   profile: {
     name: { type: String },
     age: { type: Number },
@@ -96,8 +106,50 @@ const userSchema = new mongoose.Schema({
       type: Boolean,
       default: false
     }
+  },
+  // League & XP Foundation System fields
+  currentXP: {
+    type: Number,
+    default: 0
+  },
+  currentLeagueId: {
+    type: String,
+    default: 'rookie_1'
+  },
+  highestLeagueId: {
+    type: String,
+    default: 'rookie_1'
+  },
+  highestXP: {
+    type: Number,
+    default: 0
+  },
+  lastXPProcessedDate: {
+    type: String,
+    default: null
+  },
+  seasonYear: {
+    type: Number,
+    default: () => new Date().getFullYear()
+  },
+  seasonStartedAt: {
+    type: Date,
+    default: () => new Date(new Date().getFullYear(), 0, 1)
+  },
+  seasonEndsAt: {
+    type: Date,
+    default: () => new Date(new Date().getFullYear(), 11, 31, 23, 59, 59)
+  },
+  hasSeenLeagueIntro: {
+    type: Boolean,
+    default: false
   }
 }, { timestamps: true });
+
+// Performance indexes for League & XP Leaderboards
+userSchema.index({ currentXP: -1 });
+userSchema.index({ currentLeagueId: 1 });
+
 
 // Encrypt password and keep hasPassword & linkedAuthProviders synchronized
 userSchema.pre('save', async function(next) {
@@ -238,5 +290,21 @@ userSchema.methods.matchPassword = async function(enteredPassword) {
   if (!this.password) return false;
   return await bcrypt.compare(enteredPassword, this.password);
 };
+
+// League Metadata dynamic resolvers
+const { getLeagueById } = require('../config/leagueConfig');
+
+userSchema.virtual('currentLeague').get(function() {
+  const league = getLeagueById(this.currentLeagueId || 'rookie_1');
+  return league.name;
+});
+
+userSchema.virtual('highestLeague').get(function() {
+  const league = getLeagueById(this.highestLeagueId || 'rookie_1');
+  return league.name;
+});
+
+userSchema.set('toJSON', { virtuals: true });
+userSchema.set('toObject', { virtuals: true });
 
 module.exports = mongoose.model('User', userSchema);
