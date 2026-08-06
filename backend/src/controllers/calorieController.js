@@ -86,8 +86,11 @@ const searchFoods = async (req, res, next) => {
       return res.status(200).json({ success: true, foods: [] });
     }
 
+    // Escape special regex characters to prevent MongoServerError on invalid pattern
+    const escapedQuery = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
     const foods = await Food.find({
-      name: { $regex: q, $options: 'i' }
+      name: { $regex: escapedQuery, $options: 'i' }
     }).limit(15);
 
     res.status(200).json({ success: true, foods });

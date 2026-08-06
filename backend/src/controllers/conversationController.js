@@ -137,11 +137,12 @@ const searchConversations = async (req, res, next) => {
     }
 
     const queryStr = q.trim();
+    const escapedQuery = queryStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
     // 1. Find chat messages matching the search term
     const matchedMessages = await ChatMessage.find({
       user: req.user.id,
-      content: { $regex: queryStr, $options: 'i' }
+      content: { $regex: escapedQuery, $options: 'i' }
     }).select('conversation');
 
     const matchedConvIds = matchedMessages
@@ -152,7 +153,7 @@ const searchConversations = async (req, res, next) => {
     const conversations = await Conversation.find({
       user: req.user.id,
       $or: [
-        { title: { $regex: queryStr, $options: 'i' } },
+        { title: { $regex: escapedQuery, $options: 'i' } },
         { _id: { $in: matchedConvIds } }
       ]
     }).sort({ updatedAt: -1 });

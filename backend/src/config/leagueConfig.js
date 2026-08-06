@@ -92,7 +92,7 @@ const getFormattedLeagueTitle = (xp = 0) => {
   if (league.id === 'maxxfit_legend') {
     const stars = calculateStars(xp);
     if (stars > 0) {
-      return `${'⭐'.repeat(stars)} ${league.name}`;
+      return `${league.name} ⭐x${stars}`;
     }
     return league.name;
   }

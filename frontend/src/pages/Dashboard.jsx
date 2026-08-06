@@ -174,10 +174,14 @@ const HeroBackgroundRotator = React.memo(() => {
         <motion.div
           key={imgUrl}
           initial={{ opacity: 0 }}
-          animate={{ opacity: idx === currentBgIndex ? 0.35 : 0 }}
+          animate={{ opacity: idx === currentBgIndex ? 0.85 : 0 }}
           transition={{ duration: 1.2, ease: "easeInOut" }}
           className="absolute inset-0 bg-cover bg-center"
-          style={{ backgroundImage: `url(${imgUrl})` }}
+          style={{
+            backgroundImage: `url(${imgUrl})`,
+            maskImage: 'linear-gradient(to right, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0.65) 40%, rgba(0,0,0,1) 75%)',
+            WebkitMaskImage: 'linear-gradient(to right, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0.65) 40%, rgba(0,0,0,1) 75%)'
+          }}
         />
       ))}
     </div>
@@ -518,9 +522,12 @@ const Dashboard = () => {
           {widgetPrefs.hero && (
             <motion.div
               variants={itemVariants}
-              className={`relative overflow-hidden rounded-3xl h-[340px] md:h-[300px] flex items-center p-6 sm:p-8 md:p-10 border border-gold/20 bg-gradient-to-r ${timeInfo.gradient} shadow-2xl`}
+              className="relative overflow-hidden rounded-3xl h-[340px] md:h-[300px] flex items-center p-6 sm:p-8 md:p-10 border border-gold/20 bg-navy shadow-2xl"
             >
               <HeroBackgroundRotator />
+
+              {/* Left-side dark gradient overlay for text readability, letting 25% background photo show through on the left */}
+              <div className="absolute inset-0 bg-gradient-to-r from-navy/75 via-navy/45 via-50% to-transparent z-10 pointer-events-none" />
 
               <div className="absolute right-8 top-1/2 w-80 h-80 bg-gold/10 rounded-full blur-[90px] pointer-events-none animate-float-glow z-10 hidden md:block" />
 

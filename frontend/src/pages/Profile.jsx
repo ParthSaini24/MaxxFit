@@ -21,7 +21,8 @@ import {
   EyeOff,
   Trophy,
   Award,
-  ShieldCheck
+  ShieldCheck,
+  Star
 } from 'lucide-react';
 import BrandedLoader from '../components/BrandedLoader';
 import api from '../services/api';
@@ -1066,7 +1067,7 @@ const Profile = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
           {/* Left: Badge & Core Metrics */}
-          <div className="md:col-span-5 flex items-center gap-6">
+          <div className="md:col-span-5 flex items-center gap-6 min-w-0">
             <LeagueBadge
               league={leagueStatus?.currentLeague}
               xp={leagueStatus?.currentXP || 0}
@@ -1075,9 +1076,19 @@ const Profile = () => {
               showLevelTag={false}
               onClick={() => setShowShowcaseModal(true)}
             />
-            <div className="space-y-1">
+            <div className="space-y-1 min-w-0 flex-1">
               <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest block">ACTIVE TIER</span>
-              <h4 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white leading-tight">{leagueStatus?.formattedTitle || 'Rookie I'}</h4>
+              <div className="flex flex-wrap items-center gap-2">
+                <h4 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white leading-tight">
+                  {typeof leagueStatus?.currentLeague === 'object' ? leagueStatus.currentLeague.name : (leagueStatus?.currentLeague || 'Rookie I')}
+                </h4>
+                {(leagueStatus?.stars || 0) > 0 && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-500 dark:text-amber-400 text-xs font-extrabold shadow-sm">
+                    <Star size={13} className="fill-amber-400 text-amber-400" />
+                    x{leagueStatus.stars}
+                  </span>
+                )}
+              </div>
               <p className="text-xs sm:text-sm text-amber-600 dark:text-amber-400 font-bold">{leagueStatus?.currentXP || 0} Total XP Earned</p>
 
               <div className="pt-2 space-y-1 text-xs sm:text-sm text-slate-500 dark:text-slate-400">

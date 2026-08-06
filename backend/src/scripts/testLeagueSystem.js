@@ -135,7 +135,7 @@ const runTests = async () => {
       assert(calculateStars(9100) === 1, '9100 XP has 1 star (⭐ MaxxFit Legend)');
       assert(calculateStars(9500) === 5, '9500 XP has 5 stars (⭐⭐⭐⭐⭐ MaxxFit Legend)');
       assert(calculateStars(10000) === 10, '10000 XP has 10 stars (10x ⭐)');
-      assert(getFormattedLeagueTitle(9300) === '⭐⭐⭐ MaxxFit Legend', '9300 XP formats title as "⭐⭐⭐ MaxxFit Legend"');
+      assert(getFormattedLeagueTitle(9300) === 'MaxxFit Legend ⭐x3', '9300 XP formats title as "MaxxFit Legend ⭐x3"');
     }
 
     console.log('\n--- 4. Next League & Remaining XP Calculation Tests ---');

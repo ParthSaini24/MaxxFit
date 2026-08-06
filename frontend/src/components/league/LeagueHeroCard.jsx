@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Trophy, HelpCircle, ArrowUpRight, Flame, ShieldAlert, Award } from 'lucide-react';
+import { Trophy, HelpCircle, ArrowUpRight, Flame, ShieldAlert, Award, Star } from 'lucide-react';
 import LeagueBadge from './LeagueBadge';
 import XpProgressBar from './XpProgressBar';
 import BadgeShowcaseModal from './BadgeShowcaseModal';
@@ -64,7 +64,7 @@ export const LeagueHeroCard = ({
       {/* Main Content Layout */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center relative z-10">
         {/* Left: Badge & Titles */}
-        <div className="md:col-span-5 flex flex-col sm:flex-row items-center sm:items-start md:items-center gap-5 text-center sm:text-left md:text-left">
+        <div className="md:col-span-5 flex flex-col sm:flex-row items-center sm:items-start md:items-center gap-5 text-center sm:text-left md:text-left min-w-0">
           <LeagueBadge
             league={currentLeague}
             xp={currentXP}
@@ -74,11 +74,19 @@ export const LeagueHeroCard = ({
             onClick={() => setShowShowcase(true)}
           />
 
-          <div>
+          <div className="min-w-0 flex-1">
             <span className="text-xs uppercase font-extrabold tracking-widest text-slate-500 dark:text-slate-400">Current Rank</span>
-            <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight leading-tight mt-0.5">
-              {formattedTitle}
-            </h2>
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mt-0.5">
+              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight leading-tight">
+                {typeof currentLeague === 'object' ? currentLeague.name : (currentLeague || 'Rookie I')}
+              </h2>
+              {stars > 0 && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-500 dark:text-amber-400 text-xs sm:text-sm font-extrabold shadow-sm">
+                  <Star size={14} className="fill-amber-400 text-amber-400" />
+                  x{stars}
+                </span>
+              )}
+            </div>
 
             <div className="flex items-center justify-center sm:justify-start gap-2 mt-2">
               <span className="text-xs text-slate-700 dark:text-slate-300 font-medium flex items-center gap-1 bg-slate-100 dark:bg-slate-800/60 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm">

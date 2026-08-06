@@ -704,45 +704,45 @@ const Analytics = () => {
             <motion.div
               initial={{ opacity: 0, y: 15 }}
               animate={{ opacity: 1, y: 0 }}
-              className="p-6 rounded-3xl bg-slate-900/70 border border-slate-800 backdrop-blur-xl shadow-xl space-y-4 mt-6"
+              className="glass-panel p-6 rounded-3xl space-y-4 mt-6"
             >
               <div className="flex items-center gap-2.5">
-                <div className="p-2.5 rounded-2xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                <div className="p-2.5 rounded-2xl bg-amber-500/20 text-amber-500 dark:text-amber-400 border border-amber-500/30">
                   <Trophy size={20} />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-white">Personal Best Records</h3>
-                  <p className="text-xs text-slate-400">All-time fitness, hydration, streak, and XP milestones</p>
+                  <h3 className="text-lg font-bold text-snow">Personal Best Records</h3>
+                  <p className="text-xs text-snow-dim">All-time fitness, hydration, streak, and XP milestones</p>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800/80">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">Longest Streak</span>
-                  <h4 className="text-xl font-black text-amber-400 mt-1">{data.workoutStreak || leagueStats?.highestStreak || 0} Days</h4>
-                  <span className="text-[10px] text-slate-500">Unstoppable consistency</span>
+                <div className="p-4 rounded-2xl bg-navy-light/40 border border-gold/15">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-snow-dim block">Longest Streak</span>
+                  <h4 className="text-xl font-black text-amber-500 dark:text-amber-400 mt-1">{data.workoutStreak || leagueStats?.highestStreak || 0} Days</h4>
+                  <span className="text-[10px] text-snow-dim">Unstoppable consistency</span>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800/80">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">Highest XP Earned</span>
-                  <h4 className="text-xl font-black text-emerald-400 mt-1">{leagueStats?.highestXP || 0} XP</h4>
-                  <span className="text-[10px] text-slate-500">Peak season record</span>
+                <div className="p-4 rounded-2xl bg-navy-light/40 border border-gold/15">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-snow-dim block">Highest XP Earned</span>
+                  <h4 className="text-xl font-black text-emerald-500 dark:text-emerald-400 mt-1">{leagueStats?.highestXP || 0} XP</h4>
+                  <span className="text-[10px] text-snow-dim">Peak season record</span>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800/80">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">Max Single-Day Water</span>
-                  <h4 className="text-xl font-black text-blue-400 mt-1">
+                <div className="p-4 rounded-2xl bg-navy-light/40 border border-gold/15">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-snow-dim block">Max Single-Day Water</span>
+                  <h4 className="text-xl font-black text-sky-500 dark:text-sky-400 mt-1">
                     {Math.max(...(data.waterLogs?.map(l => l.amount) || [0]), 3000)} ml
                   </h4>
-                  <span className="text-[10px] text-slate-500">Peak hydration record</span>
+                  <span className="text-[10px] text-snow-dim">Peak hydration record</span>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800/80">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">Max Sleep Logged</span>
-                  <h4 className="text-xl font-black text-purple-400 mt-1">
+                <div className="p-4 rounded-2xl bg-navy-light/40 border border-gold/15">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-snow-dim block">Max Sleep Logged</span>
+                  <h4 className="text-xl font-black text-purple-500 dark:text-purple-400 mt-1">
                     {Math.max(...(data.sleepLogs?.map(l => l.hoursSlept) || [0]), 8)} Hours
                   </h4>
-                  <span className="text-[10px] text-slate-500">Optimal recovery record</span>
+                  <span className="text-[10px] text-snow-dim">Optimal recovery record</span>
                 </div>
               </div>
             </motion.div>

@@ -678,11 +678,15 @@ export default function MealPlan() {
       {/* Recipe / Food Modal */}
       <AnimatePresence>
         {selectedRecipe && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md">
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md"
+            onClick={() => setSelectedRecipe(null)}
+          >
             <motion.div
               initial={{ opacity: 0, scale: 0.9, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              onClick={(e) => e.stopPropagation()}
               className="glass-panel max-w-2xl w-full max-h-[90vh] overflow-y-auto rounded-3xl border border-gold/25 p-6 shadow-2xl space-y-6 relative"
             >
               {/* Close Button */}
