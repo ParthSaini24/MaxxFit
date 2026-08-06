@@ -223,16 +223,13 @@ const googleAuth = async (req, res, next) => {
       let changed = false;
       // Link Google to an existing email/password account if not already linked
       if (!user.googleId) {
-        // Security Guard: Ensure existing account is verified
-        if (user.isEmailVerified !== true) {
-          return res.status(403).json({
-            success: false,
-            error: 'Please verify the existing email account before linking Google login.',
-            code: 'EMAIL_NOT_VERIFIED',
-            email: user.email
-          });
-        }
         user.googleId = googleId;
+        changed = true;
+      }
+
+      // Auto-verify account since Google OAuth proves email ownership
+      if (!user.isEmailVerified) {
+        user.isEmailVerified = true;
         changed = true;
       }
 
