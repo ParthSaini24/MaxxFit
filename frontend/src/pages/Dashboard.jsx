@@ -907,7 +907,7 @@ const Dashboard = () => {
               </div>
 
               {/* Live SVG Dynamic Bar/Line Chart with expanded h-60 height */}
-              <div className="h-60 w-full flex items-end justify-between gap-3 pt-8 pb-3 px-2 border-b border-gold/10">
+              <div className="h-60 w-full flex items-end justify-between gap-1 sm:gap-2 md:gap-3 pt-8 pb-3 px-1 sm:px-2 border-b border-gold/10 overflow-x-auto min-w-0">
                 {(() => {
                   const historyLen = (summary?.nutritionHistory || []).length;
                   const effectiveDayIdx = selectedDayIndex !== null ? selectedDayIndex : (historyLen > 0 ? historyLen - 1 : 0);
@@ -922,7 +922,7 @@ const Dashboard = () => {
                         <div
                           key={nh.date || idx}
                           onClick={() => setSelectedDayIndex(idx)}
-                          className={`flex-1 flex flex-col items-center gap-2 h-full justify-end group cursor-pointer p-1.5 rounded-2xl transition-all ${
+                          className={`flex-1 min-w-0 flex flex-col items-center gap-1.5 sm:gap-2 h-full justify-end group cursor-pointer p-1 sm:p-1.5 rounded-xl sm:rounded-2xl transition-all ${
                             isSelected ? 'bg-gold/15 ring-2 ring-gold/60' : 'hover:bg-navy-light/40'
                           }`}
                         >
@@ -930,13 +930,13 @@ const Dashboard = () => {
                             initial={{ height: 0 }}
                             animate={{ height: `${pct}%` }}
                             transition={{ duration: 0.8, delay: idx * 0.05 }}
-                            className={`w-full max-w-[40px] rounded-t-xl transition-all ${
+                            className={`w-full max-w-[40px] rounded-t-lg sm:rounded-t-xl transition-all ${
                               isSelected
                                 ? 'bg-gradient-to-t from-gold/60 to-gold shadow-lg shadow-gold/30'
                                 : 'bg-gradient-to-t from-gold/30 to-gold group-hover:from-gold/50 group-hover:to-gold-hover'
                             }`}
                           />
-                          <span className={`text-[11px] font-bold uppercase ${isSelected ? 'text-gold font-extrabold' : 'text-snow-dim'}`}>{nh.day}</span>
+                          <span className={`text-[10px] sm:text-[11px] font-bold uppercase truncate max-w-full ${isSelected ? 'text-gold font-extrabold' : 'text-snow-dim'}`}>{nh.day}</span>
                         </div>
                       );
                     });
@@ -962,14 +962,14 @@ const Dashboard = () => {
                         <div
                           key={nh.date || idx}
                           onClick={() => setSelectedDayIndex(idx)}
-                          className={`flex-1 flex flex-col items-center gap-2 h-full justify-end group relative cursor-pointer p-1.5 rounded-2xl transition-all ${
+                          className={`flex-1 min-w-0 flex flex-col items-center gap-1.5 sm:gap-2 h-full justify-end group relative cursor-pointer p-1 sm:p-1.5 rounded-xl sm:rounded-2xl transition-all ${
                             isSelected ? 'bg-gold/15 ring-2 ring-gold/60' : 'hover:bg-navy-light/40'
                           }`}
                         >
-                          <div className="absolute -top-11 opacity-0 group-hover:opacity-100 transition-opacity bg-navy-card/95 border border-gold/20 text-[10px] font-bold text-snow px-2.5 py-1 rounded-lg shadow-xl pointer-events-none z-20 whitespace-nowrap">
+                          <div className="absolute -top-11 opacity-0 group-hover:opacity-100 transition-opacity bg-navy-card/95 border border-gold/20 text-[10px] font-bold text-snow px-2.5 py-1 rounded-lg shadow-xl pointer-events-none z-20 whitespace-nowrap hidden sm:block">
                             P: {nh.protein}g | C: {nh.carbs}g | F: {nh.fat}g | Fb: {nh.fiber || 0}g | H: {((nh.water || 0) / 1000).toFixed(1)}L
                           </div>
-                          <div className="w-full flex items-end justify-center gap-1 h-full">
+                          <div className="w-full flex items-end justify-center gap-0.5 sm:gap-1 h-full">
                             <motion.div
                               initial={{ height: 0 }}
                               animate={{ height: `${pPct}%` }}
@@ -1006,7 +1006,7 @@ const Dashboard = () => {
                               title={`Hydration: ${((nh.water || 0) / 1000).toFixed(1)}L`}
                             />
                           </div>
-                          <span className={`text-[11px] font-bold uppercase ${isSelected ? 'text-gold font-extrabold' : 'text-snow-dim'}`}>{nh.day}</span>
+                          <span className={`text-[10px] sm:text-[11px] font-bold uppercase truncate max-w-full ${isSelected ? 'text-gold font-extrabold' : 'text-snow-dim'}`}>{nh.day}</span>
                         </div>
                       );
                     });
@@ -1028,7 +1028,7 @@ const Dashboard = () => {
                       <div
                         key={wh.date || idx}
                         onClick={() => setSelectedDayIndex(idx)}
-                        className={`flex-1 flex flex-col items-center gap-2 h-full justify-end group cursor-pointer p-1.5 rounded-2xl transition-all ${
+                        className={`flex-1 min-w-0 flex flex-col items-center gap-1.5 sm:gap-2 h-full justify-end group cursor-pointer p-1 sm:p-1.5 rounded-xl sm:rounded-2xl transition-all ${
                           isSelected ? 'bg-sky-500/15 ring-2 ring-sky-400/60' : 'hover:bg-navy-light/40'
                         }`}
                       >
@@ -1036,13 +1036,13 @@ const Dashboard = () => {
                           initial={{ height: 0 }}
                           animate={{ height: `${Math.min(100, Math.max(20, wh.weight * 1.2))}%` }}
                           transition={{ duration: 0.8, delay: idx * 0.05 }}
-                          className={`w-full max-w-[40px] rounded-t-xl transition-all ${
+                          className={`w-full max-w-[40px] rounded-t-lg sm:rounded-t-xl transition-all ${
                             isSelected
                               ? 'bg-gradient-to-t from-sky-500/60 to-sky-400 shadow-lg shadow-sky-400/30'
                               : 'bg-gradient-to-t from-sky-500/30 to-sky-400 group-hover:from-sky-400'
                           }`}
                         />
-                        <span className={`text-[11px] font-bold uppercase ${isSelected ? 'text-sky-400 font-extrabold' : 'text-snow-dim'}`}>{wh.day}</span>
+                        <span className={`text-[10px] sm:text-[11px] font-bold uppercase truncate max-w-full ${isSelected ? 'text-sky-400 font-extrabold' : 'text-snow-dim'}`}>{wh.day}</span>
                       </div>
                     );
                   });

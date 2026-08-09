@@ -382,7 +382,7 @@ const Analytics = () => {
           <h2 className="text-xl font-bold text-snow">Advanced Analytics</h2>
           <p className="text-xs text-snow-dim">Review cross-feature correlations and fitness progression trends.</p>
         </div>
-        <div className="flex bg-navy border border-gold/10 p-1 rounded-xl shrink-0">
+        <div className="flex bg-navy border border-gold/10 p-1 rounded-xl shrink-0 w-full sm:w-auto justify-between sm:justify-start">
           {[
             { label: '7 Days', val: 7 },
             { label: '30 Days', val: 30 },
@@ -391,7 +391,7 @@ const Analytics = () => {
             <button
               key={opt.val}
               onClick={() => setDateRange(opt.val)}
-              className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${dateRange === opt.val
+              className={`flex-1 sm:flex-initial text-center px-3 sm:px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${dateRange === opt.val
                 ? 'bg-gold text-navy shadow-lg font-black'
                 : 'text-snow-dim hover:text-snow'
                 }`}
@@ -421,35 +421,35 @@ const Analytics = () => {
         </div>
 
         {/* 4 Stat Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 backdrop-blur-xl shadow-sm">
-            <span className="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold block">Total Season XP</span>
-            <h4 className="text-xl font-black text-amber-600 dark:text-amber-400 mt-1">{leagueStats?.seasonXP || 0} XP</h4>
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">Peak: {leagueStats?.highestXP || 0} XP</span>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 backdrop-blur-xl shadow-sm overflow-hidden min-w-0">
+            <span className="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold block truncate">Total Season XP</span>
+            <h4 className="text-lg sm:text-xl font-black text-amber-600 dark:text-amber-400 mt-1 truncate">{leagueStats?.seasonXP || 0} XP</h4>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">Peak: {leagueStats?.highestXP || 0} XP</span>
           </div>
 
-          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 backdrop-blur-xl shadow-sm">
-            <span className="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold block">Total Rewards</span>
-            <h4 className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-1">+{leagueStats?.totalXPEarned || 0} XP</h4>
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">{leagueStats?.totalRewards || 0} award events</span>
+          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 backdrop-blur-xl shadow-sm overflow-hidden min-w-0">
+            <span className="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold block truncate">Total Rewards</span>
+            <h4 className="text-lg sm:text-xl font-black text-emerald-600 dark:text-emerald-400 mt-1 truncate">+{leagueStats?.totalXPEarned || 0} XP</h4>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">{leagueStats?.totalRewards || 0} award events</span>
           </div>
 
-          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 backdrop-blur-xl shadow-sm">
-            <span className="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold block">Total Deductions</span>
-            <h4 className="text-xl font-black text-red-600 dark:text-red-400 mt-1">-{leagueStats?.totalXPLost || 0} XP</h4>
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">{leagueStats?.totalDeductions || 0} deduction events</span>
+          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 backdrop-blur-xl shadow-sm overflow-hidden min-w-0">
+            <span className="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold block truncate">Total Deductions</span>
+            <h4 className="text-lg sm:text-xl font-black text-red-600 dark:text-red-400 mt-1 truncate">-{leagueStats?.totalXPLost || 0} XP</h4>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">{leagueStats?.totalDeductions || 0} deduction events</span>
           </div>
 
-          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 backdrop-blur-xl shadow-sm">
-            <span className="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold block">Avg Daily XP</span>
-            <h4 className="text-xl font-black text-purple-600 dark:text-purple-400 mt-1">{leagueStats?.averageDailyXP || 0} XP/day</h4>
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">{leagueStats?.leaguePromotions || 0} promotions</span>
+          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 backdrop-blur-xl shadow-sm overflow-hidden min-w-0">
+            <span className="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold block truncate">Avg Daily XP</span>
+            <h4 className="text-lg sm:text-xl font-black text-purple-600 dark:text-purple-400 mt-1 truncate">{leagueStats?.averageDailyXP || 0} XP/day</h4>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">{leagueStats?.leaguePromotions || 0} promotions</span>
           </div>
         </div>
 
         {/* Daily XP Trend Chart (Recharts) */}
         {chartXpTrend.length > 0 && (
-          <div className="p-6 rounded-3xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 backdrop-blur-xl shadow-md dark:shadow-xl space-y-4">
+          <div className="p-4 sm:p-6 rounded-3xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 backdrop-blur-xl shadow-md dark:shadow-xl space-y-4 overflow-hidden min-w-0">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
               <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Sparkles size={16} className="text-amber-500 dark:text-amber-400" />
@@ -541,13 +541,14 @@ const Analytics = () => {
           </div>
 
           {/* Grid of correlation charts */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* Grid of correlation charts */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 min-w-0">
 
             {/* Chart 1: Weight vs Calories */}
-            <div className="glass-panel p-6 rounded-2xl border border-gold/15 flex flex-col">
+            <div className="glass-panel p-4 sm:p-6 rounded-2xl border border-gold/15 flex flex-col overflow-hidden min-w-0">
               <div className="flex items-center gap-2 border-b border-gold/5 pb-2 mb-4">
                 <TrendingUp className="h-4 w-4 text-gold" />
-                <span className="text-xs font-bold uppercase tracking-wider text-snow-dim">Weight vs. Calorie Intake</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-snow-dim truncate">Weight vs. Calorie Intake</span>
               </div>
               {chartWeightCalories.length < 2 ? (
                 <div className="flex-1 flex flex-col items-center justify-center py-12 text-center text-xs text-snow-dim">
@@ -555,7 +556,7 @@ const Analytics = () => {
                   Log both weight logs and calories to see this chart.
                 </div>
               ) : (
-                <div className="h-[260px] w-full">
+                <div className="h-[260px] w-full min-w-0">
                   <ResponsiveContainer width="100%" height="100%">
                     <ComposedChart data={chartWeightCalories}>
                       <CartesianGrid strokeDasharray="3 3" stroke="rgba(191, 161, 129, 0.05)" />
@@ -582,10 +583,10 @@ const Analytics = () => {
             </div>
 
             {/* Chart 2: Workouts vs Weight */}
-            <div className="glass-panel p-6 rounded-2xl border border-gold/15 flex flex-col">
+            <div className="glass-panel p-4 sm:p-6 rounded-2xl border border-gold/15 flex flex-col overflow-hidden min-w-0">
               <div className="flex items-center gap-2 border-b border-gold/5 pb-2 mb-4">
                 <Dumbbell className="h-4 w-4 text-gold" />
-                <span className="text-xs font-bold uppercase tracking-wider text-snow-dim">Weekly Workouts Completed vs. Weight Trend</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-snow-dim truncate">Weekly Workouts Completed vs. Weight Trend</span>
               </div>
               {chartWorkoutWeight.length < 2 ? (
                 <div className="flex-1 flex flex-col items-center justify-center py-12 text-center text-xs text-snow-dim">
@@ -593,7 +594,7 @@ const Analytics = () => {
                   Log workouts and weight logs to see weekly correlation.
                 </div>
               ) : (
-                <div className="h-[260px] w-full">
+                <div className="h-[260px] w-full min-w-0">
                   <ResponsiveContainer width="100%" height="100%">
                     <ComposedChart data={chartWorkoutWeight}>
                       <CartesianGrid strokeDasharray="3 3" stroke="rgba(191, 161, 129, 0.05)" />
@@ -620,10 +621,10 @@ const Analytics = () => {
             </div>
 
             {/* Chart 3: Sleep Hours vs Workout Completion */}
-            <div className="glass-panel p-6 rounded-2xl border border-gold/15 flex flex-col">
+            <div className="glass-panel p-4 sm:p-6 rounded-2xl border border-gold/15 flex flex-col overflow-hidden min-w-0">
               <div className="flex items-center gap-2 border-b border-gold/5 pb-2 mb-4">
                 <Moon className="h-4 w-4 text-gold" />
-                <span className="text-xs font-bold uppercase tracking-wider text-snow-dim">Sleep Hours vs. Workout Activity</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-snow-dim truncate">Sleep Hours vs. Workout Activity</span>
               </div>
               {chartSleepWorkout.length < 2 ? (
                 <div className="flex-1 flex flex-col items-center justify-center py-12 text-center text-xs text-snow-dim">
@@ -631,7 +632,7 @@ const Analytics = () => {
                   Log sleep hours and workouts to see details.
                 </div>
               ) : (
-                <div className="h-[260px] w-full">
+                <div className="h-[260px] w-full min-w-0">
                   <ResponsiveContainer width="100%" height="100%">
                     <ComposedChart data={chartSleepWorkout}>
                       <CartesianGrid strokeDasharray="3 3" stroke="rgba(191, 161, 129, 0.05)" />
@@ -658,10 +659,10 @@ const Analytics = () => {
             </div>
 
             {/* Chart 4: Macro Adherence */}
-            <div className="glass-panel p-6 rounded-2xl border border-gold/15 flex flex-col">
+            <div className="glass-panel p-4 sm:p-6 rounded-2xl border border-gold/15 flex flex-col overflow-hidden min-w-0">
               <div className="flex items-center gap-2 border-b border-gold/5 pb-2 mb-4">
                 <PieChart className="h-4 w-4 text-gold" />
-                <span className="text-xs font-bold uppercase tracking-wider text-snow-dim">Macros Intake vs. Daily Goals</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-snow-dim truncate">Macros Intake vs. Daily Goals</span>
               </div>
               {chartMacroAdherence.length === 0 ? (
                 <div className="flex-1 flex flex-col items-center justify-center py-12 text-center text-xs text-snow-dim">
@@ -669,7 +670,7 @@ const Analytics = () => {
                   Log daily meals inside the Calorie Counter to view macro targets adherence.
                 </div>
               ) : (
-                <div className="h-[260px] w-full">
+                <div className="h-[260px] w-full min-w-0">
                   <ResponsiveContainer width="100%" height="100%">
                     <ComposedChart data={chartMacroAdherence}>
                       <CartesianGrid strokeDasharray="3 3" stroke="rgba(191, 161, 129, 0.05)" />
@@ -704,7 +705,7 @@ const Analytics = () => {
             <motion.div
               initial={{ opacity: 0, y: 15 }}
               animate={{ opacity: 1, y: 0 }}
-              className="glass-panel p-6 rounded-3xl space-y-4 mt-6"
+              className="glass-panel p-4 sm:p-6 rounded-3xl space-y-4 mt-6 overflow-hidden min-w-0 md:col-span-2"
             >
               <div className="flex items-center gap-2.5">
                 <div className="p-2.5 rounded-2xl bg-amber-500/20 text-amber-500 dark:text-amber-400 border border-amber-500/30">
@@ -716,33 +717,33 @@ const Analytics = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                <div className="p-4 rounded-2xl bg-navy-light/40 border border-gold/15">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-snow-dim block">Longest Streak</span>
-                  <h4 className="text-xl font-black text-amber-500 dark:text-amber-400 mt-1">{data.workoutStreak || leagueStats?.highestStreak || 0} Days</h4>
-                  <span className="text-[10px] text-snow-dim">Unstoppable consistency</span>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+                <div className="p-3 sm:p-4 rounded-2xl bg-navy-light/40 border border-gold/15 overflow-hidden min-w-0">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-snow-dim block truncate">Longest Streak</span>
+                  <h4 className="text-lg sm:text-xl font-black text-amber-500 dark:text-amber-400 mt-1 truncate">{data.workoutStreak || leagueStats?.highestStreak || 0} Days</h4>
+                  <span className="text-[10px] text-snow-dim block truncate">Unstoppable consistency</span>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-navy-light/40 border border-gold/15">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-snow-dim block">Highest XP Earned</span>
-                  <h4 className="text-xl font-black text-emerald-500 dark:text-emerald-400 mt-1">{leagueStats?.highestXP || 0} XP</h4>
-                  <span className="text-[10px] text-snow-dim">Peak season record</span>
+                <div className="p-3 sm:p-4 rounded-2xl bg-navy-light/40 border border-gold/15 overflow-hidden min-w-0">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-snow-dim block truncate">Highest XP Earned</span>
+                  <h4 className="text-lg sm:text-xl font-black text-emerald-500 dark:text-emerald-400 mt-1 truncate">{leagueStats?.highestXP || 0} XP</h4>
+                  <span className="text-[10px] text-snow-dim block truncate">Peak season record</span>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-navy-light/40 border border-gold/15">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-snow-dim block">Max Single-Day Water</span>
-                  <h4 className="text-xl font-black text-sky-500 dark:text-sky-400 mt-1">
+                <div className="p-3 sm:p-4 rounded-2xl bg-navy-light/40 border border-gold/15 overflow-hidden min-w-0">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-snow-dim block truncate">Max Single-Day Water</span>
+                  <h4 className="text-lg sm:text-xl font-black text-sky-500 dark:text-sky-400 mt-1 truncate">
                     {Math.max(...(data.waterLogs?.map(l => l.amount) || [0]), 3000)} ml
                   </h4>
-                  <span className="text-[10px] text-snow-dim">Peak hydration record</span>
+                  <span className="text-[10px] text-snow-dim block truncate">Peak hydration record</span>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-navy-light/40 border border-gold/15">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-snow-dim block">Max Sleep Logged</span>
-                  <h4 className="text-xl font-black text-purple-500 dark:text-purple-400 mt-1">
+                <div className="p-3 sm:p-4 rounded-2xl bg-navy-light/40 border border-gold/15 overflow-hidden min-w-0">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-snow-dim block truncate">Max Sleep Logged</span>
+                  <h4 className="text-lg sm:text-xl font-black text-purple-500 dark:text-purple-400 mt-1 truncate">
                     {Math.max(...(data.sleepLogs?.map(l => l.hoursSlept) || [0]), 8)} Hours
                   </h4>
-                  <span className="text-[10px] text-snow-dim">Optimal recovery record</span>
+                  <span className="text-[10px] text-snow-dim block truncate">Optimal recovery record</span>
                 </div>
               </div>
             </motion.div>

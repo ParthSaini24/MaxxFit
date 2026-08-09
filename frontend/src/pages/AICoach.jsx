@@ -53,6 +53,7 @@ export default function AICoach() {
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [analyzingImage, setAnalyzingImage] = useState(false);
   const chatEndRef = useRef(null);
+  const textareaRef = useRef(null);
 
   // Conversation Management States
   const [conversations, setConversations] = useState([]);
@@ -625,37 +626,37 @@ export default function AICoach() {
 
     if (isSpeakingThis) {
       return (
-        <div className="flex items-center gap-1 bg-navy/60 p-1.5 rounded-lg border border-gold/20 shadow-sm shrink-0">
+        <div className="inline-flex items-center gap-1.5 bg-navy/80 px-2 py-1 rounded-lg border border-gold/30 shadow-sm shrink-0">
           <Equalizer />
           {isSpeechPaused ? (
             <button
               type="button"
               onClick={resumeSpeech}
-              className="p-1 text-gold hover:text-gold-hover hover:bg-gold/10 rounded transition-colors"
+              className="p-1 text-gold hover:text-gold-hover hover:bg-gold/10 rounded transition-colors cursor-pointer"
               title="Resume voice playback"
               aria-label="Resume voice playback"
             >
-              <Play className="h-3.5 w-3.5" />
+              <Play className="h-3 w-3" />
             </button>
           ) : (
             <button
               type="button"
               onClick={pauseSpeech}
-              className="p-1 text-gold hover:text-gold-hover hover:bg-gold/10 rounded transition-colors"
+              className="p-1 text-gold hover:text-gold-hover hover:bg-gold/10 rounded transition-colors cursor-pointer"
               title="Pause voice playback"
               aria-label="Pause voice playback"
             >
-              <Pause className="h-3.5 w-3.5" />
+              <Pause className="h-3 w-3" />
             </button>
           )}
           <button
             type="button"
             onClick={stopSpeech}
-            className="p-1 text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded transition-colors"
+            className="p-1 text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded transition-colors cursor-pointer"
             title="Stop voice playback"
             aria-label="Stop voice playback"
           >
-            <Square className="h-3.5 w-3.5" />
+            <Square className="h-3 w-3" />
           </button>
         </div>
       );
@@ -856,12 +857,44 @@ export default function AICoach() {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [chatHistory, sendingMessage]);
 
+  // Auto-resize textarea as user types multi-line text (ChatGPT-style)
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+
+    if (!inputMessage) {
+      textarea.style.height = '42px';
+      return;
+    }
+
+    textarea.style.height = '42px';
+    const scrollHeight = textarea.scrollHeight;
+    const newHeight = Math.min(Math.max(scrollHeight, 42), 140);
+    textarea.style.height = `${newHeight}px`;
+  }, [inputMessage]);
+
+  // Handle Key Down for multi-line support (Enter = Send, Shift+Enter = Newline)
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (!inputMessage.trim() || sendingMessage || loadingChat) return;
+      const userMessageText = inputMessage.trim();
+      triggerAutoSend(userMessageText);
+      if (textareaRef.current) {
+        textareaRef.current.style.height = '42px';
+      }
+    }
+  };
+
   // Send Message
   const handleSendMessage = async (e) => {
     e.preventDefault();
-    if (!inputMessage.trim()) return;
+    if (!inputMessage.trim() || sendingMessage || loadingChat) return;
     const userMessageText = inputMessage.trim();
     triggerAutoSend(userMessageText);
+    if (textareaRef.current) {
+      textareaRef.current.style.height = '42px';
+    }
   };
 
   // Handle Food Photo Upload with Canvas Compression
@@ -926,9 +959,10 @@ export default function AICoach() {
         // Trigger Auto Speak if enabled
         if (autoSpeak && res.data.coachMessage) {
           const analysis = res.data.coachMessage.imageAnalysis;
-          const msgText = analysis
-            ? `Here is your food estimate: ${analysis.foodName}. Serving size ${analysis.servingSize}. It has ${analysis.calories} calories, ${analysis.protein} grams of protein, ${analysis.carbs} grams of carbohydrates, and ${analysis.fat} grams of fat.`
-            : res.data.coachMessage.content;
+          const isFood = analysis && analysis.isFood !== false && (analysis.confidence || 0) >= 0.5 && (analysis.calories || 0) > 0;
+          const msgText = isFood
+            ? `Here is your food estimate: ${analysis.foodName}. Serving size ${analysis.servingSize || 'standard'}. It has ${analysis.calories} calories, ${analysis.protein} grams of protein, ${analysis.carbs} grams of carbohydrates, and ${analysis.fat} grams of fat.`
+            : (analysis?.message || res.data.coachMessage.content || "I couldn't identify any food items in this photo. Please upload a clear photo of your meal.");
 
           setTimeout(() => {
             speakMessage(res.data.coachMessage._id, msgText);
@@ -1353,7 +1387,7 @@ export default function AICoach() {
         </AnimatePresence>
 
         {/* Chat Engine (Main Panel) */}
-        <div className="flex-1 glass-panel rounded-2xl border border-gold/15 overflow-hidden flex flex-col h-full relative">
+        <div className="flex-1 glass-panel rounded-2xl border border-gold/15 overflow-hidden flex flex-col h-full relative min-w-0">
           {/* Chat Panel Header */}
           <div className="px-6 py-4 border-b border-gold/10 flex items-center justify-between bg-navy-light/20">
             <div className="flex items-center gap-2">
@@ -1544,7 +1578,7 @@ export default function AICoach() {
           </AnimatePresence>
 
           {/* Dialog Stream */}
-          <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-navy/35">
+          <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 md:p-6 space-y-4 bg-navy/35">
             {loadingChat ? (
               <div className="flex h-full items-center justify-center">
                 <BrandedLoader size="lg" />
@@ -1748,11 +1782,16 @@ export default function AICoach() {
                     );
                   }
 
-                  if (analysis && msg.role === 'model' && (analysis.confidence !== undefined || analysis.message)) {
+                  if (analysis && msg.role === 'model' && (analysis.confidence !== undefined || analysis.message || analysis.foodName)) {
                     const hasLog = analysis.isLogged;
                     const confidence = analysis.confidence || 0;
+                    const isFood = analysis.isFood !== false && confidence >= 0.5 && (analysis.calories || 0) > 0;
 
-                    if (confidence < 0.5) {
+                    if (!isFood) {
+                      const nonFoodText = analysis.message || (analysis.foodName
+                        ? `The uploaded image appears to show ${analysis.foodName}, which is not a food item. Please upload a clear photo of your meal to calculate calories and macros.`
+                        : "I couldn't identify any food items in this photo. Please ensure it's clear, well-lit, and contains a visible meal.");
+
                       return (
                         <div
                           key={msg._id}
@@ -1761,18 +1800,25 @@ export default function AICoach() {
                           <div className="h-7 w-7 rounded-lg bg-gold/10 border border-gold/20 flex items-center justify-center text-gold shrink-0 mt-0.5">
                             <Brain className="h-3.5 w-3.5" />
                           </div>
-                          <div className="max-w-[80%] rounded-2xl px-4 py-3 text-xs leading-relaxed shadow-sm bg-red-950/20 border border-red-500/20 text-red-200 rounded-tl-none font-medium">
-                            <div className="flex items-center gap-1.5 font-bold mb-1 text-red-400">
-                              <AlertCircle className="h-4 w-4 shrink-0" />
-                              <span>Analysis Failed</span>
+                          <div className="max-w-[88%] sm:max-w-[82%] md:max-w-[75%] space-y-1">
+                            <div className="rounded-2xl px-4 py-3 text-xs leading-relaxed shadow-sm bg-amber-950/25 border border-amber-500/25 text-snow rounded-tl-none font-medium space-y-2">
+                              <div className="flex items-center gap-1.5 font-bold text-amber-400 border-b border-amber-500/15 pb-1.5">
+                                <AlertCircle className="h-4 w-4 shrink-0" />
+                                <span>Not a Food Item</span>
+                              </div>
+                              <p className="text-snow-dim leading-relaxed">{nonFoodText}</p>
                             </div>
-                            <p>{analysis.message || "I couldn't confidently identify any food items in this photo. Please ensure it's clear, well-lit, and contains a visible meal."}</p>
+                            {hasSpeechSyn && (
+                              <div className="flex items-center justify-start pl-1 pt-0.5">
+                                <SpeakerControls messageId={msg._id} text={nonFoodText} />
+                              </div>
+                            )}
                           </div>
                         </div>
                       );
                     }
 
-                    const speechText = `Here is your food estimate: ${analysis.foodName}. Serving size ${analysis.servingSize}. It has ${analysis.calories} calories, ${analysis.protein} grams of protein, ${analysis.carbs} grams of carbohydrates, and ${analysis.fat} grams of fat.`;
+                    const speechText = `Here is your food estimate: ${analysis.foodName}. Serving size ${analysis.servingSize || 'standard'}. It has ${analysis.calories} calories, ${analysis.protein} grams of protein, ${analysis.carbs} grams of carbohydrates, and ${analysis.fat} grams of fat.`;
 
                     return (
                       <div
@@ -1783,25 +1829,25 @@ export default function AICoach() {
                           <Brain className="h-3.5 w-3.5" />
                         </div>
 
-                        <div className="max-w-[85%] md:max-w-[70%] rounded-2xl px-5 py-4 text-xs leading-relaxed shadow-lg bg-navy-light border border-gold/20 rounded-tl-none space-y-4">
-                          <div className="flex items-start justify-between border-b border-gold/10 pb-2">
-                            <div>
-                              <span className="text-[9px] bg-gold/10 text-gold border border-gold/20 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">
-                                Visual Food Estimate
-                              </span>
-                              <h4 className="text-sm font-black text-snow mt-1.5">{analysis.foodName}</h4>
-                              <p className="text-[10px] text-snow-dim mt-0.5 font-medium">
+                        <div className="max-w-[92%] sm:max-w-[85%] md:max-w-[75%] rounded-2xl p-4 sm:p-5 text-xs leading-relaxed shadow-lg bg-navy-light border border-gold/20 rounded-tl-none space-y-3.5">
+                          {/* Header / Badges Row */}
+                          <div className="flex items-center gap-2 border-b border-gold/10 pb-2.5">
+                            <span className="text-[9px] sm:text-[10px] bg-gold/10 text-gold border border-gold/20 px-2.5 py-0.5 rounded-full font-extrabold uppercase tracking-wider whitespace-nowrap">
+                              Visual Food Estimate
+                            </span>
+                            <span className="text-[9px] sm:text-[10px] font-bold text-snow-dim bg-navy/40 px-2 py-0.5 rounded-full border border-gold/10 uppercase tracking-wider whitespace-nowrap">
+                              {Math.round(confidence * 100)}% Match
+                            </span>
+                          </div>
+
+                          {/* Food Title & Serving Info */}
+                          <div>
+                            <h4 className="text-base sm:text-lg font-black text-snow leading-snug">{analysis.foodName}</h4>
+                            {analysis.servingSize && (
+                              <p className="text-xs text-snow-dim mt-0.5 font-medium">
                                 Est. Serving: <span className="text-gold font-bold">{analysis.servingSize}</span>
                               </p>
-                            </div>
-                            <div className="flex items-center gap-2 shrink-0">
-                              {hasSpeechSyn && (
-                                <SpeakerControls messageId={msg._id} text={speechText} />
-                              )}
-                              <div className="text-[9px] font-bold text-snow-dim bg-navy/40 px-2 py-1 rounded border border-gold/5 uppercase tracking-wider">
-                                {Math.round(confidence * 100)}% Match
-                              </div>
-                            </div>
+                            )}
                           </div>
 
                           <div className="text-[10px] text-gold/80 bg-gold/5 border border-gold/10 px-3 py-2 rounded-lg leading-snug">
@@ -1831,16 +1877,21 @@ export default function AICoach() {
                             </div>
                           </div>
 
-                          <div className="flex justify-end pt-1">
+                          {/* Footer Action Row */}
+                          <div className="flex items-center justify-between gap-2 pt-2 border-t border-gold/10">
+                            {hasSpeechSyn ? (
+                              <SpeakerControls messageId={msg._id} text={speechText} />
+                            ) : <div />}
+
                             {hasLog ? (
-                              <div className="flex items-center gap-1.5 bg-green-500/10 border border-green-500/20 text-green-400 py-1.5 px-4 rounded-xl text-[10px] font-bold shadow-md">
+                              <div className="flex items-center gap-1.5 bg-green-500/10 border border-green-500/20 text-green-400 py-1.5 px-3.5 rounded-xl text-[10px] font-bold shadow-md">
                                 <Check className="h-3.5 w-3.5" />
-                                <span>Logged to Calorie Counter</span>
+                                <span>Logged to Tracker</span>
                               </div>
                             ) : (
                               <button
                                 onClick={() => handleLogToTracker(msg._id, analysis)}
-                                className="flex items-center gap-1.5 bg-gold hover:bg-gold-hover text-navy text-[10px] font-extrabold py-2 px-4 rounded-xl shadow-lg transition-colors"
+                                className="flex items-center gap-1.5 bg-gold hover:bg-gold-hover text-navy text-[10px] font-extrabold py-2 px-3.5 rounded-xl shadow-lg transition-colors cursor-pointer"
                               >
                                 <Plus className="h-3.5 w-3.5" />
                                 <span>Log to Tracker</span>
@@ -1855,7 +1906,7 @@ export default function AICoach() {
                   return (
                     <div
                       key={msg._id}
-                      className={`flex items-start gap-2.5 ${isUser ? 'justify-end' : 'justify-start'}`}
+                      className={`flex items-start gap-2 sm:gap-2.5 ${isUser ? 'justify-end' : 'justify-start'}`}
                     >
                       {/* Coach avatar */}
                       {!isUser && (
@@ -1864,8 +1915,8 @@ export default function AICoach() {
                         </div>
                       )}
 
-                      <div className="flex items-start gap-2 max-w-[80%]">
-                        <div className={`rounded-2xl px-4 py-3 text-xs leading-relaxed shadow-sm
+                      <div className="max-w-[88%] sm:max-w-[82%] md:max-w-[75%] space-y-1">
+                        <div className={`rounded-2xl px-4 py-3 text-xs sm:text-[13px] leading-relaxed shadow-sm
                         ${isUser
                             ? 'bg-gold text-navy font-bold rounded-tr-none'
                             : 'bg-navy-light border border-gold/10 text-snow font-medium rounded-tl-none'
@@ -1882,7 +1933,7 @@ export default function AICoach() {
                                 <p className="text-[9px] text-navy/60 text-right mt-1 font-bold">Food Photo</p>
                               </div>
                             ) : (
-                              msg.content
+                              <p className="whitespace-pre-wrap">{msg.content}</p>
                             )
                           ) : (
                             <ReactMarkdown
@@ -1900,8 +1951,10 @@ export default function AICoach() {
                             </ReactMarkdown>
                           )}
                         </div>
+
+                        {/* Coach Message Actions (Speaker Controls) */}
                         {!isUser && hasSpeechSyn && (
-                          <div className="self-center shrink-0">
+                          <div className="flex items-center justify-start pl-1 pt-0.5">
                             <SpeakerControls messageId={msg._id} text={msg.content} />
                           </div>
                         )}
@@ -2004,7 +2057,7 @@ export default function AICoach() {
           )}
 
           {/* Input Text Form */}
-          <form onSubmit={handleSendMessage} className="p-4 border-t border-gold/10 bg-navy-light/10 flex gap-2 items-center">
+          <form onSubmit={handleSendMessage} className="p-3 sm:p-4 border-t border-gold/10 bg-navy-light/10 flex gap-2 items-end min-w-0 w-full">
             <input
               type="file"
               accept="image/*"
@@ -2015,7 +2068,7 @@ export default function AICoach() {
             />
             <label
               htmlFor="food-photo-upload"
-              className={`p-3 bg-navy-light/45 hover:bg-navy-light/75 text-gold border border-gold/10 hover:border-gold/25 rounded-xl transition-all flex items-center justify-center shrink-0 cursor-pointer shadow-lg shadow-gold/5 hover:scale-105 active:scale-95 ${(sendingMessage || loadingChat) ? 'opacity-50 pointer-events-none' : ''
+              className={`h-10 w-10 sm:h-[42px] sm:w-[42px] bg-navy-light/45 hover:bg-navy-light/75 text-gold border border-gold/10 hover:border-gold/25 rounded-xl transition-all flex items-center justify-center shrink-0 cursor-pointer shadow-lg shadow-gold/5 hover:scale-105 active:scale-95 ${(sendingMessage || loadingChat) ? 'opacity-50 pointer-events-none' : ''
                 }`}
               title="Upload food photo for analysis"
             >
@@ -2027,7 +2080,7 @@ export default function AICoach() {
                 type="button"
                 onClick={handleMicClick}
                 disabled={sendingMessage || loadingChat}
-                className={`p-3 rounded-xl border transition-all flex items-center justify-center shrink-0 shadow-lg hover:scale-105 active:scale-95 relative ${micState === 'listening'
+                className={`h-10 w-10 sm:h-[42px] sm:w-[42px] rounded-xl border transition-all flex items-center justify-center shrink-0 shadow-lg hover:scale-105 active:scale-95 cursor-pointer relative ${micState === 'listening'
                     ? 'bg-red-500/20 text-red-500 border-red-500/35 animate-pulse'
                     : micState === 'processing'
                       ? 'bg-gold/20 text-gold border-gold/35 cursor-wait'
@@ -2060,7 +2113,7 @@ export default function AICoach() {
               <button
                 type="button"
                 disabled={true}
-                className="p-3 bg-navy-light/25 text-snow-dim/45 border border-gold/5 rounded-xl flex items-center justify-center shrink-0 cursor-not-allowed"
+                className="h-10 w-10 sm:h-[42px] sm:w-[42px] bg-navy-light/25 text-snow-dim/45 border border-gold/5 rounded-xl flex items-center justify-center shrink-0 cursor-not-allowed"
                 title="Voice input is not supported in this browser."
                 aria-label="Voice input not supported"
               >
@@ -2068,24 +2121,25 @@ export default function AICoach() {
               </button>
             )}
 
-            <input
-              type="text"
+            <textarea
+              ref={textareaRef}
+              rows={1}
               placeholder={
-                !hasSpeechRec
-                  ? "Type your message (Voice input unsupported)..."
-                  : micState === 'listening'
-                    ? "Listening..."
-                    : "Type your message to the coach..."
+                micState === 'listening'
+                  ? "Listening..."
+                  : "Ask anything..."
               }
               value={inputMessage}
               onChange={(e) => setInputMessage(e.target.value)}
+              onKeyDown={handleKeyDown}
               disabled={sendingMessage || loadingChat}
-              className="flex-1 glass-input px-4 py-3 rounded-xl text-snow text-xs focus:outline-none disabled:opacity-50"
+              className="flex-1 min-w-0 glass-input px-3.5 sm:px-4 py-2.5 rounded-xl text-snow text-xs leading-5 focus:outline-none disabled:opacity-50 resize-none max-h-36 overflow-y-auto placeholder:text-snow-dim/45"
             />
             <button
               type="submit"
               disabled={!inputMessage.trim() || sendingMessage || loadingChat}
-              className="p-3 bg-gold hover:bg-gold-hover text-navy rounded-xl transition-colors disabled:opacity-50 flex items-center justify-center shrink-0 shadow-lg shadow-gold/5"
+              className="h-10 w-10 sm:h-[42px] sm:w-[42px] bg-gold hover:bg-gold-hover text-navy rounded-xl transition-colors disabled:opacity-50 flex items-center justify-center shrink-0 shadow-lg shadow-gold/5 cursor-pointer"
+              title="Send message"
             >
               <Send className="h-4 w-4" />
             </button>

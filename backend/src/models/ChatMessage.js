@@ -30,6 +30,7 @@ const chatMessageSchema = new mongoose.Schema({
   },
   imageAnalysis: {
     type: {
+      isFood: { type: Boolean, default: true },
       foodName: { type: String },
       servingSize: { type: String },
       calories: { type: Number },

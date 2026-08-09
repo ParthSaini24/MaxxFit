@@ -87,10 +87,10 @@ const TIER_CONFIG = {
 };
 
 const SIZE_MAP = {
-  sm: { box: 'w-14 h-16', icon: 24, text: 'text-xs', levelText: 'text-[9px]' },
-  md: { box: 'w-24 h-28', icon: 36, text: 'text-sm', levelText: 'text-[10px]' },
-  lg: { box: 'w-36 h-40', icon: 48, text: 'text-base', levelText: 'text-xs' },
-  xl: { box: 'w-56 sm:w-64 h-64 sm:h-72', icon: 80, text: 'text-xl', levelText: 'text-sm' }
+  sm: { box: 'w-10 sm:w-14 h-12 sm:h-16', icon: 20, text: 'text-xs', levelText: 'text-[8px] sm:text-[9px]' },
+  md: { box: 'w-20 sm:w-24 h-24 sm:h-28', icon: 32, text: 'text-sm', levelText: 'text-[9px] sm:text-[10px]' },
+  lg: { box: 'w-28 sm:w-36 h-32 sm:h-40', icon: 44, text: 'text-base', levelText: 'text-xs' },
+  xl: { box: 'w-44 sm:w-56 md:w-64 h-48 sm:h-64 md:h-72', icon: 70, text: 'text-lg sm:text-xl', levelText: 'text-xs sm:text-sm' }
 };
 
 const romanMap = { 1: 'I', 2: 'II', 3: 'III', 4: 'IV' };
@@ -219,7 +219,7 @@ export const LeagueBadge = ({
 
         {/* Level numeral badge tag (optional) */}
         {showLevelTag && level > 0 && tierKey !== 'maxxfit_legend' && tierKey !== 'alpha' && tierKey !== 'elite' && tierKey !== 'legend' && (
-          <span className={`absolute -bottom-1 -right-1 px-2 py-0.5 rounded-full bg-slate-950/90 border ${config.border} font-extrabold ${config.text} ${sizeConfig.levelText} leading-none shadow-xl z-20`}>
+          <span className={`absolute -bottom-0.5 -right-0.5 sm:-bottom-1 sm:-right-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-slate-950/90 border ${config.border} font-extrabold ${config.text} ${sizeConfig.levelText} leading-none shadow-xl z-20`}>
             {['', 'I', 'II', 'III', 'IV'][level] || level}
           </span>
         )}

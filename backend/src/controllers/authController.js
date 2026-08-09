@@ -265,6 +265,8 @@ const googleAuth = async (req, res, next) => {
       success: true,
       _id: user._id,
       email: user.email,
+      name: user.profile?.name || displayName || '',
+      profile: user.profile || { name: displayName },
       isOnboarded: user.isOnboarded,
       sidebarPinned: user.sidebarPinned || false,
       sidebarWidth: user.sidebarWidth || 280,

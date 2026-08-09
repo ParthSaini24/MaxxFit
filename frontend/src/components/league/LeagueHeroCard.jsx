@@ -26,7 +26,7 @@ export const LeagueHeroCard = ({
   const seasonYear = season.seasonYear || new Date().getFullYear();
 
   return (
-    <div className={`relative bg-white dark:bg-gradient-to-br dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/60 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-7 shadow-xl dark:shadow-2xl overflow-hidden backdrop-blur-xl ${className}`}>
+    <div className={`relative bg-white dark:bg-gradient-to-br dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/60 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-6 md:p-7 shadow-xl dark:shadow-2xl overflow-hidden backdrop-blur-xl ${className}`}>
       {/* Decorative ambient background glows */}
       <div className="absolute -top-24 -right-24 w-72 h-72 bg-purple-600/15 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
@@ -62,9 +62,9 @@ export const LeagueHeroCard = ({
       </div>
 
       {/* Main Content Layout */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center relative z-10">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center relative z-10">
         {/* Left: Badge & Titles */}
-        <div className="md:col-span-5 flex flex-col sm:flex-row items-center sm:items-start md:items-center gap-5 text-center sm:text-left md:text-left min-w-0">
+        <div className="lg:col-span-5 flex flex-col items-center text-center gap-4 min-w-0 w-full">
           <LeagueBadge
             league={currentLeague}
             xp={currentXP}
@@ -74,9 +74,9 @@ export const LeagueHeroCard = ({
             onClick={() => setShowShowcase(true)}
           />
 
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 w-full">
             <span className="text-xs uppercase font-extrabold tracking-widest text-slate-500 dark:text-slate-400">Current Rank</span>
-            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mt-0.5">
+            <div className="flex flex-wrap items-center justify-center gap-2 mt-0.5">
               <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight leading-tight">
                 {typeof currentLeague === 'object' ? currentLeague.name : (currentLeague || 'Rookie I')}
               </h2>
@@ -88,7 +88,7 @@ export const LeagueHeroCard = ({
               )}
             </div>
 
-            <div className="flex items-center justify-center sm:justify-start gap-2 mt-2">
+            <div className="flex items-center justify-center gap-2 mt-2">
               <span className="text-xs text-slate-700 dark:text-slate-300 font-medium flex items-center gap-1 bg-slate-100 dark:bg-slate-800/60 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm">
                 <Award size={13} className="text-purple-500 dark:text-purple-400" />
                 Season High: <strong className="text-slate-900 dark:text-white">{typeof highestLeague === 'object' ? highestLeague.name : highestLeague}</strong>
@@ -113,28 +113,28 @@ export const LeagueHeroCard = ({
                       initial={{ opacity: 0, y: 10, scale: 0.95 }}
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 5, scale: 0.95 }}
-                      className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300 shadow-2xl z-50 backdrop-blur-xl"
+                      className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 max-w-[calc(100vw-3rem)] p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300 shadow-2xl z-50 backdrop-blur-xl"
                     >
                       <h5 className="font-bold text-slate-900 dark:text-white mb-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-1.5">
                         <span>XP Progress Breakdown</span>
                         <span className="text-amber-600 dark:text-amber-400">{currentXP} XP</span>
                       </h5>
                       <div className="space-y-1.5">
-                        <div className="flex justify-between">
-                          <span className="text-slate-500 dark:text-slate-400">Current Tier:</span>
-                          <span className="font-semibold text-slate-900 dark:text-white">{typeof currentLeague === 'object' ? currentLeague.name : currentLeague}</span>
+                        <div className="flex justify-between gap-2">
+                          <span className="text-slate-500 dark:text-slate-400 shrink-0">Current Tier:</span>
+                          <span className="font-semibold text-slate-900 dark:text-white text-right truncate">{typeof currentLeague === 'object' ? currentLeague.name : currentLeague}</span>
                         </div>
-                        <div className="flex justify-between">
-                          <span className="text-slate-500 dark:text-slate-400">Next Milestone:</span>
-                          <span className="font-semibold text-amber-600 dark:text-amber-400">{nextLeague?.name || 'Max Level'}</span>
+                        <div className="flex justify-between gap-2">
+                          <span className="text-slate-500 dark:text-slate-400 shrink-0">Next Milestone:</span>
+                          <span className="font-semibold text-amber-600 dark:text-amber-400 text-right truncate">{nextLeague?.name || 'Max Level'}</span>
                         </div>
-                        <div className="flex justify-between">
-                          <span className="text-slate-500 dark:text-slate-400">XP Remaining:</span>
-                          <span className="font-semibold text-slate-900 dark:text-white">{remainingXP} XP</span>
+                        <div className="flex justify-between gap-2">
+                          <span className="text-slate-500 dark:text-slate-400 shrink-0">XP Remaining:</span>
+                          <span className="font-semibold text-slate-900 dark:text-white text-right">{remainingXP} XP</span>
                         </div>
-                        <div className="flex justify-between">
-                          <span className="text-slate-500 dark:text-slate-400">Tier Progress:</span>
-                          <span className="font-semibold text-emerald-600 dark:text-emerald-400">{progressPct}%</span>
+                        <div className="flex justify-between gap-2">
+                          <span className="text-slate-500 dark:text-slate-400 shrink-0">Tier Progress:</span>
+                          <span className="font-semibold text-emerald-600 dark:text-emerald-400 text-right">{progressPct}%</span>
                         </div>
                       </div>
                     </motion.div>

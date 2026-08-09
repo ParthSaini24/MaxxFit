@@ -679,18 +679,19 @@ const analyzeImage = async (req, res, next) => {
     const genAI = new GoogleGenerativeAI(apiKey);
     const model = genAI.getGenerativeModel({ model: 'gemini-3.1-flash-lite' });
 
-    const prompt = `Identify the food(s) in this image and estimate their calorie and macronutrient content.
+    const prompt = `Identify if the image contains edible food or beverage and estimate its calorie and macronutrient content.
 Format your response strictly as a JSON object with the following fields:
 {
+  "isFood": boolean (set to true ONLY if the image contains edible food, meals, dishes, ingredients, or drinks. Set to false if the image depicts a non-food item such as a person, phone, laptop, animal, household object, clothing, etc.),
   "confidence": number (a score between 0 and 1 indicating how confident you are that this is a food item),
-  "foodName": string (identified food name(s), e.g. "Idli with Sambar"),
-  "servingSize": string (estimated serving size, e.g. "2 pieces with 1 bowl"),
-  "calories": number (estimated calories in kcal),
-  "protein": number (estimated protein in grams),
-  "carbs": number (estimated carbs in grams),
-  "fat": number (estimated fat in grams),
-  "fiber": number (estimated dietary fiber in grams),
-  "message": string (if confidence is low, explain why, e.g., "The image is too blurry to identify any food.")
+  "foodName": string (identified food name(s), e.g. "Paneer Butter Masala", or the detected object name if not food, e.g. "Smartphone"),
+  "servingSize": string (estimated serving size, e.g. "1 bowl (200g)", or empty string if not food),
+  "calories": number (estimated calories in kcal, 0 if not food),
+  "protein": number (estimated protein in grams, 0 if not food),
+  "carbs": number (estimated carbs in grams, 0 if not food),
+  "fat": number (estimated fat in grams, 0 if not food),
+  "fiber": number (estimated dietary fiber in grams, 0 if not food),
+  "message": string (if not food or low confidence, explain clearly in a friendly coaching tone, e.g., "The uploaded photo shows a smartphone and is not a food item. Please upload a clear photo of your meal to track calories.")
 }
 Do not include any code fences, backticks, or markdown blocks in your response. Just return raw JSON.`;
 
@@ -719,24 +720,40 @@ Do not include any code fences, backticks, or markdown blocks in your response. 
       analysis = JSON.parse(cleanText);
     }
 
+    const confidence = Number(analysis.confidence) || 0;
+    const isFood = analysis.isFood === true || (analysis.isFood !== false && confidence >= 0.5 && Number(analysis.calories) > 0);
+    const calories = isFood ? (Number(analysis.calories) || 0) : 0;
+    const protein = isFood ? (Number(analysis.protein) || 0) : 0;
+    const carbs = isFood ? (Number(analysis.carbs) || 0) : 0;
+    const fat = isFood ? (Number(analysis.fat) || 0) : 0;
+    const fiber = isFood ? (Number(analysis.fiber) || 0) : 0;
+
+    let responseContent = '';
+    if (isFood) {
+      responseContent = `Identified food: ${analysis.foodName} (${calories} kcal)`;
+    } else {
+      responseContent = analysis.message || (analysis.foodName 
+        ? `The uploaded image appears to show ${analysis.foodName}, which is not a food item. Please upload a clear photo of your meal to calculate calories and macros.`
+        : 'I could not detect any food items in this image. Please ensure your photo is clear and contains a visible meal or beverage.');
+    }
+
     // 2. Save model response with analysis data
     const coachMsg = await ChatMessage.create({
       user: req.user.id,
       conversation: activeConversationId,
       role: 'model',
-      content: analysis.confidence >= 0.5 
-        ? `Identified food: ${analysis.foodName} (${analysis.calories} kcal)`
-        : `Could not identify food: ${analysis.message || 'Image does not contain recognizable food.'}`,
+      content: responseContent,
       imageAnalysis: {
+        isFood,
         foodName: analysis.foodName || '',
-        servingSize: analysis.servingSize || '',
-        calories: Number(analysis.calories) || 0,
-        protein: Number(analysis.protein) || 0,
-        carbs: Number(analysis.carbs) || 0,
-        fat: Number(analysis.fat) || 0,
-        fiber: Number(analysis.fiber) || 0,
-        confidence: Number(analysis.confidence) || 0,
-        message: analysis.message || '',
+        servingSize: isFood ? (analysis.servingSize || '') : '',
+        calories,
+        protein,
+        carbs,
+        fat,
+        fiber,
+        confidence,
+        message: isFood ? '' : (analysis.message || responseContent),
         isLogged: false
       }
     });
@@ -746,7 +763,7 @@ Do not include any code fences, backticks, or markdown blocks in your response. 
     if (messageCount <= 2) {
       const conv = await Conversation.findById(activeConversationId);
       if (conv && conv.title === 'New Chat') {
-        conv.title = analysis.confidence >= 0.5 ? analysis.foodName : 'Food Photo Analysis';
+        conv.title = isFood ? analysis.foodName : 'Image Analysis';
         await conv.save();
       }
     }

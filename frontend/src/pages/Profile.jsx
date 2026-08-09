@@ -111,6 +111,29 @@ const Profile = () => {
   const [leagueStats, setLeagueStats] = useState(null);
 
   React.useEffect(() => {
+    if (user?.profile) {
+      setFormData(prev => ({
+        ...prev,
+        name: prev.name || user.profile.name || user.name || '',
+        age: prev.age || user.profile.age || '',
+        gender: prev.gender || user.profile.gender || 'male',
+        height: prev.height || user.profile.height || '',
+        weight: prev.weight || user.profile.weight || '',
+        activityLevel: prev.activityLevel || user.profile.activityLevel || 'moderately_active',
+        fitnessGoal: prev.fitnessGoal || user.profile.fitnessGoal || 'fat_loss',
+        dietPreference: prev.dietPreference || user.profile.dietPreference || 'non-veg',
+        experienceLevel: prev.experienceLevel || user.profile.experienceLevel || 'beginner',
+        includeSupplements: user.profile.includeSupplements !== false,
+        medicalConditions: prev.medicalConditions?.length ? prev.medicalConditions : (user.profile.medicalConditions || []),
+        restDaysCount: typeof user.profile.restDaysCount === 'number' ? user.profile.restDaysCount : (prev.restDaysCount || 2),
+        preferredRestDays: Array.isArray(user.profile.preferredRestDays) && user.profile.preferredRestDays.length > 0
+          ? user.profile.preferredRestDays
+          : (prev.preferredRestDays || ['Saturday', 'Sunday'])
+      }));
+    }
+  }, [user]);
+
+  React.useEffect(() => {
     const fetchLeagueData = async () => {
       try {
         const [statusRes, progressRes, statsRes] = await Promise.all([
@@ -603,82 +626,87 @@ const Profile = () => {
               </div>
 
               {/* Rest Days Settings */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim mb-2">
-                    Number of Rest Days
-                  </label>
-                  <div className="grid grid-cols-4 gap-3">
-                    {[1, 2, 3, 4].map((count) => (
-                      <button
-                        key={count}
-                        type="button"
-                        onClick={() => {
-                          setFormData(prev => {
-                            const newPreferred = prev.preferredRestDays.slice(0, count);
-                            return {
-                              ...prev,
-                              restDaysCount: count,
-                              preferredRestDays: newPreferred
-                            };
-                          });
-                        }}
-                        className={`py-3 rounded-lg text-xs font-bold uppercase tracking-wider border transition-all ${
-                          formData.restDaysCount === count
-                            ? 'bg-gold border-gold text-navy shadow-md shadow-gold/10'
-                            : 'bg-navy-light/40 border-gold/10 hover:border-gold/30 text-snow-dim'
-                        }`}
-                      >
-                        {count} Day{count > 1 ? 's' : ''}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div>
-                  <div className="flex justify-between items-center mb-2">
-                    <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim">
-                      Preferred Rest Days
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                  {/* Number of Rest Days */}
+                  <div className="lg:col-span-5">
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim mb-2">
+                      Number of Rest Days
                     </label>
-                    <span className="text-xs text-gold font-bold">
-                      {formData.preferredRestDays.length} / {formData.restDaysCount} selected
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
-                    {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day) => {
-                      const isSelected = formData.preferredRestDays.includes(day);
-                      return (
+                    <div className="grid grid-cols-4 gap-2">
+                      {[1, 2, 3, 4].map((count) => (
                         <button
-                          key={day}
+                          key={count}
                           type="button"
                           onClick={() => {
                             setFormData(prev => {
-                              const isSelected = prev.preferredRestDays.includes(day);
-                              if (isSelected) {
-                                return {
-                                  ...prev,
-                                  preferredRestDays: prev.preferredRestDays.filter(d => d !== day)
-                                };
-                              } else {
-                                if (prev.preferredRestDays.length >= prev.restDaysCount) {
-                                  return prev;
-                                }
-                                return {
-                                  ...prev,
-                                  preferredRestDays: [...prev.preferredRestDays, day]
-                                };
-                              }
+                              const newPreferred = prev.preferredRestDays.slice(0, count);
+                              return {
+                                ...prev,
+                                restDaysCount: count,
+                                preferredRestDays: newPreferred
+                              };
                             });
                           }}
-                          className={`py-2 px-1 rounded-lg text-[10px] font-extrabold transition-all border text-center ${
-                            isSelected
-                              ? 'bg-gold/20 border-gold text-gold shadow-md shadow-gold/10'
+                          className={`py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider border transition-all cursor-pointer ${
+                            formData.restDaysCount === count
+                              ? 'bg-gold border-gold text-navy shadow-md shadow-gold/10'
                               : 'bg-navy-light/40 border-gold/10 hover:border-gold/30 text-snow-dim'
                           }`}
                         >
-                          {day.substring(0, 3)}
+                          {count} {count === 1 ? 'Day' : 'Days'}
                         </button>
-                      );
-                    })}
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Preferred Rest Days */}
+                  <div className="lg:col-span-7">
+                    <div className="flex justify-between items-center mb-2">
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim">
+                        Preferred Rest Days
+                      </label>
+                      <span className="text-xs text-gold font-bold">
+                        {formData.preferredRestDays.length} / {formData.restDaysCount} selected
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+                      {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day) => {
+                        const isSelected = formData.preferredRestDays.includes(day);
+                        return (
+                          <button
+                            key={day}
+                            type="button"
+                            onClick={() => {
+                              setFormData(prev => {
+                                const isSelected = prev.preferredRestDays.includes(day);
+                                if (isSelected) {
+                                  return {
+                                    ...prev,
+                                    preferredRestDays: prev.preferredRestDays.filter(d => d !== day)
+                                  };
+                                } else {
+                                  if (prev.preferredRestDays.length >= prev.restDaysCount) {
+                                    return prev;
+                                  }
+                                  return {
+                                    ...prev,
+                                    preferredRestDays: [...prev.preferredRestDays, day]
+                                  };
+                                }
+                              });
+                            }}
+                            className={`py-2.5 px-1 rounded-xl text-[11px] sm:text-xs font-bold transition-all border text-center cursor-pointer ${
+                              isSelected
+                                ? 'bg-gold/20 border-gold text-gold shadow-md shadow-gold/10'
+                                : 'bg-navy-light/40 border-gold/10 hover:border-gold/30 text-snow-dim'
+                            }`}
+                          >
+                            {day.substring(0, 3)}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1048,7 +1076,7 @@ const Profile = () => {
       <motion.div
         initial={{ opacity: 0, y: 15 }}
         animate={{ opacity: 1, y: 0 }}
-        className="rounded-3xl bg-white dark:bg-gradient-to-br dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/80 border border-slate-200 dark:border-slate-800 p-6 sm:p-8 backdrop-blur-xl shadow-xl dark:shadow-2xl space-y-6"
+        className="rounded-3xl bg-white dark:bg-gradient-to-br dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/80 border border-slate-200 dark:border-slate-800 p-4 sm:p-6 md:p-8 backdrop-blur-xl shadow-xl dark:shadow-2xl space-y-6 overflow-hidden"
       >
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
           <div className="flex items-center gap-3">
@@ -1065,9 +1093,9 @@ const Profile = () => {
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
           {/* Left: Badge & Core Metrics */}
-          <div className="md:col-span-5 flex items-center gap-6 min-w-0">
+          <div className="lg:col-span-5 flex flex-col items-center text-center gap-4 min-w-0 w-full">
             <LeagueBadge
               league={leagueStatus?.currentLeague}
               xp={leagueStatus?.currentXP || 0}
@@ -1076,9 +1104,9 @@ const Profile = () => {
               showLevelTag={false}
               onClick={() => setShowShowcaseModal(true)}
             />
-            <div className="space-y-1 min-w-0 flex-1">
+            <div className="space-y-1 min-w-0 w-full">
               <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest block">ACTIVE TIER</span>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center justify-center gap-2">
                 <h4 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white leading-tight">
                   {typeof leagueStatus?.currentLeague === 'object' ? leagueStatus.currentLeague.name : (leagueStatus?.currentLeague || 'Rookie I')}
                 </h4>
@@ -1095,18 +1123,11 @@ const Profile = () => {
                 <div>Highest League: <strong className="text-slate-900 dark:text-white">{typeof leagueStatus?.highestLeague === 'object' ? leagueStatus.highestLeague.name : (leagueStatus?.highestLeague || 'Rookie I')}</strong></div>
                 <div>Highest XP: <strong className="text-emerald-600 dark:text-emerald-400">{leagueStatus?.highestXP || 0} XP</strong></div>
               </div>
-
-              {/* Roman Numeral Level Pill below Highest XP matching mockup */}
-              <div className="pt-3">
-                <span className="inline-flex items-center justify-center w-7 h-7 rounded-full border border-purple-500/60 bg-purple-950/70 text-purple-300 font-black text-xs shadow-lg ring-2 ring-purple-500/20">
-                  {['', 'I', 'II', 'III', 'IV'][typeof leagueStatus?.currentLeague === 'object' ? (leagueStatus.currentLeague.level || 1) : 1] || 'I'}
-                </span>
-              </div>
             </div>
           </div>
 
           {/* Right: XP Progress Bar & Tier Benefits */}
-          <div className="md:col-span-7 space-y-4">
+          <div className="lg:col-span-7 space-y-4">
             <XpProgressBar
               currentXP={leagueStatus?.currentXP || 0}
               currentLeague={leagueStatus?.currentLeague}

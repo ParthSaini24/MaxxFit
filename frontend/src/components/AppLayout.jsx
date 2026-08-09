@@ -621,7 +621,7 @@ const AppLayout = ({ children }) => {
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 10, scale: 0.95 }}
                       transition={{ duration: 0.15 }}
-                      className="absolute right-0 mt-3 w-80 max-h-96 overflow-y-auto bg-navy-card border border-gold/20 rounded-2xl shadow-2xl z-40 p-4 space-y-3"
+                      className="fixed inset-x-3 top-16 sm:inset-auto sm:right-0 sm:top-full sm:mt-3 sm:w-80 max-h-[80vh] sm:max-h-96 overflow-y-auto bg-navy-card border border-gold/20 rounded-2xl shadow-2xl z-40 p-4 space-y-3"
                     >
                       <div className="flex items-center justify-between border-b border-gold/10 pb-2.5">
                         <span className="text-xs font-bold text-snow">Notifications</span>

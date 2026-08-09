@@ -119,7 +119,7 @@ export const AchievementShowcase = ({
             <motion.div
               key={ach.id}
               whileHover={{ scale: 1.02 }}
-              onClick={() => unlocked && setSelectedAchievement(ach)}
+              onClick={() => setSelectedAchievement({ ...ach, isUnlocked: unlocked, progress })}
               className={`p-4 rounded-2xl border transition-all flex flex-col justify-between cursor-pointer ${
                 unlocked
                   ? 'bg-amber-500/5 dark:bg-gradient-to-br dark:from-amber-500/10 dark:via-slate-900 dark:to-purple-900/20 border-amber-500/40 shadow-md'

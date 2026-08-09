@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -38,13 +38,13 @@ const CONDITION_CATEGORIES = {
 import { validateWeightVal, validateAgeVal, validateHeightVal } from '../utils/validation';
 
 const Onboarding = () => {
-  const { reloadUser } = useAuth();
+  const { user, reloadUser } = useAuth();
   const navigate = useNavigate();
   
   const [step, setStep] = useState(1);
   const [direction, setDirection] = useState(1);
   const [formData, setFormData] = useState({
-    name: '',
+    name: user?.profile?.name || user?.name || '',
     age: '',
     gender: 'male',
     height: '',
@@ -59,6 +59,17 @@ const Onboarding = () => {
     preferredRestDays: ['Saturday', 'Sunday'],
     hasSetRestDays: false
   });
+
+  // Pre-fill name when user profile is loaded from Google OAuth
+  useEffect(() => {
+    const profileName = user?.profile?.name || user?.name || '';
+    if (profileName && !formData.name) {
+      setFormData(prev => ({
+        ...prev,
+        name: prev.name || profileName
+      }));
+    }
+  }, [user]);
   
   const [showModal, setShowModal] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -523,19 +534,19 @@ const Onboarding = () => {
 
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim mb-2">Number of Rest Days</label>
-                  <div className="grid grid-cols-4 gap-3">
+                  <div className="grid grid-cols-4 gap-2.5">
                     {[1, 2, 3, 4].map((count) => (
                       <button
                         key={count}
                         type="button"
                         onClick={() => handleRestDaysCountChange(count)}
-                        className={`py-3 rounded-lg text-xs font-bold uppercase tracking-wider border transition-all ${
+                        className={`py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider border transition-all cursor-pointer ${
                           formData.restDaysCount === count
                             ? 'bg-gold border-gold text-navy shadow-md shadow-gold/10'
                             : 'bg-navy-light/40 border-gold/10 hover:border-gold/30 text-snow-dim'
                         }`}
                       >
-                        {count} Day{count > 1 ? 's' : ''}
+                        {count} {count === 1 ? 'Day' : 'Days'}
                       </button>
                     ))}
                   </div>
@@ -550,7 +561,7 @@ const Onboarding = () => {
                       {formData.preferredRestDays.length} / {formData.restDaysCount} selected
                     </span>
                   </div>
-                  <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
+                  <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
                     {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day) => {
                       const isSelected = formData.preferredRestDays.includes(day);
                       return (
@@ -558,7 +569,7 @@ const Onboarding = () => {
                           key={day}
                           type="button"
                           onClick={() => handleToggleRestDay(day)}
-                          className={`py-2 px-1 rounded-lg text-[10px] font-extrabold transition-all border text-center ${
+                          className={`py-2.5 px-1 rounded-xl text-[11px] sm:text-xs font-bold transition-all border text-center cursor-pointer ${
                             isSelected
                               ? 'bg-gold/20 border-gold text-gold shadow-md shadow-gold/10'
                               : 'bg-navy-light/40 border-gold/10 hover:border-gold/30 text-snow-dim'
