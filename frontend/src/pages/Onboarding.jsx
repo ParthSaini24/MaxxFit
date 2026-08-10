@@ -269,14 +269,14 @@ const Onboarding = () => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-navy px-4 py-12 relative overflow-hidden">
+    <div className="flex min-h-screen items-center justify-center bg-navy px-3 sm:px-4 py-6 sm:py-12 relative overflow-hidden">
       {/* Background radial overlays */}
       <div className="absolute top-1/4 left-1/4 w-[500px] h-[500px] bg-gold/5 rounded-full blur-[120px] pointer-events-none" />
       <div className="absolute bottom-1/4 right-1/4 w-[500px] h-[500px] bg-gold/5 rounded-full blur-[120px] pointer-events-none" />
 
       <div className="w-full max-w-xl relative z-10">
         {/* Progress Bar */}
-        <div className="mb-8">
+        <div className="mb-6 sm:mb-8">
           <div className="flex justify-between items-center text-xs uppercase tracking-wider text-snow-dim mb-2 px-1">
             <span>Progress</span>
             <span className="text-gold font-bold">Step {step} of 4</span>
@@ -293,7 +293,7 @@ const Onboarding = () => {
 
         <motion.div 
           layout
-          className="glass-panel p-8 md:p-10 rounded-2xl shadow-2xl relative"
+          className="glass-panel p-5 sm:p-8 md:p-10 rounded-2xl shadow-2xl relative"
         >
           <AnimatePresence>
             {error && (
@@ -319,7 +319,7 @@ const Onboarding = () => {
                 animate="visible"
                 exit="exit"
                 transition={{ duration: 0.3 }}
-                className="space-y-6"
+                className="space-y-5 sm:space-y-6"
               >
                 <div className="flex items-center gap-3 mb-2">
                   <div className="p-2 bg-gold/10 text-gold rounded-lg"><User className="h-6 w-6" /></div>
@@ -334,7 +334,7 @@ const Onboarding = () => {
                     value={formData.name}
                     onChange={handleInputChange}
                     onBlur={validateName}
-                    className={`w-full glass-input px-4 py-3 rounded-lg text-snow text-sm focus:outline-none ${nameError ? 'border-red-500/50 focus:border-red-500' : ''}`}
+                    className={`w-full glass-input px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg text-snow text-sm focus:outline-none ${nameError ? 'border-red-500/50 focus:border-red-500' : ''}`}
                     placeholder="Enter your name"
                     required
                   />
@@ -354,7 +354,7 @@ const Onboarding = () => {
                   </AnimatePresence>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-2 gap-3 sm:gap-4">
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim mb-2">Age</label>
                     <input
@@ -365,7 +365,7 @@ const Onboarding = () => {
                       onBlur={validateAge}
                       min="16"
                       max="100"
-                      className={`w-full glass-input px-4 py-3 rounded-lg text-snow text-sm focus:outline-none ${ageError ? 'border-red-500/50 focus:border-red-500' : ''}`}
+                      className={`w-full glass-input px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg text-snow text-sm focus:outline-none ${ageError ? 'border-red-500/50 focus:border-red-500' : ''}`}
                       placeholder="e.g. 25"
                       required
                     />
@@ -390,7 +390,7 @@ const Onboarding = () => {
                       name="gender"
                       value={formData.gender}
                       onChange={handleInputChange}
-                      className="w-full glass-input px-4 py-3 rounded-lg text-snow text-sm focus:outline-none"
+                      className="w-full glass-input px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg text-snow text-sm focus:outline-none"
                     >
                       <option value="male" className="bg-navy">Male</option>
                       <option value="female" className="bg-navy">Female</option>
@@ -410,14 +410,14 @@ const Onboarding = () => {
                 animate="visible"
                 exit="exit"
                 transition={{ duration: 0.3 }}
-                className="space-y-6"
+                className="space-y-5 sm:space-y-6"
               >
                 <div className="flex items-center gap-3 mb-2">
                   <div className="p-2 bg-gold/10 text-gold rounded-lg"><Activity className="h-6 w-6" /></div>
                   <h3 className="text-xl font-bold text-snow">Your body metrics</h3>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-2 gap-3 sm:gap-4">
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim mb-2">Height (cm)</label>
                     <input
@@ -428,7 +428,7 @@ const Onboarding = () => {
                       onBlur={validateHeight}
                       min="100"
                       max="250"
-                      className={`w-full glass-input px-4 py-3 rounded-lg text-snow text-sm focus:outline-none ${heightError ? 'border-red-500/50 focus:border-red-500' : ''}`}
+                      className={`w-full glass-input px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg text-snow text-sm focus:outline-none ${heightError ? 'border-red-500/50 focus:border-red-500' : ''}`}
                       placeholder="e.g. 175"
                       required
                     />
@@ -457,7 +457,7 @@ const Onboarding = () => {
                       onBlur={validateWeight}
                       min="20"
                       max="300"
-                      className={`w-full glass-input px-4 py-3 rounded-lg text-snow text-sm focus:outline-none ${weightError ? 'border-red-500/50 focus:border-red-500' : ''}`}
+                      className={`w-full glass-input px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg text-snow text-sm focus:outline-none ${weightError ? 'border-red-500/50 focus:border-red-500' : ''}`}
                       placeholder="e.g. 70"
                       required
                     />
@@ -489,7 +489,7 @@ const Onboarding = () => {
                 animate="visible"
                 exit="exit"
                 transition={{ duration: 0.3 }}
-                className="space-y-6"
+                className="space-y-5 sm:space-y-6"
               >
                 <div className="flex items-center gap-3 mb-2">
                   <div className="p-2 bg-gold/10 text-gold rounded-lg"><Award className="h-6 w-6" /></div>
@@ -502,7 +502,7 @@ const Onboarding = () => {
                     name="activityLevel"
                     value={formData.activityLevel}
                     onChange={handleInputChange}
-                    className="w-full glass-input px-4 py-3 rounded-lg text-snow text-sm focus:outline-none"
+                    className="w-full glass-input px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg text-snow text-xs sm:text-sm focus:outline-none"
                   >
                     <option value="sedentary" className="bg-navy">Sedentary (Little to no exercise)</option>
                     <option value="lightly_active" className="bg-navy">Lightly Active (1-3 days/week exercise)</option>
@@ -514,19 +514,19 @@ const Onboarding = () => {
 
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim mb-2">Workout Experience</label>
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-3 gap-2 sm:gap-3">
                     {['beginner', 'intermediate', 'advanced'].map((lvl) => (
                       <button
                         key={lvl}
                         type="button"
                         onClick={() => setFormData(p => ({ ...p, experienceLevel: lvl }))}
-                        className={`py-3 rounded-lg text-xs font-bold uppercase tracking-wider border transition-all ${
+                        className={`py-2.5 sm:py-3 px-1 sm:px-2 rounded-lg text-[10px] sm:text-xs font-bold uppercase tracking-normal sm:tracking-wider border transition-all text-center flex items-center justify-center ${
                           formData.experienceLevel === lvl
                             ? 'bg-gold border-gold text-navy shadow-md shadow-gold/10'
                             : 'bg-navy-light/40 border-gold/10 hover:border-gold/30 text-snow-dim'
                         }`}
                       >
-                        {lvl}
+                        <span className="truncate">{lvl}</span>
                       </button>
                     ))}
                   </div>
@@ -534,13 +534,13 @@ const Onboarding = () => {
 
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim mb-2">Number of Rest Days</label>
-                  <div className="grid grid-cols-4 gap-2.5">
+                  <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5">
                     {[1, 2, 3, 4].map((count) => (
                       <button
                         key={count}
                         type="button"
                         onClick={() => handleRestDaysCountChange(count)}
-                        className={`py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider border transition-all cursor-pointer ${
+                        className={`py-2 sm:py-2.5 px-1 rounded-xl text-[11px] sm:text-xs font-bold uppercase tracking-normal sm:tracking-wider border transition-all cursor-pointer text-center ${
                           formData.restDaysCount === count
                             ? 'bg-gold border-gold text-navy shadow-md shadow-gold/10'
                             : 'bg-navy-light/40 border-gold/10 hover:border-gold/30 text-snow-dim'
@@ -561,7 +561,7 @@ const Onboarding = () => {
                       {formData.preferredRestDays.length} / {formData.restDaysCount} selected
                     </span>
                   </div>
-                  <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+                  <div className="grid grid-cols-7 gap-1 sm:gap-2">
                     {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day) => {
                       const isSelected = formData.preferredRestDays.includes(day);
                       return (
@@ -569,7 +569,7 @@ const Onboarding = () => {
                           key={day}
                           type="button"
                           onClick={() => handleToggleRestDay(day)}
-                          className={`py-2.5 px-1 rounded-xl text-[11px] sm:text-xs font-bold transition-all border text-center cursor-pointer ${
+                          className={`py-2 sm:py-2.5 px-0.5 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-bold transition-all border text-center cursor-pointer flex items-center justify-center ${
                             isSelected
                               ? 'bg-gold/20 border-gold text-gold shadow-md shadow-gold/10'
                               : 'bg-navy-light/40 border-gold/10 hover:border-gold/30 text-snow-dim'
@@ -593,7 +593,7 @@ const Onboarding = () => {
                 animate="visible"
                 exit="exit"
                 transition={{ duration: 0.3 }}
-                className="space-y-6"
+                className="space-y-5 sm:space-y-6"
               >
                 <div className="flex items-center gap-3 mb-2">
                   <div className="p-2 bg-gold/10 text-gold rounded-lg"><Flame className="h-6 w-6" /></div>
@@ -606,7 +606,7 @@ const Onboarding = () => {
                     name="fitnessGoal"
                     value={formData.fitnessGoal}
                     onChange={handleInputChange}
-                    className="w-full glass-input px-4 py-3 rounded-lg text-snow text-sm focus:outline-none"
+                    className="w-full glass-input px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg text-snow text-xs sm:text-sm focus:outline-none"
                   >
                     <option value="fat_loss" className="bg-navy">Fat Loss (Caloric Deficit)</option>
                     <option value="muscle_gain" className="bg-navy">Muscle Gain (Caloric Surplus)</option>
@@ -617,7 +617,7 @@ const Onboarding = () => {
 
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim mb-2">Diet Preference</label>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-2 gap-2 sm:gap-3">
                     {[
                       { val: 'veg', label: 'Vegetarian' },
                       { val: 'vegan', label: 'Vegan' },
@@ -628,21 +628,21 @@ const Onboarding = () => {
                         key={pref.val}
                         type="button"
                         onClick={() => setFormData(p => ({ ...p, dietPreference: pref.val }))}
-                        className={`py-3 rounded-lg text-xs font-semibold border flex items-center justify-center gap-2 transition-all ${
+                        className={`py-2.5 sm:py-3 px-2 rounded-lg text-xs font-semibold border flex items-center justify-center gap-1.5 sm:gap-2 transition-all ${
                           formData.dietPreference === pref.val
                             ? 'bg-gold border-gold text-navy shadow-md shadow-gold/10'
                             : 'bg-navy-light/40 border-gold/10 hover:border-gold/30 text-snow-dim'
                         }`}
                       >
-                        <Apple className="h-4 w-4 shrink-0" />
-                        <span>{pref.label}</span>
+                        <Apple className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+                        <span className="truncate">{pref.label}</span>
                       </button>
                     ))}
                   </div>
                 </div>
 
                 {/* Supplements Toggle option */}
-                <div className="flex items-center gap-3 bg-navy-light/20 p-4 rounded-xl border border-gold/10">
+                <div className="flex items-center gap-3 bg-navy-light/20 p-3 sm:p-4 rounded-xl border border-gold/10">
                   <input
                     type="checkbox"
                     name="includeSupplements"
@@ -657,11 +657,11 @@ const Onboarding = () => {
                 </div>
 
                 {/* Medical Conditions Selector */}
-                <div className="space-y-3">
+                <div className="space-y-2.5 sm:space-y-3">
                   <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim">
                     Medical Conditions
                   </label>
-                  <div className="flex flex-wrap gap-2 items-center p-4 bg-navy-light/20 rounded-xl border border-gold/10 min-h-[58px]">
+                  <div className="flex flex-wrap gap-2 items-center p-3 sm:p-4 bg-navy-light/20 rounded-xl border border-gold/10 min-h-[52px]">
                     {formData.medicalConditions.length === 0 ? (
                       <span className="text-xs text-snow-dim">No medical conditions selected</span>
                     ) : (
@@ -684,7 +684,7 @@ const Onboarding = () => {
                     <button
                       type="button"
                       onClick={() => setShowModal(true)}
-                      className="flex items-center gap-1 bg-gold/20 hover:bg-gold/30 text-gold py-1 px-3 rounded-full text-xs font-bold transition-colors ml-auto cursor-pointer"
+                      className="flex items-center gap-1 bg-gold/20 hover:bg-gold/30 text-gold py-1 px-2.5 sm:px-3 rounded-full text-xs font-bold transition-colors ml-auto cursor-pointer"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       {formData.medicalConditions.length === 0 ? 'Add Conditions' : 'Add More'}
@@ -696,14 +696,14 @@ const Onboarding = () => {
           </AnimatePresence>
 
           {/* Navigation Buttons */}
-          <div className="flex justify-between items-center mt-8 pt-6 border-t border-gold/10">
+          <div className="flex justify-between items-center mt-6 sm:mt-8 pt-5 sm:pt-6 border-t border-gold/10">
             {step > 1 ? (
               <motion.button
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 type="button"
                 onClick={prevStep}
-                className="flex items-center gap-2 text-snow-dim hover:text-snow font-bold text-sm"
+                className="flex items-center gap-1.5 sm:gap-2 text-snow-dim hover:text-snow font-bold text-xs sm:text-sm"
               >
                 <ChevronLeft className="h-4 w-4" />
                 Back
@@ -718,7 +718,7 @@ const Onboarding = () => {
                 whileTap={{ scale: 0.98 }}
                 type="button"
                 onClick={nextStep}
-                className="bg-gold hover:bg-gold-hover text-navy font-bold py-2.5 px-5 rounded-lg flex items-center gap-2 text-sm shadow-lg shadow-gold/10"
+                className="bg-gold hover:bg-gold-hover text-navy font-bold py-2.5 px-4 sm:px-5 rounded-lg flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm shadow-lg shadow-gold/10"
               >
                 Continue
                 <ChevronRight className="h-4 w-4" />
@@ -730,10 +730,10 @@ const Onboarding = () => {
                 type="button"
                 onClick={handleSubmit}
                 disabled={loading}
-                className="bg-gold hover:bg-gold-hover text-navy font-bold py-2.5 px-6 rounded-lg flex items-center gap-2 text-sm shadow-lg shadow-gold/10"
+                className="bg-gold hover:bg-gold-hover text-navy font-bold py-2.5 px-5 sm:px-6 rounded-lg flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm shadow-lg shadow-gold/10"
               >
                 {loading ? (
-                  <div className="h-5 w-5 animate-spin rounded-full border-2 border-navy border-t-transparent"></div>
+                  <div className="h-4 w-4 sm:h-5 sm:w-5 animate-spin rounded-full border-2 border-navy border-t-transparent"></div>
                 ) : (
                   'Complete Setup'
                 )}

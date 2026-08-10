@@ -433,11 +433,11 @@ export default function WorkoutPlan() {
         </div>
 
         {/* Tab Selection & Actions */}
-        <div className="flex items-center gap-3">
-          <div className="flex bg-navy-light/45 p-1 rounded-xl border border-gold/15 shrink-0">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full sm:w-auto">
+          <div className="flex bg-navy-light/45 p-1 rounded-xl border border-gold/15 w-full sm:w-auto">
             <button
               onClick={() => setActiveTab('plan')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+              className={`flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs font-bold transition-all text-center ${
                 activeTab === 'plan'
                   ? 'bg-gold text-navy shadow-md shadow-gold/10'
                   : 'text-snow hover:text-gold-hover'
@@ -447,7 +447,7 @@ export default function WorkoutPlan() {
             </button>
             <button
               onClick={() => setActiveTab('library')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+              className={`flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs font-bold transition-all text-center ${
                 activeTab === 'library'
                   ? 'bg-gold text-navy shadow-md shadow-gold/10'
                   : 'text-snow hover:text-gold-hover'
@@ -461,7 +461,7 @@ export default function WorkoutPlan() {
             <button
               onClick={handleRegenerate}
               disabled={regenerating || loading}
-              className="flex items-center gap-2 bg-gold hover:bg-gold-hover text-navy text-xs font-bold py-2.5 px-4 rounded-xl shadow-lg shadow-gold/5 transition-colors disabled:opacity-55 shrink-0"
+              className="flex items-center justify-center gap-2 bg-gold hover:bg-gold-hover text-navy text-xs font-bold py-2.5 px-4 rounded-xl shadow-lg shadow-gold/5 transition-colors disabled:opacity-55 w-full sm:w-auto cursor-pointer"
             >
               <RefreshCw className={`h-4 w-4 ${regenerating ? 'animate-spin' : ''}`} />
               <span>Regenerate Split</span>
@@ -605,12 +605,12 @@ export default function WorkoutPlan() {
                         className="space-y-6"
                       >
                         {/* Header bar of workout day */}
-                        <div className="glass-panel p-5 rounded-2xl border border-gold/15 flex justify-between items-center gap-4">
+                        <div className="glass-panel p-4 sm:p-5 rounded-2xl border border-gold/15 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 sm:gap-4">
                           <div>
-                            <h3 className="text-xl font-bold text-snow capitalize">{activeDay}'s Session</h3>
+                            <h3 className="text-lg sm:text-xl font-bold text-snow capitalize">{activeDay}'s Session</h3>
                             <p className="text-xs text-gold font-semibold tracking-wider mt-0.5">{currentDayData.type}</p>
                           </div>
-                          <div className="flex flex-wrap items-center gap-2.5">
+                          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
                             {(() => {
                               const status = getWorkoutStatusForActiveDay(activeDay);
                               if (status.type === 'COMPLETED_TODAY') {

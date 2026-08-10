@@ -103,6 +103,15 @@
   background: rgba(var(--color-accent), 0.4);
 }
 
+/* Hide scrollbar utility */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 /* Calendar Picker Indicator visibility styles */
 input[type="date"]::-webkit-calendar-picker-indicator {
   filter: invert(1);

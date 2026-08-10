@@ -363,101 +363,135 @@ const CalorieCalculator = () => {
           <div className="lg:col-span-2 space-y-6">
 
             {/* Search Food Bar */}
-            <div className={`glass-panel p-6 rounded-2xl border border-gold/15 relative ${showDropdown ? 'z-30' : 'z-10'}`} ref={searchRef}>
-              <h3 className="text-md font-bold text-snow mb-4 flex items-center gap-2">
+            <div className={`glass-panel p-4 sm:p-6 rounded-2xl border border-gold/15 relative ${showDropdown ? 'z-30' : 'z-10'}`} ref={searchRef}>
+              <h3 className="text-md font-bold text-snow mb-3 sm:mb-4 flex items-center gap-2">
                 <Search className="h-4 w-4 text-gold" />
                 <span>Search Food Database</span>
               </h3>
 
-              <div className="flex gap-3">
-                <div className="relative flex-1">
-                  <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-snow-dim pointer-events-none">
-                    <Search className="h-5 w-5" />
+              <div className="space-y-3">
+                {/* Full-width Search Input */}
+                <div className="relative w-full">
+                  <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-snow-dim pointer-events-none">
+                    <Search className="h-4 w-4 sm:h-5 sm:w-5" />
                   </span>
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full glass-input pl-10 pr-4 py-3 rounded-xl text-sm text-snow focus:outline-none"
+                    className="w-full glass-input pl-10 sm:pl-11 pr-10 py-3 rounded-xl text-sm text-snow placeholder-snow-dim/60 focus:outline-none focus:border-gold/50 shadow-inner"
                     placeholder="Search e.g. Roti, Chicken Curry, Oats..."
                     onFocus={() => searchQuery.trim().length > 1 && setShowDropdown(true)}
                   />
-                </div>
-                <motion.button
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.97 }}
-                  onClick={() => setShowCustomModal(true)}
-                  className="bg-gold hover:bg-gold-hover text-navy text-xs font-bold py-3 px-5 rounded-xl flex items-center gap-2 shadow-lg shadow-gold/5 shrink-0 transition-colors"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>Custom Food</span>
-                </motion.button>
-              </div>
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => { setSearchQuery(''); setShowDropdown(false); }}
+                      className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-snow-dim hover:text-snow cursor-pointer"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
 
-              {/* Autocomplete Dropdown List */}
-              <AnimatePresence>
-                {showDropdown && (searchResults.length > 0 || searching) && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -15, scale: 0.95 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: -15, scale: 0.95 }}
-                    transition={{ type: "spring", stiffness: 260, damping: 20 }}
-                    className="absolute inset-x-6 top-[108px] bg-navy-light/95 border border-gold/20 rounded-xl mt-1 shadow-2xl z-40 max-h-60 overflow-y-auto divide-y divide-gold/5 backdrop-blur-lg"
-                  >
-                    {searching ? (
-                      <div className="p-4 text-center text-xs text-snow-dim">Searching...</div>
-                    ) : (
-                      searchResults.map((food) => (
-                        <motion.div
-                          key={food._id}
-                          whileHover={{ x: 6, backgroundColor: "rgba(var(--color-navy-card), 0.5)" }}
-                          onClick={() => handleAddFood(food)}
-                          className="flex items-center justify-between p-3.5 border-b border-gold/5 last:border-b-0 cursor-pointer transition-colors gap-3"
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            {/* Food Image Thumbnail */}
-                            <div className="w-10 h-10 rounded-lg overflow-hidden bg-navy border border-gold/20 shrink-0 flex items-center justify-center relative">
-                              {food.imageUrl ? (
-                                <img
-                                  src={food.imageUrl}
-                                  alt={food.name}
-                                  className="w-full h-full object-cover"
-                                  onError={(e) => { e.target.style.display = 'none'; }}
-                                />
-                              ) : (
-                                <UtensilsCrossed className="w-4 h-4 text-gold/60" />
-                              )}
-                            </div>
+                  {/* Autocomplete Dropdown List - Dynamic Light/Dark Mode Opaque Background */}
+                  <AnimatePresence>
+                    {showDropdown && (searchResults.length > 0 || searching) && (
+                      <motion.div
+                        initial={{ opacity: 0, y: -10, scale: 0.98 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: -10, scale: 0.98 }}
+                        transition={{ type: "spring", stiffness: 260, damping: 20 }}
+                        className="absolute left-0 right-0 top-full bg-navy-card border border-gold/25 rounded-2xl mt-2 shadow-[0_20px_50px_rgba(0,0,0,0.3)] z-50 max-h-72 overflow-y-auto divide-y divide-gold/10 backdrop-blur-xl no-scrollbar"
+                      >
+                        {searching ? (
+                          <div className="p-4 text-center text-xs text-snow-dim">Searching food database...</div>
+                        ) : (
+                          searchResults.map((food) => (
+                            <motion.div
+                              key={food._id}
+                              whileHover={{ backgroundColor: "rgba(var(--color-accent), 0.08)" }}
+                              onClick={() => handleAddFood(food)}
+                              className="p-3 sm:p-3.5 hover:bg-gold/5 cursor-pointer transition-colors flex items-center justify-between gap-3 bg-navy-card"
+                            >
+                              {/* Left: Food Thumbnail & Info */}
+                              <div className="flex items-center gap-3 min-w-0 flex-1">
+                                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl overflow-hidden bg-navy-light border border-gold/20 shrink-0 flex items-center justify-center relative shadow-sm">
+                                  {food.imageUrl ? (
+                                    <img
+                                      src={food.imageUrl}
+                                      alt={food.name}
+                                      className="w-full h-full object-cover"
+                                      onError={(e) => { e.target.style.display = 'none'; }}
+                                    />
+                                  ) : (
+                                    <UtensilsCrossed className="w-4 h-4 text-gold/60" />
+                                  )}
+                                </div>
 
-                            <div className="min-w-0">
-                              <p className="text-sm font-bold text-snow flex items-center gap-2 truncate">
-                                <span>{food.name}</span>
-                                {food.isHealthy === false && (
-                                  <span className="text-[9px] bg-red-500/10 text-red-400 border border-red-500/20 px-1.5 py-0.5 rounded font-black tracking-wider uppercase shrink-0">
-                                    Limit/Avoid
-                                  </span>
-                                )}
-                              </p>
-                              <p className="text-[10px] text-snow-dim font-medium uppercase tracking-wider mt-0.5 truncate">
-                                {food.category} • {food.servingSize} {food.servingUnit} serving
-                              </p>
-                            </div>
-                          </div>
-                          <div className="text-right flex items-center gap-4">
-                            <div>
-                              <p className="text-sm font-bold text-gold">{food.calories} kcal</p>
-                              <p className="text-[10px] text-snow-dim">P: {food.protein}g • C: {food.carbs}g • F: {food.fat}g • Fib: {food.fiber || 0}g</p>
-                            </div>
-                            <span className="p-1 bg-gold/10 text-gold rounded-full border border-gold/10 hover:bg-gold hover:text-navy transition-all shrink-0">
-                              <Plus className="h-4 w-4" />
-                            </span>
-                          </div>
-                        </motion.div>
-                      ))
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="text-xs sm:text-sm font-bold text-snow truncate">{food.name}</span>
+                                    {food.isHealthy === false && (
+                                      <span className="text-[8px] sm:text-[9px] bg-red-500/15 text-red-500 dark:text-red-400 border border-red-500/30 px-1.5 py-0.5 rounded font-black tracking-wider uppercase shrink-0">
+                                        Limit
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="text-[10px] text-snow-dim font-medium uppercase tracking-wider mt-0.5 truncate">
+                                    {food.category} • {food.servingSize} {food.servingUnit}
+                                  </p>
+                                  {/* Aligned Macro Badges */}
+                                  <div className="flex items-center gap-1.5 mt-1 text-[10px] font-semibold flex-wrap">
+                                    <span className="text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded">
+                                      P: {food.protein}g
+                                    </span>
+                                    <span className="text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 rounded">
+                                      C: {food.carbs}g
+                                    </span>
+                                    <span className="text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/20 px-1.5 py-0.5 rounded">
+                                      F: {food.fat}g
+                                    </span>
+                                    {food.fiber > 0 && (
+                                      <span className="text-cyan-600 dark:text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 px-1.5 py-0.5 rounded hidden xs:inline-block">
+                                        Fib: {food.fiber}g
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Right: Calories & Add Action */}
+                              <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+                                <div className="text-right">
+                                  <span className="text-xs sm:text-sm font-bold text-gold block leading-tight">{food.calories}</span>
+                                  <span className="text-[9px] sm:text-[10px] text-snow-dim uppercase tracking-wider block">kcal</span>
+                                </div>
+                                <span className="p-1.5 bg-gold/10 text-gold rounded-full border border-gold/20 hover:bg-gold hover:text-navy transition-all shrink-0">
+                                  <Plus className="h-4 w-4" />
+                                </span>
+                              </div>
+                            </motion.div>
+                          ))
+                        )}
+                      </motion.div>
                     )}
-                  </motion.div>
-                )}
-              </AnimatePresence>
+                  </AnimatePresence>
+                </div>
+
+                {/* Custom Food Option Under Full-Width Search */}
+                <div className="flex items-center justify-between pt-0.5">
+                  <span className="text-xs text-snow-dim">Can't find your food?</span>
+                  <motion.button
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                    onClick={() => setShowCustomModal(true)}
+                    className="bg-gold hover:bg-gold-hover text-navy text-xs font-bold py-2 sm:py-2.5 px-4 rounded-xl flex items-center gap-1.5 shadow-md shadow-gold/10 transition-colors cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Custom Food</span>
+                  </motion.button>
+                </div>
+              </div>
             </div>
 
             {/* Daily Log Table */}
