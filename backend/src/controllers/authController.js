@@ -48,17 +48,23 @@ const registerUser = async (req, res, next) => {
     });
 
     if (user) {
+      let emailSent = false;
+
       // Send verification email
       try {
-        await sendVerificationEmail(email, verificationToken);
+        await sendVerificationEmail(email, verificationToken, req);
+        emailSent = true;
       } catch (emailErr) {
-        console.error('Failed to send verification email:', emailErr.message);
+        console.error('[Auth Error] Failed to send verification email during registration:', emailErr.message);
         // Don't fail the registration if email fails — user can resend
       }
 
       res.status(201).json({
         success: true,
-        message: 'Registration successful. Please check your email to verify your account.',
+        emailSent,
+        message: emailSent
+          ? 'Registration successful. Please check your email to verify your account.'
+          : 'Registration successful, but we had trouble sending the verification email automatically. Please click "Resend verification email".',
         email: user.email,
       });
     } else {
@@ -189,9 +195,16 @@ const resendVerification = async (req, res, next) => {
     user.emailVerificationExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
     await user.save();
 
-    await sendVerificationEmail(email, verificationToken);
-
-    res.status(200).json({ success: true, message: 'Verification email sent. Please check your inbox.' });
+    try {
+      await sendVerificationEmail(email, verificationToken, req);
+      res.status(200).json({ success: true, message: 'Verification email sent. Please check your inbox.' });
+    } catch (emailErr) {
+      console.error('[Auth Error] Failed to resend verification email:', emailErr.message);
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to send verification email. Please check that email settings are configured properly or try again later.'
+      });
+    }
   } catch (error) {
     next(error);
   }
@@ -443,7 +456,7 @@ const forgotPassword = async (req, res, next) => {
 
     // Send email with unhashed token
     try {
-      await sendPasswordResetEmail(user.email, rawToken);
+      await sendPasswordResetEmail(user.email, rawToken, req);
       console.log('[Password Reset] Password reset email successfully dispatched to:', user.email);
     } catch (emailErr) {
       console.error('Failed to send password reset email:', emailErr.message);

@@ -1,19 +1,90 @@
 const nodemailer = require('nodemailer');
 
-const transporter = nodemailer.createTransport({
-  service: 'gmail',
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS,
-  },
-});
+/**
+ * Resolves the frontend URL dynamically from:
+ * 1. process.env.FRONTEND_URL (if configured)
+ * 2. Express request Origin / Referer header (e.g. from Vercel deployment)
+ * 3. Default localhost:5173 fallback
+ */
+const getFrontendUrl = (req) => {
+  if (process.env.FRONTEND_URL) {
+    return process.env.FRONTEND_URL.replace(/\/+$/, '');
+  }
+  if (req) {
+    const origin = req.headers?.origin || (typeof req.get === 'function' ? req.get('origin') : null);
+    if (origin && origin !== 'null') {
+      return origin.replace(/\/+$/, '');
+    }
+    const referer = req.headers?.referer || (typeof req.get === 'function' ? req.get('referer') : null);
+    if (referer) {
+      try {
+        const urlObj = new URL(referer);
+        return urlObj.origin;
+      } catch {}
+    }
+  }
+  return 'http://localhost:5173';
+};
 
-const sendVerificationEmail = async (toEmail, token) => {
-  const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+/**
+ * Creates a nodemailer transporter with explicit timeouts and sanitized credentials
+ */
+const createMailTransporter = (port = 465, secure = true) => {
+  const user = (process.env.EMAIL_USER || '').trim();
+  const pass = (process.env.EMAIL_PASS || '').replace(/\s+/g, '');
+
+  if (!user || !pass) {
+    throw new Error('Email credentials (EMAIL_USER / EMAIL_PASS) are not configured in environment variables.');
+  }
+
+  return nodemailer.createTransport({
+    host: 'smtp.gmail.com',
+    port,
+    secure,
+    auth: { user, pass },
+    connectionTimeout: 8000, // 8s connection timeout
+    greetingTimeout: 8000,   // 8s greeting timeout
+    socketTimeout: 10000,    // 10s socket timeout
+  });
+};
+
+/**
+ * Sends mail with automatic port fallback (Port 465 SSL -> Port 587 STARTTLS)
+ */
+const sendMailWithFallback = async (mailOptions) => {
+  const user = (process.env.EMAIL_USER || '').trim();
+  if (!user) {
+    throw new Error('EMAIL_USER is not configured.');
+  }
+
+  // Ensure 'from' header is always present
+  if (!mailOptions.from) {
+    mailOptions.from = `"MaxxFit" <${user}>`;
+  }
+
+  try {
+    // Primary attempt: Port 465 (SSL)
+    const transporter = createMailTransporter(465, true);
+    return await transporter.sendMail(mailOptions);
+  } catch (primaryErr) {
+    console.warn(`[Email] Primary SMTP port 465 failed (${primaryErr.message}). Retrying via port 587 STARTTLS...`);
+    try {
+      // Fallback attempt: Port 587 (STARTTLS)
+      const fallbackTransporter = createMailTransporter(587, false);
+      return await fallbackTransporter.sendMail(mailOptions);
+    } catch (fallbackErr) {
+      console.error(`[Email Error] SMTP delivery failed on both ports 465 and 587:`, fallbackErr.message);
+      throw fallbackErr;
+    }
+  }
+};
+
+const sendVerificationEmail = async (toEmail, token, req = null) => {
+  const frontendUrl = getFrontendUrl(req);
   const verifyUrl = `${frontendUrl}/verify-email?token=${token}`;
 
   const mailOptions = {
-    from: `"MaxxFit" <${process.env.EMAIL_USER}>`,
+    from: `"MaxxFit" <${(process.env.EMAIL_USER || '').trim()}>`,
     to: toEmail,
     subject: 'Verify your MaxxFit account',
     html: `
@@ -63,17 +134,17 @@ const sendVerificationEmail = async (toEmail, token) => {
     `,
   };
 
-  const info = await transporter.sendMail(mailOptions);
+  const info = await sendMailWithFallback(mailOptions);
   console.log(`[Email] Verification email sent to ${toEmail} | MessageId: ${info.messageId}`);
   return info;
 };
 
-const sendPasswordResetEmail = async (toEmail, token) => {
-  const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+const sendPasswordResetEmail = async (toEmail, token, req = null) => {
+  const frontendUrl = getFrontendUrl(req);
   const resetUrl = `${frontendUrl}/reset-password?token=${token}`;
 
   const mailOptions = {
-    from: `"MaxxFit" <${process.env.EMAIL_USER}>`,
+    from: `"MaxxFit" <${(process.env.EMAIL_USER || '').trim()}>`,
     to: toEmail,
     subject: 'Reset your MaxxFit password',
     html: `
@@ -123,10 +194,10 @@ const sendPasswordResetEmail = async (toEmail, token) => {
     `,
   };
 
-  const info = await transporter.sendMail(mailOptions);
+  const info = await sendMailWithFallback(mailOptions);
   console.log(`[Email] Password reset email sent to ${toEmail} | MessageId: ${info.messageId}`);
   return info;
 };
 
-module.exports = { sendVerificationEmail, sendPasswordResetEmail };
+module.exports = { sendVerificationEmail, sendPasswordResetEmail, getFrontendUrl };
 

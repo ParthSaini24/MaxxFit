@@ -113,6 +113,9 @@ const Signup = () => {
     }
   };
 
+  const [emailDeliveryWarning, setEmailDeliveryWarning] = useState(false);
+  const [resendError, setResendError] = useState('');
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -159,8 +162,13 @@ const Signup = () => {
 
     setLoading(true);
     try {
-      await register(email, password);
+      const res = await register(email, password);
       setRegisteredEmail(email);
+      if (res && res.emailSent === false) {
+        setEmailDeliveryWarning(true);
+      } else {
+        setEmailDeliveryWarning(false);
+      }
       setRegistered(true);
     } catch (err) {
       setError(err || 'Registration failed. Try again.');
@@ -171,11 +179,14 @@ const Signup = () => {
 
   const handleResendEmail = async () => {
     setResendStatus('sending');
+    setResendError('');
     try {
       await authService.resendVerification(registeredEmail);
       setResendStatus('sent');
-    } catch {
-      setResendStatus('idle');
+      setEmailDeliveryWarning(false);
+    } catch (err) {
+      setResendStatus('error');
+      setResendError(err.response?.data?.error || 'Failed to send verification email. Please try again.');
     }
   };
 
@@ -201,13 +212,31 @@ const Signup = () => {
             <Mail className="h-10 w-10" />
           </motion.div>
           <h1 className="text-2xl font-extrabold text-snow mb-2">Verify your email</h1>
-          <p className="text-snow-dim text-xs sm:text-sm leading-relaxed mb-1">
-            We've sent a verification link to
-          </p>
-          <p className="text-gold font-semibold text-sm mb-4">{registeredEmail}</p>
-          <p className="text-snow-dim text-xs sm:text-sm leading-relaxed mb-6">
-            Click the link in the email to activate your account. The link expires in 24 hours.
-          </p>
+          
+          {emailDeliveryWarning ? (
+            <div className="mb-4 p-3 bg-amber-500/10 border border-amber-500/30 rounded-lg text-amber-200 text-xs leading-relaxed text-left flex items-start gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0 text-amber-400 mt-0.5" />
+              <span>Account created! However, we had trouble sending the email automatically. Please click <strong>Resend verification email</strong> below to receive your link.</span>
+            </div>
+          ) : (
+            <>
+              <p className="text-snow-dim text-xs sm:text-sm leading-relaxed mb-1">
+                We've sent a verification link to
+              </p>
+              <p className="text-gold font-semibold text-sm mb-4">{registeredEmail}</p>
+              <p className="text-snow-dim text-xs sm:text-sm leading-relaxed mb-6">
+                Click the link in the email to activate your account. The link expires in 24 hours.
+              </p>
+            </>
+          )}
+
+          {resendError && (
+            <div className="mb-4 p-2.5 bg-red-500/10 border border-red-500/30 rounded-lg text-red-300 text-xs text-left flex items-start gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0 text-red-400 mt-0.5" />
+              <span>{resendError}</span>
+            </div>
+          )}
+
           <div className="h-px bg-white/10 mb-5" />
           <AnimatePresence mode="wait">
             {resendStatus === 'sent' ? (
