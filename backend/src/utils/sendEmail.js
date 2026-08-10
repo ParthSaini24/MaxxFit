@@ -63,7 +63,9 @@ const sendVerificationEmail = async (toEmail, token) => {
     `,
   };
 
-  await transporter.sendMail(mailOptions);
+  const info = await transporter.sendMail(mailOptions);
+  console.log(`[Email] Verification email sent to ${toEmail} | MessageId: ${info.messageId}`);
+  return info;
 };
 
 const sendPasswordResetEmail = async (toEmail, token) => {
@@ -121,7 +123,9 @@ const sendPasswordResetEmail = async (toEmail, token) => {
     `,
   };
 
-  await transporter.sendMail(mailOptions);
+  const info = await transporter.sendMail(mailOptions);
+  console.log(`[Email] Password reset email sent to ${toEmail} | MessageId: ${info.messageId}`);
+  return info;
 };
 
 module.exports = { sendVerificationEmail, sendPasswordResetEmail };

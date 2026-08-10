@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import VoiceAssistant from './VoiceAssistant';
+import ConfirmModal from './ConfirmModal';
 import { useTheme } from '../context/ThemeContext';
 
 const AppLayout = ({ children }) => {
@@ -35,6 +36,7 @@ const AppLayout = ({ children }) => {
   const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [showNotifDropdown, setShowNotifDropdown] = useState(false);
 
@@ -340,7 +342,12 @@ const AppLayout = ({ children }) => {
     { name: 'Profile', path: '/profile', icon: User },
   ];
 
-  const handleLogout = () => {
+  const handleOpenLogoutConfirm = () => {
+    setShowLogoutModal(true);
+  };
+
+  const handleConfirmLogout = () => {
+    setShowLogoutModal(false);
     logout();
     navigate('/login');
   };
@@ -518,8 +525,8 @@ const AppLayout = ({ children }) => {
             )}
           </div>
           <button
-            onClick={handleLogout}
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/20 border border-transparent hover:border-red-200 dark:hover:border-red-500/10 transition-all ${!isExpanded ? 'justify-center px-0' : ''
+            onClick={handleOpenLogoutConfirm}
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/20 border border-transparent hover:border-red-200 dark:hover:border-red-500/10 transition-all cursor-pointer ${!isExpanded ? 'justify-center px-0' : ''
               }`}
             title={!isExpanded ? 'Logout' : ''}
           >
@@ -733,8 +740,13 @@ const AppLayout = ({ children }) => {
                   </div>
                 </div>
                 <button
-                  onClick={handleLogout}
-                  className="p-2.5 rounded-xl text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/20 transition-all"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    handleOpenLogoutConfirm();
+                  }}
+                  className="p-2.5 rounded-xl text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/20 transition-all cursor-pointer"
+                  title="Logout"
+                  aria-label="Logout"
                 >
                   <LogOut className="h-5 w-5" />
                 </button>
@@ -792,6 +804,31 @@ const AppLayout = ({ children }) => {
           </div>
         )}
       </AnimatePresence>
+
+      {/* Logout Confirmation Modal */}
+      <ConfirmModal
+        isOpen={showLogoutModal}
+        onClose={() => setShowLogoutModal(false)}
+        onConfirm={handleConfirmLogout}
+        title="Log Out of MaxxFit?"
+        message="Are you sure you want to sign out?"
+        confirmText="Log Out"
+        cancelText="Cancel"
+        icon={LogOut}
+        isDestructive={true}
+      >
+        {user && (
+          <div className="flex items-center gap-3 p-3 rounded-xl bg-navy/40 dark:bg-navy/60 border border-gold/10">
+            <div className="h-9 w-9 rounded-full bg-gold/15 border border-gold/20 flex items-center justify-center text-gold font-bold text-xs shrink-0">
+              {getInitials(user?.profile?.name || user?.email)}
+            </div>
+            <div className="overflow-hidden text-left">
+              <p className="text-xs font-bold text-snow truncate">{user?.profile?.name || 'Athlete'}</p>
+              <p className="text-[11px] text-snow-dim truncate">{user?.email}</p>
+            </div>
+          </div>
+        )}
+      </ConfirmModal>
     </div>
   );
 };
