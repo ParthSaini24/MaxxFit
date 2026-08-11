@@ -3,11 +3,13 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Trophy, Sparkles, CheckCircle2, Shield, Flame, X, ArrowRight } from 'lucide-react';
 import leagueService from '../../services/leagueService';
+import useBodyScrollLock from '../../hooks/useBodyScrollLock';
 
 export const LeagueWelcomeModal = ({
   isOpen = false,
   onClose
 }) => {
+  useBodyScrollLock(isOpen);
   const [loading, setLoading] = useState(false);
 
   if (!isOpen) return null;

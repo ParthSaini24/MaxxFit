@@ -7,6 +7,7 @@ import {
 import api from '../services/api';
 import ConfirmModal from '../components/ConfirmModal';
 import BrandedLoader from '../components/BrandedLoader';
+import useBodyScrollLock from '../hooks/useBodyScrollLock';
 
 const Challenges = () => {
   const [activeTab, setActiveTab] = useState('active'); // 'active' or 'available'
@@ -27,6 +28,8 @@ const Challenges = () => {
     targetStreak: '7',
     targetValue: ''
   });
+
+  useBodyScrollLock(showCustomModal);
 
   const fetchChallenges = async () => {
     setLoading(true);
@@ -365,7 +368,7 @@ const Challenges = () => {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-sm glass-panel p-6 rounded-2xl relative border border-gold/25"
+              className="w-full max-w-sm glass-panel p-6 rounded-2xl relative border border-gold/25 max-h-[90vh] overflow-y-auto overscroll-contain"
             >
               <button
                 onClick={() => setShowCustomModal(false)}

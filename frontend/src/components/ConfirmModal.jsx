@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AlertTriangle, X } from 'lucide-react';
+import useBodyScrollLock from '../hooks/useBodyScrollLock';
 
 export default function ConfirmModal({
   isOpen,
@@ -15,6 +16,8 @@ export default function ConfirmModal({
   icon: IconComponent,
   children
 }) {
+  useBodyScrollLock(isOpen);
+
   // Close on Escape key
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -41,7 +44,7 @@ export default function ConfirmModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 15 }}
             transition={{ type: 'spring', duration: 0.25, bounce: 0.1 }}
-            className="relative w-full max-w-md bg-navy-card dark:bg-navy-light/95 border border-gold/20 p-6 rounded-2xl shadow-2xl z-10 glass-panel space-y-5"
+            className="relative w-full max-w-md bg-navy-card dark:bg-navy-light/95 border border-gold/20 p-6 rounded-2xl shadow-2xl z-10 glass-panel space-y-5 max-h-[90vh] overflow-y-auto overscroll-contain"
           >
             {/* Close Button */}
             <button

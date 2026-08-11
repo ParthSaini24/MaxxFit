@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import BrandedLoader from '../components/BrandedLoader';
+import useBodyScrollLock from '../hooks/useBodyScrollLock';
 
 // Bulletproof Food Image Component with 404 / Missing Error Fallback
 function FoodImage({ src, alt, category }) {
@@ -198,6 +199,8 @@ export default function MealPlan() {
   });
   const [loggedFoodIds, setLoggedFoodIds] = useState(new Set());
   const [selectedRecipe, setSelectedRecipe] = useState(null);
+
+  useBodyScrollLock(Boolean(selectedRecipe));
 
   const targets = user?.metrics?.targets || { calories: 2000, protein: 120, carbs: 250, fat: 65, fiber: 25 };
 
@@ -687,7 +690,7 @@ export default function MealPlan() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
               onClick={(e) => e.stopPropagation()}
-              className="glass-panel max-w-2xl w-full max-h-[90vh] overflow-y-auto rounded-3xl border border-gold/25 p-6 shadow-2xl space-y-6 relative"
+              className="glass-panel max-w-2xl w-full max-h-[90vh] overflow-y-auto overscroll-contain rounded-3xl border border-gold/25 p-6 shadow-2xl space-y-6 relative"
             >
               {/* Close Button */}
               <button

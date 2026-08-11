@@ -43,6 +43,8 @@ import LeagueWelcomeModal from '../components/league/LeagueWelcomeModal';
 import LeagueRoadmap from '../components/league/LeagueRoadmap';
 import { LeagueHeroSkeleton } from '../components/league/LeagueSkeleton';
 import LeagueErrorState from '../components/league/LeagueErrorState';
+import useBodyScrollLock from '../hooks/useBodyScrollLock';
+import { getAchievementActionPath } from '../utils/achievementUtils';
 
 const BACKGROUND_IMAGES = [
   'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=1200&q=70',
@@ -349,6 +351,7 @@ const Dashboard = () => {
   }, [loadDashboardSummary, loadLeagueData]);
 
   const [selectedAchievement, setSelectedAchievement] = useState(null);
+  useBodyScrollLock(Boolean(selectedAchievement));
 
   // Quick Water Adder with instant DB sync & refetch
   const handleAddWater = async (amount) => {
@@ -522,7 +525,7 @@ const Dashboard = () => {
           {widgetPrefs.hero && (
             <motion.div
               variants={itemVariants}
-              className="relative overflow-hidden rounded-3xl h-[340px] md:h-[300px] flex items-center p-6 sm:p-8 md:p-10 border border-gold/20 bg-navy shadow-2xl"
+              className="relative overflow-hidden rounded-3xl min-h-[300px] md:min-h-[280px] h-auto flex items-center p-5 sm:p-8 md:p-10 border border-gold/20 bg-navy shadow-2xl"
             >
               <HeroBackgroundRotator />
 
@@ -531,7 +534,7 @@ const Dashboard = () => {
 
               <div className="absolute right-8 top-1/2 w-80 h-80 bg-gold/10 rounded-full blur-[90px] pointer-events-none animate-float-glow z-10 hidden md:block" />
 
-              <div className="relative z-20 w-full max-w-3xl space-y-4">
+              <div className="relative z-20 w-full max-w-3xl space-y-3.5 sm:space-y-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="inline-flex items-center gap-2 bg-gold/15 border border-gold/30 text-gold text-xs font-extrabold px-3.5 py-1 rounded-full uppercase tracking-wider">
                     <timeInfo.icon className="h-4 w-4" />
@@ -545,7 +548,7 @@ const Dashboard = () => {
                   )}
                 </div>
 
-                <h2 className="text-3xl md:text-4xl font-extrabold text-snow tracking-tight">
+                <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-snow tracking-tight leading-tight">
                   {timeInfo.greeting}, <span className="text-gold">{profile.name || 'Athlete'}</span> 👋
                 </h2>
 
@@ -553,12 +556,12 @@ const Dashboard = () => {
                   "{motivationalQuote}"
                 </p>
 
-                <div className="pt-2 flex flex-wrap gap-3">
+                <div className="pt-2 sm:pt-3 flex flex-wrap items-center gap-2.5 sm:gap-3">
                   <motion.button
                     whileHover={{ scale: 1.03 }}
                     whileTap={{ scale: 0.97 }}
                     onClick={() => navigate('/workout-plan')}
-                    className="bg-gold hover:bg-gold-hover text-navy text-xs font-extrabold py-3 px-6 rounded-xl shadow-lg transition-colors flex items-center gap-2 cursor-pointer"
+                    className="bg-gold hover:bg-gold-hover text-navy text-xs font-extrabold py-2.5 sm:py-3 px-4 sm:px-6 rounded-xl shadow-lg transition-colors flex items-center justify-center gap-2 cursor-pointer shrink-0"
                   >
                     <span>{workoutDetails.isCompleted ? 'View Workout Plan' : 'Continue Workout'}</span>
                     <ArrowRight className="h-4 w-4" />
@@ -568,7 +571,7 @@ const Dashboard = () => {
                     whileHover={{ scale: 1.03 }}
                     whileTap={{ scale: 0.97 }}
                     onClick={() => navigate('/meal-plan')}
-                    className="bg-navy-light/50 hover:bg-navy-light border border-gold/20 text-snow text-xs font-bold py-3 px-5 rounded-xl transition-colors flex items-center gap-2 cursor-pointer"
+                    className="bg-navy-light/50 hover:bg-navy-light border border-gold/20 text-snow text-xs font-bold py-2.5 sm:py-3 px-3.5 sm:px-5 rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer shrink-0"
                   >
                     <Utensils className="h-4 w-4 text-gold" />
                     <span>View Meal Plan</span>
@@ -578,7 +581,7 @@ const Dashboard = () => {
                     whileHover={{ scale: 1.03 }}
                     whileTap={{ scale: 0.97 }}
                     onClick={() => navigate('/calculator')}
-                    className="bg-navy-light/50 hover:bg-navy-light border border-gold/20 text-snow text-xs font-bold py-3 px-5 rounded-xl transition-colors flex items-center gap-2 cursor-pointer"
+                    className="bg-navy-light/50 hover:bg-navy-light border border-gold/20 text-snow text-xs font-bold py-2.5 sm:py-3 px-3.5 sm:px-5 rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer shrink-0"
                   >
                     <Plus className="h-4 w-4 text-gold" />
                     <span>Track Calories</span>
@@ -593,11 +596,11 @@ const Dashboard = () => {
             {/* Daily Challenge Card */}
             <motion.div
               variants={itemVariants}
-              className="p-5 sm:p-6 rounded-3xl bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-amber-500/10 dark:from-amber-500/10 dark:via-slate-900 dark:to-indigo-950/40 border border-amber-500/30 backdrop-blur-xl shadow-md dark:shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+              className="p-4 sm:p-6 rounded-3xl bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-amber-500/10 dark:from-amber-500/10 dark:via-slate-900 dark:to-indigo-950/40 border border-amber-500/30 backdrop-blur-xl shadow-md dark:shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
             >
               <div className="flex items-center gap-3.5">
-                <div className="p-3 rounded-2xl bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/40 shrink-0">
-                  <Zap className="h-6 w-6" />
+                <div className="p-2.5 sm:p-3 rounded-2xl bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/40 shrink-0">
+                  <Zap className="h-5 w-5 sm:h-6 sm:w-6" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2 mb-0.5">
@@ -615,22 +618,22 @@ const Dashboard = () => {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+              <div className="flex items-center gap-2 self-start sm:self-center shrink-0 w-full sm:w-auto justify-end pt-1 sm:pt-0">
                 {workoutDetails.isCompleted && consumed.water >= (targets.water || 3000) ? (
                   <div className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 text-xs font-extrabold">
                     <CheckCircle2 size={16} /> Challenge Completed!
                   </div>
                 ) : (
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 w-full sm:w-auto">
                     <button
                       onClick={() => navigate('/workout-plan')}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border shadow-sm cursor-pointer ${workoutDetails.isCompleted ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-700 dark:text-emerald-300' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'}`}
+                      className={`flex-1 sm:flex-initial text-center px-3.5 py-2 rounded-xl text-xs font-bold transition-all border shadow-sm cursor-pointer ${workoutDetails.isCompleted ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-700 dark:text-emerald-300' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'}`}
                     >
                       {workoutDetails.isCompleted ? '✓ Workout' : 'Log Workout'}
                     </button>
                     <button
                       onClick={() => navigate('/calculator')}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border shadow-sm cursor-pointer ${consumed.water >= (targets.water || 3000) ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-700 dark:text-emerald-300' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'}`}
+                      className={`flex-1 sm:flex-initial text-center px-3.5 py-2 rounded-xl text-xs font-bold transition-all border shadow-sm cursor-pointer ${consumed.water >= (targets.water || 3000) ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-700 dark:text-emerald-300' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'}`}
                     >
                       {consumed.water >= (targets.water || 3000) ? '✓ Water' : 'Log Water'}
                     </button>
@@ -1108,7 +1111,7 @@ const Dashboard = () => {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {/* Fitness Score Card */}
             {widgetPrefs.score && (
-              <motion.div variants={itemVariants} className="glass-panel p-6 rounded-2xl border border-gold/20 flex flex-col space-y-4">
+              <motion.div variants={itemVariants} className="glass-panel p-4 sm:p-6 rounded-2xl border border-gold/20 flex flex-col space-y-4">
                 <div>
                   <div className="flex justify-between items-start mb-2">
                     <span className="text-xs font-extrabold uppercase tracking-wider text-snow-dim flex items-center gap-2">
@@ -1151,44 +1154,50 @@ const Dashboard = () => {
 
             {/* Personal Bests Card */}
             {widgetPrefs.pbs && (
-              <motion.div variants={itemVariants} className="glass-panel p-6 rounded-2xl border border-gold/20 flex flex-col space-y-4">
+              <motion.div variants={itemVariants} className="glass-panel p-4 sm:p-6 rounded-2xl border border-gold/20 flex flex-col space-y-4">
                 <h3 className="text-xs font-extrabold uppercase tracking-wider text-snow-dim flex items-center gap-2">
                   <Zap className="h-4 w-4 text-gold" />
                   <span>Personal Best Records</span>
                 </h3>
 
                 <div className="space-y-3">
-                  <div className="p-3 rounded-xl bg-navy-light/40 border border-gold/10 flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <span className="p-2 bg-gold/10 text-gold rounded-lg"><Flame className="h-4 w-4" /></span>
-                      <div>
-                        <p className="text-xs font-bold text-snow">Longest Streak</p>
-                        <p className="text-[10px] text-snow-dim">Continuous Logging</p>
+                  <div className="p-2.5 sm:p-3 rounded-xl bg-navy-light/40 border border-gold/10 flex items-center justify-between gap-2.5 sm:gap-3 min-w-0">
+                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                      <span className="p-2 bg-gold/10 text-gold rounded-lg shrink-0"><Flame className="h-4 w-4" /></span>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-snow truncate">Longest Streak</p>
+                        <p className="text-[10px] text-snow-dim truncate">Continuous Logging</p>
                       </div>
                     </div>
-                    <span className="text-sm font-extrabold text-gold">{summary?.personalBests?.longestStreak || '0 Days'}</span>
+                    <span className="text-xs sm:text-sm font-extrabold text-gold shrink-0 whitespace-nowrap text-right pl-2">
+                      {summary?.personalBests?.longestStreak || '0 Days'}
+                    </span>
                   </div>
 
-                  <div className="p-3 rounded-xl bg-navy-light/40 border border-gold/10 flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <span className="p-2 bg-sky-500/10 text-sky-400 rounded-lg"><ShieldCheck className="h-4 w-4" /></span>
-                      <div>
-                        <p className="text-xs font-bold text-snow">Peak Protein Intake</p>
-                        <p className="text-[10px] text-snow-dim">Single Day Record</p>
+                  <div className="p-2.5 sm:p-3 rounded-xl bg-navy-light/40 border border-gold/10 flex items-center justify-between gap-2.5 sm:gap-3 min-w-0">
+                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                      <span className="p-2 bg-sky-500/10 text-sky-400 rounded-lg shrink-0"><ShieldCheck className="h-4 w-4" /></span>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-snow truncate">Peak Protein Intake</p>
+                        <p className="text-[10px] text-snow-dim truncate">Single Day Record</p>
                       </div>
                     </div>
-                    <span className="text-sm font-extrabold text-sky-400">{summary?.personalBests?.peakProtein || '0 g'}</span>
+                    <span className="text-xs sm:text-sm font-extrabold text-sky-400 shrink-0 whitespace-nowrap text-right pl-2">
+                      {summary?.personalBests?.peakProtein || '0 g'}
+                    </span>
                   </div>
 
-                  <div className="p-3 rounded-xl bg-navy-light/40 border border-gold/10 flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <span className="p-2 bg-emerald-500/10 text-emerald-400 rounded-lg"><Dumbbell className="h-4 w-4" /></span>
-                      <div>
-                        <p className="text-xs font-bold text-snow">Workouts Finished</p>
-                        <p className="text-[10px] text-snow-dim">Total Lifetime Sessions</p>
+                  <div className="p-2.5 sm:p-3 rounded-xl bg-navy-light/40 border border-gold/10 flex items-center justify-between gap-2.5 sm:gap-3 min-w-0">
+                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                      <span className="p-2 bg-emerald-500/10 text-emerald-400 rounded-lg shrink-0"><Dumbbell className="h-4 w-4" /></span>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-snow truncate">Workouts Finished</p>
+                        <p className="text-[10px] text-snow-dim truncate">Total Lifetime Sessions</p>
                       </div>
                     </div>
-                    <span className="text-sm font-extrabold text-emerald-400">{summary?.personalBests?.totalWorkouts || '0 Sessions'}</span>
+                    <span className="text-xs sm:text-sm font-extrabold text-emerald-400 shrink-0 whitespace-nowrap text-right pl-2">
+                      {summary?.personalBests?.totalWorkouts || '0 Sessions'}
+                    </span>
                   </div>
                 </div>
               </motion.div>
@@ -1196,7 +1205,7 @@ const Dashboard = () => {
 
             {/* Muscle Recovery Status */}
             {widgetPrefs.recovery && (
-              <motion.div variants={itemVariants} className="glass-panel p-6 rounded-2xl border border-gold/20 flex flex-col space-y-4">
+              <motion.div variants={itemVariants} className="glass-panel p-4 sm:p-6 rounded-2xl border border-gold/20 flex flex-col space-y-4">
                 <h3 className="text-xs font-extrabold uppercase tracking-wider text-snow-dim flex items-center gap-2">
                   <Activity className="h-4 w-4 text-gold" />
                   <span>Muscle Recovery Status</span>
@@ -1227,7 +1236,7 @@ const Dashboard = () => {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {/* Timeline */}
             {widgetPrefs.timeline && (
-              <motion.div variants={itemVariants} className="glass-panel p-6 rounded-2xl border border-gold/20 flex flex-col space-y-4">
+              <motion.div variants={itemVariants} className="glass-panel p-4 sm:p-6 rounded-2xl border border-gold/20 flex flex-col space-y-4">
                 <h3 className="text-xs font-extrabold uppercase tracking-wider text-snow-dim flex items-center gap-2">
                   <Clock className="h-4 w-4 text-gold" />
                   <span>Today's Journey Timeline</span>
@@ -1256,7 +1265,7 @@ const Dashboard = () => {
 
             {/* Hydration Tracker */}
             {widgetPrefs.hydration && (
-              <motion.div variants={itemVariants} className="glass-panel p-6 rounded-2xl border border-gold/20 flex flex-col space-y-4">
+              <motion.div variants={itemVariants} className="glass-panel p-4 sm:p-6 rounded-2xl border border-gold/20 flex flex-col space-y-4">
                 <div>
                   <div className="flex justify-between items-center mb-3">
                     <span className="text-xs font-extrabold uppercase tracking-wider text-snow-dim flex items-center gap-2">
@@ -1296,7 +1305,7 @@ const Dashboard = () => {
 
             {/* AI Insights */}
             {widgetPrefs.insights && (
-              <motion.div variants={itemVariants} className="glass-panel p-6 rounded-2xl border border-gold/20 flex flex-col space-y-4">
+              <motion.div variants={itemVariants} className="glass-panel p-4 sm:p-6 rounded-2xl border border-gold/20 flex flex-col space-y-4">
                 <div>
                   <h3 className="text-xs font-extrabold uppercase tracking-wider text-snow-dim flex items-center gap-2 mb-3">
                     <BrainCircuit className="h-4 w-4 text-gold" />
@@ -1325,7 +1334,7 @@ const Dashboard = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Achievements */}
             {widgetPrefs.achievements && (
-              <motion.div variants={itemVariants} className="glass-panel p-6 rounded-2xl border border-gold/20">
+              <motion.div variants={itemVariants} className="glass-panel p-4 sm:p-6 rounded-2xl border border-gold/20">
                 <h3 className="text-xs font-extrabold uppercase tracking-wider text-snow-dim flex items-center gap-2 mb-3">
                   <Trophy className="h-4 w-4 text-gold" />
                   <span>Achievements Gallery</span>
@@ -1333,12 +1342,12 @@ const Dashboard = () => {
 
                 <div className="grid grid-cols-3 gap-2">
                   {(summary?.achievements || [
-                    { title: 'First Step', icon: '🏆', unlocked: false },
-                    { title: 'Protein Pro', icon: '💪', unlocked: false },
-                    { title: '7-Day Streak', icon: '🔥', unlocked: false },
-                    { title: 'Workout Hero', icon: '🏋️', unlocked: false },
-                    { title: 'Hydration Pro', icon: '💧', unlocked: false },
-                    { title: 'Master Athlete', icon: '🏅', unlocked: false }
+                    { title: 'First Step', icon: '🏆', unlocked: false, actionPath: '/calculator' },
+                    { title: 'Protein Pro', icon: '💪', unlocked: false, actionPath: '/calculator' },
+                    { title: '7-Day Streak', icon: '🔥', unlocked: false, actionPath: '/workout-plan' },
+                    { title: 'Workout Hero', icon: '🏋️', unlocked: false, actionPath: '/workout-plan' },
+                    { title: 'Hydration Pro', icon: '💧', unlocked: false, actionPath: '/water' },
+                    { title: 'Master Athlete', icon: '🏅', unlocked: false, actionPath: '/workout-plan' }
                   ]).map(a => (
                     <motion.div
                       key={a.id || a.title}
@@ -1359,7 +1368,7 @@ const Dashboard = () => {
 
             {/* Today's Workout */}
             {widgetPrefs.workout && (
-              <motion.div variants={itemVariants} className="glass-panel p-6 rounded-2xl border border-gold/20 flex flex-col justify-between">
+              <motion.div variants={itemVariants} className="glass-panel p-4 sm:p-6 rounded-2xl border border-gold/20 flex flex-col justify-between">
                 <div>
                   <h3 className="text-xs font-extrabold uppercase tracking-wider text-snow-dim flex items-center gap-2 mb-3">
                     <Dumbbell className="h-4 w-4 text-gold" />
@@ -1450,7 +1459,7 @@ const Dashboard = () => {
                   animate={{ scale: 1, opacity: 1, y: 0 }}
                   exit={{ scale: 0.9, opacity: 0, y: 20 }}
                   onClick={(e) => e.stopPropagation()}
-                  className="glass-panel p-6 sm:p-8 rounded-3xl border border-gold/30 max-w-md w-full relative space-y-6 shadow-2xl"
+                  className="glass-panel p-6 sm:p-8 rounded-3xl border border-gold/30 max-w-md w-full relative space-y-6 shadow-2xl max-h-[90vh] overflow-y-auto overscroll-contain"
                 >
                   <button
                     onClick={() => setSelectedAchievement(null)}
@@ -1507,7 +1516,7 @@ const Dashboard = () => {
 
                   <button
                     onClick={() => {
-                      const path = selectedAchievement.actionPath || '/calculator';
+                      const path = getAchievementActionPath(selectedAchievement);
                       setSelectedAchievement(null);
                       navigate(path);
                     }}

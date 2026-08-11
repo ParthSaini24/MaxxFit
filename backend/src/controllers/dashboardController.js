@@ -197,7 +197,7 @@ const getDashboardSummary = async (req, res, next) => {
         progressCurrent: Math.min(7, currentStreak),
         progressTarget: 7,
         howToGet: 'Log your meals or workouts consistently for 7 days in a row.',
-        actionPath: '/calculator'
+        actionPath: '/workout-plan'
       },
       {
         id: 'streak_14',
@@ -208,7 +208,7 @@ const getDashboardSummary = async (req, res, next) => {
         progressCurrent: Math.min(14, currentStreak),
         progressTarget: 14,
         howToGet: 'Log your meals or workouts consistently for 14 days in a row.',
-        actionPath: '/calculator'
+        actionPath: '/workout-plan'
       },
       {
         id: 'streak_30',
@@ -219,7 +219,7 @@ const getDashboardSummary = async (req, res, next) => {
         progressCurrent: Math.min(30, currentStreak),
         progressTarget: 30,
         howToGet: 'Achieve a full month (30 days) of continuous daily logging.',
-        actionPath: '/calculator'
+        actionPath: '/workout-plan'
       },
       {
         id: 'workout_10',
@@ -274,7 +274,7 @@ const getDashboardSummary = async (req, res, next) => {
         progressCurrent: Math.min(10, waterGoalDaysCount),
         progressTarget: 10,
         howToGet: 'Record 3000ml (3.0L) of water intake for 10 individual days.',
-        actionPath: '/calculator'
+        actionPath: '/water'
       }
     ];
 

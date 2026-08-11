@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Trophy, Star, Sparkles, X, ChevronRight } from 'lucide-react';
 import LeagueBadge from './LeagueBadge';
+import useBodyScrollLock from '../../hooks/useBodyScrollLock';
 
 const TIER_SUBTITLES = {
   rookie: 'Beginner Fitness Path',
@@ -26,6 +27,7 @@ export const BadgeShowcaseModal = ({
   stars = 0,
   enableSound = true
 }) => {
+  useBodyScrollLock(isOpen);
   const canvasRef = useRef(null);
   const [stage, setStage] = useState(0); // 0: Init, 1: Lift, 2: 3D Spin, 3: Sunburst, 4: Particles, 5: Showcase, 6: Transition
   const [reducedMotion, setReducedMotion] = useState(false);

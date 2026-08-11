@@ -26,6 +26,7 @@ import {
 } from 'recharts';
 import api from '../services/api';
 import BrandedLoader from '../components/BrandedLoader';
+import useBodyScrollLock from '../hooks/useBodyScrollLock';
 
 export default function SleepTracking() {
   const getLocalDateString = (d) => {
@@ -49,6 +50,8 @@ export default function SleepTracking() {
   // Modals & Inputs
   const [showGoalModal, setShowGoalModal] = useState(false);
   const [tempGoal, setTempGoal] = useState(8);
+
+  useBodyScrollLock(showGoalModal);
 
   // Sleep log form fields
   const [bedtime, setBedtime] = useState('');
@@ -626,7 +629,7 @@ export default function SleepTracking() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-md glass-panel p-6 rounded-2xl relative border border-gold/25 space-y-4"
+              className="w-full max-w-md glass-panel p-6 rounded-2xl relative border border-gold/25 space-y-4 max-h-[90vh] overflow-y-auto overscroll-contain"
             >
               <button
                 onClick={() => setShowGoalModal(false)}

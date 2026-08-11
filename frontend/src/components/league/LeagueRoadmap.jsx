@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Lock, CheckCircle2, Trophy, Sparkles, MapPin } from 'lucide-react';
 import LeagueBadge from './LeagueBadge';
+import useBodyScrollLock from '../../hooks/useBodyScrollLock';
 
 const LEAGUES_CONFIG = [
   { id: 'rookie_1', name: 'Rookie I', tier: 'Rookie', level: 1, minXP: 0, maxXP: 100, desc: 'The starting ground for every fitness journey.' },
@@ -42,6 +43,7 @@ export const LeagueRoadmap = ({
   currentXP = 0,
   currentLeagueId = 'rookie_1'
 }) => {
+  useBodyScrollLock(isOpen);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {

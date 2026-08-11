@@ -24,6 +24,7 @@ import api from '../services/api';
 import ConfirmModal from '../components/ConfirmModal';
 import BrandedLoader from '../components/BrandedLoader';
 import { useNavigate } from 'react-router-dom';
+import useBodyScrollLock from '../hooks/useBodyScrollLock';
 
 function ExerciseMedia({ gifUrl, name, heightClass = 'h-40' }) {
   const [hovered, setHovered] = useState(false);
@@ -83,6 +84,8 @@ export default function WorkoutPlan() {
   const [gifLoading, setGifLoading] = useState(true);
   const [gifError, setGifError] = useState(false);
   const [confirmConfig, setConfirmConfig] = useState({ isOpen: false, onConfirm: () => {}, message: '', title: '' });
+
+  useBodyScrollLock(showCompleteDialog || Boolean(selectedExercise));
 
   // Exercise Library States
   const [activeTab, setActiveTab] = useState('plan');
@@ -1047,7 +1050,7 @@ export default function WorkoutPlan() {
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="glass-panel w-full max-w-md p-6 rounded-2xl border border-gold/15 space-y-4"
+            className="glass-panel w-full max-w-md p-6 rounded-2xl border border-gold/15 space-y-4 max-h-[90vh] overflow-y-auto overscroll-contain"
           >
             <div className="flex justify-between items-center border-b border-gold/5 pb-2">
               <h3 className="text-lg font-bold text-snow flex items-center gap-2">
@@ -1124,7 +1127,7 @@ export default function WorkoutPlan() {
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-4xl bg-navy-light/95 border border-gold/20 p-6 md:p-8 rounded-2xl shadow-2xl overflow-y-auto max-h-[90vh] z-10 glass-panel"
+              className="relative w-full max-w-4xl bg-navy-light/95 border border-gold/20 p-6 md:p-8 rounded-2xl shadow-2xl overflow-y-auto max-h-[90vh] overscroll-contain z-10 glass-panel"
             >
               {/* Close button */}
               <button

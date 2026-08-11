@@ -36,6 +36,7 @@ import api from '../services/api';
 import ReactMarkdown from 'react-markdown';
 import BrandedLoader from '../components/BrandedLoader';
 import { useAuth } from '../context/AuthContext';
+import useBodyScrollLock from '../hooks/useBodyScrollLock';
 
 export default function AICoach() {
   const { user } = useAuth();
@@ -70,6 +71,8 @@ export default function AICoach() {
   const [editTitleText, setEditTitleText] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deletingConvId, setDeletingConvId] = useState(null);
+
+  useBodyScrollLock(sidebarOpen || showClearConfirm || showDeleteConfirm);
 
   // Web Speech API support flags
   const SpeechRecognition = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
@@ -1366,7 +1369,7 @@ export default function AICoach() {
                 animate={{ x: 0 }}
                 exit={{ x: '-100%' }}
                 transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-                className="fixed inset-y-0 left-0 w-80 bg-navy z-50 border-r border-gold/15 p-4 flex flex-col lg:hidden shadow-2xl"
+                className="fixed inset-y-0 left-0 w-80 bg-navy z-50 border-r border-gold/15 p-4 flex flex-col lg:hidden shadow-2xl overflow-y-auto overscroll-contain"
               >
                 <div className="flex justify-between items-center pb-4 border-b border-gold/10 mb-4">
                   <span className="text-sm font-bold text-snow">Conversation History</span>
@@ -2154,7 +2157,7 @@ export default function AICoach() {
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.95 }}
-                className="w-full max-w-sm glass-panel p-6 rounded-2xl relative border border-gold/25 space-y-4"
+                className="w-full max-w-sm glass-panel p-6 rounded-2xl relative border border-gold/25 space-y-4 max-h-[90vh] overflow-y-auto overscroll-contain"
               >
                 <button
                   onClick={() => setShowClearConfirm(false)}
@@ -2198,7 +2201,7 @@ export default function AICoach() {
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.95 }}
-                className="w-full max-w-sm glass-panel p-6 rounded-2xl relative border border-gold/25 space-y-4"
+                className="w-full max-w-sm glass-panel p-6 rounded-2xl relative border border-gold/25 space-y-4 max-h-[90vh] overflow-y-auto overscroll-contain"
               >
                 <button
                   onClick={() => setShowDeleteConfirm(false)}

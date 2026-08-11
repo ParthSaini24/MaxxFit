@@ -3,12 +3,14 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Trophy, Sparkles, X, CheckCircle2, ArrowRight } from 'lucide-react';
 import LeagueBadge from './LeagueBadge';
+import useBodyScrollLock from '../../hooks/useBodyScrollLock';
 
 export const PromotionModal = ({
   isOpen = false,
   onClose,
   promotionEvent = {}
 }) => {
+  useBodyScrollLock(isOpen);
   if (!isOpen) return null;
 
   const newLeague = promotionEvent.newLeague || promotionEvent.newLeagueId || 'Rookie II';

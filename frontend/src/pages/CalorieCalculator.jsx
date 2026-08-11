@@ -21,6 +21,7 @@ import {
 import api from '../services/api';
 import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import BrandedLoader from '../components/BrandedLoader';
+import useBodyScrollLock from '../hooks/useBodyScrollLock';
 
 const CalorieCalculator = () => {
   const { user } = useAuth();
@@ -69,6 +70,8 @@ const CalorieCalculator = () => {
     fat: '',
     fiber: ''
   });
+
+  useBodyScrollLock(showCustomModal || showGoalsModal || Boolean(selectedFoodModal));
 
   // Load Daily Log for Selected Date
   const fetchDailyLog = async (date) => {
@@ -776,7 +779,7 @@ const CalorieCalculator = () => {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-md glass-panel p-6 rounded-2xl relative border border-gold/25"
+              className="w-full max-w-md glass-panel p-6 rounded-2xl relative border border-gold/25 max-h-[90vh] overflow-y-auto overscroll-contain"
             >
               <button
                 onClick={() => setShowCustomModal(false)}
@@ -919,7 +922,7 @@ const CalorieCalculator = () => {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-sm glass-panel p-6 rounded-2xl relative border border-gold/25"
+              className="w-full max-w-sm glass-panel p-6 rounded-2xl relative border border-gold/25 max-h-[90vh] overflow-y-auto overscroll-contain"
             >
               <button
                 onClick={() => setShowGoalsModal(false)}
@@ -1008,7 +1011,7 @@ const CalorieCalculator = () => {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
               onClick={(e) => e.stopPropagation()}
-              className="glass-panel max-w-2xl w-full max-h-[90vh] overflow-y-auto rounded-3xl border border-gold/25 p-6 shadow-2xl space-y-6 relative"
+              className="glass-panel max-w-2xl w-full max-h-[90vh] overflow-y-auto overscroll-contain rounded-3xl border border-gold/25 p-6 shadow-2xl space-y-6 relative"
             >
               {/* Close Button */}
               <button

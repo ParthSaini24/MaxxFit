@@ -33,6 +33,7 @@ import AchievementShowcase from '../components/league/AchievementShowcase';
 import BadgeShowcaseModal from '../components/league/BadgeShowcaseModal';
 import LeagueRoadmap from '../components/league/LeagueRoadmap';
 import { validateWeightVal, validateAgeVal, validateHeightVal, validatePasswordVal } from '../utils/validation';
+import useBodyScrollLock from '../hooks/useBodyScrollLock';
 
 const CONDITION_CATEGORIES = {
   'Metabolic': [
@@ -91,6 +92,8 @@ const Profile = () => {
   const [showRoadmapModal, setShowRoadmapModal] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [customCondition, setCustomCondition] = useState('');
+
+  useBodyScrollLock(showModal);
 
   const [passwordData, setPasswordData] = useState({
     currentPassword: '',
@@ -1184,7 +1187,7 @@ const Profile = () => {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="glass-panel w-full max-w-lg rounded-2xl border border-gold/20 overflow-hidden flex flex-col max-h-[85vh] shadow-2xl"
+              className="glass-panel w-full max-w-lg rounded-2xl border border-gold/20 overflow-hidden flex flex-col max-h-[85vh] overscroll-contain shadow-2xl"
             >
               {/* Modal Header */}
               <div className="p-5 border-b border-gold/10 flex justify-between items-center bg-navy/55">

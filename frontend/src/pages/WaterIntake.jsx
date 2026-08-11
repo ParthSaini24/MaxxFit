@@ -13,6 +13,7 @@ import {
 import api from '../services/api';
 import BrandedLoader from '../components/BrandedLoader';
 import { useAuth } from '../context/AuthContext';
+import useBodyScrollLock from '../hooks/useBodyScrollLock';
 
 export default function WaterIntake() {
   const { user } = useAuth();
@@ -43,6 +44,8 @@ export default function WaterIntake() {
   const [tempGoal, setTempGoal] = useState(3000);
   const [customAmount, setCustomAmount] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  useBodyScrollLock(showGoalModal);
 
   // Fetch Water Logs on date change or load
   const fetchWaterLogs = async () => {
@@ -482,7 +485,7 @@ export default function WaterIntake() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-md glass-panel p-6 rounded-2xl relative border border-gold/25 space-y-4"
+              className="w-full max-w-md glass-panel p-6 rounded-2xl relative border border-gold/25 space-y-4 max-h-[90vh] overflow-y-auto overscroll-contain"
             >
               <button
                 onClick={() => setShowGoalModal(false)}

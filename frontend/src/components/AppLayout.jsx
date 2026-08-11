@@ -30,6 +30,7 @@ import api from '../services/api';
 import VoiceAssistant from './VoiceAssistant';
 import ConfirmModal from './ConfirmModal';
 import { useTheme } from '../context/ThemeContext';
+import useBodyScrollLock from '../hooks/useBodyScrollLock';
 
 const AppLayout = ({ children }) => {
   const { user, logout, updateProfileState } = useAuth();
@@ -252,6 +253,7 @@ const AppLayout = ({ children }) => {
   }, [user]);
 
   const [showPrompt, setShowPrompt] = useState(false);
+  useBodyScrollLock(mobileMenuOpen || showPrompt);
 
   useEffect(() => {
     if (user) {
@@ -560,7 +562,7 @@ const AppLayout = ({ children }) => {
 
       <div className="flex-1 flex flex-col min-w-0 md:h-screen md:overflow-hidden">
         {/* Top Header - Shared on Desktop and Mobile */}
-        <header className="flex items-center justify-between px-6 py-4 bg-navy-light/35 border-b border-gold/10 sticky top-0 z-20 backdrop-blur-md shrink-0">
+        <header className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 bg-navy-light/35 border-b border-gold/10 sticky top-0 z-20 backdrop-blur-md shrink-0">
           {/* Mobile Logo */}
           <div className="flex md:hidden items-center gap-2">
             <div className="p-1.5 bg-gold/10 text-gold rounded-lg">
@@ -703,60 +705,85 @@ const AppLayout = ({ children }) => {
         {/* Mobile Drawer Navigation */}
         <AnimatePresence>
           {mobileMenuOpen && (
-            <motion.div
-              initial={{ opacity: 0, y: -20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              transition={{ duration: 0.2 }}
-              className="md:hidden fixed inset-x-0 top-[60px] bg-navy/95 border-b border-gold/15 shadow-2xl p-6 space-y-6 z-30 backdrop-blur-lg"
-            >
-              <nav className="space-y-1">
-                {navItems.map((item) => (
-                  <NavLink
-                    key={item.path}
-                    to={item.path}
+            <>
+              {/* Dimmed backdrop overlay */}
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.15 }}
+                onClick={() => setMobileMenuOpen(false)}
+                className="md:hidden fixed inset-0 bg-black/40 z-40 backdrop-blur-xs"
+              />
+
+              {/* Floating Mobile Nav Menu Card */}
+              <motion.div
+                initial={{ opacity: 0, y: -10, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -10, scale: 0.98 }}
+                transition={{ duration: 0.2, ease: "easeOut" }}
+                className="md:hidden fixed inset-x-3 top-[62px] max-h-[calc(100dvh-80px)] bg-navy-card border border-gold/20 rounded-2xl shadow-2xl z-50 p-4 space-y-3 overflow-y-auto overscroll-contain flex flex-col"
+              >
+                <div className="flex items-center justify-between pb-2 border-b border-gold/10 shrink-0">
+                  <span className="text-xs font-black uppercase tracking-wider text-gold">Navigation Menu</span>
+                  <button
                     onClick={() => setMobileMenuOpen(false)}
-                    className={({ isActive }) => `
-                      flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold tracking-wide transition-all
-                      ${isActive
-                        ? 'bg-gold text-navy shadow-lg shadow-gold/10'
-                        : 'text-snow-dim hover:text-snow hover:bg-navy-light/50'
-                      }
-                    `}
+                    className="p-1 rounded-lg text-snow-dim hover:text-snow hover:bg-navy-light/40 transition-colors"
                   >
-                    <item.icon className="h-5 w-5 shrink-0" />
-                    <span>{item.name}</span>
-                  </NavLink>
-                ))}
-              </nav>
-              <div className="pt-6 border-t border-gold/10 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-full bg-gold/15 flex items-center justify-center text-gold font-bold text-sm">
-                    {getInitials(user?.profile?.name || user?.email)}
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-bold text-snow">{user?.profile?.name || 'Athlete'}</h4>
-                    <p className="text-xs text-snow-dim">{user?.email}</p>
-                  </div>
+                    <X className="h-4 w-4" />
+                  </button>
                 </div>
-                <button
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    handleOpenLogoutConfirm();
-                  }}
-                  className="p-2.5 rounded-xl text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/20 transition-all cursor-pointer"
-                  title="Logout"
-                  aria-label="Logout"
-                >
-                  <LogOut className="h-5 w-5" />
-                </button>
-              </div>
-            </motion.div>
+
+                <nav className="space-y-1 overflow-y-auto pr-0.5 flex-1 scrollbar-thin">
+                  {navItems.map((item) => (
+                    <NavLink
+                      key={item.path}
+                      to={item.path}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={({ isActive }) => `
+                        flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold tracking-wide transition-all
+                        ${isActive
+                          ? 'bg-gold text-navy shadow-md font-bold'
+                          : 'text-snow-dim hover:text-snow hover:bg-navy-light/50 active:bg-navy-light/70'
+                        }
+                      `}
+                    >
+                      <item.icon className="h-4 w-4 shrink-0" />
+                      <span>{item.name}</span>
+                    </NavLink>
+                  ))}
+                </nav>
+
+                <div className="pt-3 border-t border-gold/10 flex items-center justify-between shrink-0">
+                  <div className="flex items-center gap-3">
+                    <div className="h-9 w-9 rounded-full bg-gold/15 flex items-center justify-center text-gold font-bold text-xs border border-gold/20 shrink-0">
+                      {getInitials(user?.profile?.name || user?.email)}
+                    </div>
+                    <div className="min-w-0 max-w-[170px]">
+                      <h4 className="text-xs font-bold text-snow truncate">{user?.profile?.name || 'Athlete'}</h4>
+                      <p className="text-[10px] text-snow-dim truncate">{user?.email}</p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      handleOpenLogoutConfirm();
+                    }}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/20 border border-transparent hover:border-red-500/20 transition-all cursor-pointer"
+                    title="Logout"
+                    aria-label="Logout"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    <span>Logout</span>
+                  </button>
+                </div>
+              </motion.div>
+            </>
           )}
         </AnimatePresence>
 
         {/* Main content body */}
-        <main className="flex-1 p-6 md:p-10 relative overflow-y-auto">
+        <main className="flex-1 p-4 sm:p-6 md:p-10 relative overflow-y-auto">
           {/* Glowing visual gradients */}
           <div className="absolute top-10 right-10 w-80 h-80 bg-gold/5 rounded-full blur-[100px] pointer-events-none" />
           <div className="relative z-10 max-w-7xl mx-auto w-full">
@@ -773,7 +800,7 @@ const AppLayout = ({ children }) => {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="glass-panel w-full max-w-md rounded-2xl border border-gold/20 p-6 shadow-2xl space-y-4"
+              className="glass-panel w-full max-w-md rounded-2xl border border-gold/20 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto overscroll-contain"
             >
               <div className="flex items-center gap-3">
                 <div className="p-2.5 bg-gold/10 text-gold rounded-xl border border-gold/25">
