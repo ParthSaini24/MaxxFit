@@ -18,6 +18,16 @@ const TIER_SUBTITLES = {
   maxxfit_legend: 'Ultimate Infinite MaxxFit Legend'
 };
 
+// Animation & Audio Timeline Sync Constants (Single Source of Truth)
+const ANIMATION_TIMELINE = {
+  STAGE_1_LIFT: 0,        // 0ms: Lift & scale begins
+  STAGE_2_ROTATION: 0.30, // 300ms: 3D rotation begins
+  STAGE_3_REVEAL: 0.80,   // 800ms: Badge front-facing lock, ambient glow expand
+  STAGE_4_DETAILS: 1.80,  // 1800ms: Rank details fade in
+  STAGE_5_IDLE: 3.30,     // 3300ms: Idle floating
+  WHOOSH_DURATION: 1.30   // 1300ms: Total whoosh duration, perfectly timed with rotation & reveal
+};
+
 export const BadgeShowcaseModal = ({
   isOpen = false,
   onClose,
@@ -29,6 +39,7 @@ export const BadgeShowcaseModal = ({
 }) => {
   useBodyScrollLock(isOpen);
   const canvasRef = useRef(null);
+  const audioContextRef = useRef(null);
   const [stage, setStage] = useState(0); // 0: Init, 1: Lift, 2: 3D Spin, 3: Sunburst, 4: Particles, 5: Showcase, 6: Transition
   const [reducedMotion, setReducedMotion] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -69,74 +80,259 @@ export const BadgeShowcaseModal = ({
     }
   }, []);
 
-  // Lock body scroll when open
+  // Safe audio cleanup to prevent overlapping sounds or dangling contexts
+  const stopAudio = () => {
+    if (audioContextRef.current) {
+      try {
+        const ctx = audioContextRef.current;
+        if (ctx.state !== 'closed') {
+          if (ctx.masterGain && ctx.currentTime) {
+            ctx.masterGain.gain.setValueAtTime(ctx.masterGain.gain.value, ctx.currentTime);
+            ctx.masterGain.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + 0.015);
+          }
+          setTimeout(() => {
+            try { ctx.close(); } catch (e) {}
+          }, 20);
+        }
+      } catch (e) {}
+      audioContextRef.current = null;
+    }
+  };
+
+  // Lock body scroll and stop audio when closed
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = '';
       setStage(0);
+      stopAudio();
     }
     return () => {
       document.body.style.overflow = '';
+      stopAudio();
     };
   }, [isOpen]);
 
-  // Audio effect generator using Web Audio API
+  // Realistic Physical Fan Spin-Down Multi-Pulse Airflow Engine:
+  // Synthesizes 3 distinct physical airflow layers (low pressure wave, mid vortex whoo, high air shear)
+  // precisely modeling a spinning ceiling fan decelerating after being switched off + delayed arrival riser
   const playAudioChime = () => {
     if (!enableSound || typeof window === 'undefined') return;
     try {
+      stopAudio();
+
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
       const ctx = new AudioCtx();
-
-      // Whoosh sound
-      const bufferSize = ctx.sampleRate * 0.35;
-      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-      const output = buffer.getChannelData(0);
-      for (let i = 0; i < bufferSize; i++) {
-        output[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.08));
+      if (ctx.state === 'suspended') {
+        ctx.resume();
       }
-      const whiteNoise = ctx.createBufferSource();
-      whiteNoise.buffer = buffer;
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(400, ctx.currentTime);
-      filter.frequency.exponentialRampToValueAtTime(3000, ctx.currentTime + 0.3);
+      audioContextRef.current = ctx;
 
-      const gainNoise = ctx.createGain();
-      gainNoise.gain.setValueAtTime(0.12, ctx.currentTime);
-      gainNoise.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+      const t0 = ctx.currentTime;
 
-      whiteNoise.connect(filter);
-      filter.connect(gainNoise);
-      gainNoise.connect(ctx.destination);
-      whiteNoise.start();
+      // Master output bus with smooth dynamics limiting for rich, clean, punchy acoustic airflow
+      const masterCompressor = ctx.createDynamicsCompressor();
+      masterCompressor.threshold.setValueAtTime(-12, t0);
+      masterCompressor.knee.setValueAtTime(8, t0);
+      masterCompressor.ratio.setValueAtTime(3.0, t0);
+      masterCompressor.attack.setValueAtTime(0.003, t0);
+      masterCompressor.release.setValueAtTime(0.08, t0);
 
-      // Golden Chime notes
-      const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51];
-      notes.forEach((freq, idx) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, ctx.currentTime + 0.1 + idx * 0.08);
+      const masterGain = ctx.createGain();
+      masterGain.gain.setValueAtTime(0.75, t0);
+      ctx.masterGain = masterGain;
 
-        gain.gain.setValueAtTime(0.001, ctx.currentTime + 0.1 + idx * 0.08);
-        gain.gain.linearRampToValueAtTime(0.1, ctx.currentTime + 0.12 + idx * 0.08);
-        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.7 + idx * 0.08);
+      masterCompressor.connect(masterGain);
+      masterGain.connect(ctx.destination);
 
-        osc.connect(gain);
-        gain.connect(ctx.destination);
+      // --- Physical Deceleration Airflow Pulses ---
+      // Rhythm: FAST -> FAST -> FAST -> MEDIUM -> MEDIUM -> SLOW -> VERY SLOW -> STOP
+      const fanPulses = [
+        // 0-20%: Rapid fan spin (close pulses forming continuous airy flutter)
+        { offset: 0.08, width: 0.100, lowFreq: 90, midFreq: 580, highCut: 4200, gain: 0.55, pan: -0.30 },
+        { offset: 0.20, width: 0.110, lowFreq: 82, midFreq: 530, highCut: 3800, gain: 0.50, pan: 0.25 },
+        { offset: 0.35, width: 0.125, lowFreq: 75, midFreq: 480, highCut: 3400, gain: 0.44, pan: -0.20 },
+        // 20-40%: Medium airflow pulses, increasing separation
+        { offset: 0.54, width: 0.150, lowFreq: 68, midFreq: 420, highCut: 2900, gain: 0.38, pan: 0.15 },
+        { offset: 0.78, width: 0.180, lowFreq: 60, midFreq: 370, highCut: 2400, gain: 0.32, pan: -0.10 }, // Reveal pass
+        // 40-65%: Slower, distinct "whoo... whoo" airflow gusts
+        { offset: 1.08, width: 0.220, lowFreq: 52, midFreq: 320, highCut: 1900, gain: 0.24, pan: 0.07 },
+        // 65-85%: Slow, soft, wide air movement
+        { offset: 1.46, width: 0.280, lowFreq: 44, midFreq: 270, highCut: 1500, gain: 0.16, pan: -0.04 },
+        // 85-100%: Weak final air glide -> natural silence
+        { offset: 1.95, width: 0.340, lowFreq: 36, midFreq: 220, highCut: 1100, gain: 0.09, pan: 0.00 }
+      ];
 
-        osc.start(ctx.currentTime + 0.1 + idx * 0.08);
-        osc.stop(ctx.currentTime + 0.8 + idx * 0.08);
+      // High-resolution multi-pole pink noise buffer (5.0s length)
+      const noiseBuffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 5.0), ctx.sampleRate);
+      const noiseData = noiseBuffer.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (let i = 0; i < noiseData.length; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.96900 * b2 + white * 0.1538520;
+        b3 = 0.86650 * b3 + white * 0.3104856;
+        b4 = 0.55000 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.0168980;
+        noiseData[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.14;
+        b6 = white * 0.115926;
+      }
+
+      // Synthesize each individual fan airflow pulse with 3 distinct aerodynamic layers
+      fanPulses.forEach((pulse) => {
+        const tCenter = t0 + pulse.offset;
+        const tStart = Math.max(t0, tCenter - pulse.width * 0.38);
+        const tEnd = tCenter + pulse.width * 0.62;
+
+        // --- LAYER 1: Low-Frequency Pressure Wave ("Air Push") ---
+        const lowOsc = ctx.createOscillator();
+        lowOsc.type = 'sine';
+        lowOsc.frequency.setValueAtTime(pulse.lowFreq, tStart);
+        lowOsc.frequency.exponentialRampToValueAtTime(pulse.lowFreq * 0.85, tEnd);
+
+        const lowGain = ctx.createGain();
+        lowGain.gain.setValueAtTime(0.0001, tStart);
+        lowGain.gain.linearRampToValueAtTime(pulse.gain * 0.45, tCenter);
+        lowGain.gain.exponentialRampToValueAtTime(0.0001, tEnd);
+
+        // --- LAYER 2: Mid Airflow ("Whoo" Blade Wake Vortex) ---
+        const midNoise = ctx.createBufferSource();
+        midNoise.buffer = noiseBuffer;
+
+        const midFilter = ctx.createBiquadFilter();
+        midFilter.type = 'bandpass';
+        midFilter.Q.setValueAtTime(1.4, tStart);
+        midFilter.frequency.setValueAtTime(pulse.midFreq * 0.92, tStart);
+        midFilter.frequency.linearRampToValueAtTime(pulse.midFreq, tCenter);
+        midFilter.frequency.exponentialRampToValueAtTime(pulse.midFreq * 0.80, tEnd);
+
+        const midGain = ctx.createGain();
+        midGain.gain.setValueAtTime(0.0001, tStart);
+        midGain.gain.linearRampToValueAtTime(pulse.gain * 0.90, tCenter);
+        midGain.gain.exponentialRampToValueAtTime(0.0001, tEnd);
+
+        // --- LAYER 3: High Air Turbulence / Shear ("Shhhh/Whhhh" Texture) ---
+        const highNoise = ctx.createBufferSource();
+        highNoise.buffer = noiseBuffer;
+
+        const highHp = ctx.createBiquadFilter();
+        highHp.type = 'highpass';
+        highHp.frequency.setValueAtTime(1600, tStart);
+
+        const highLp = ctx.createBiquadFilter();
+        highLp.type = 'lowpass';
+        highLp.frequency.setValueAtTime(pulse.highCut, tStart);
+
+        const highGain = ctx.createGain();
+        highGain.gain.setValueAtTime(0.0001, tStart);
+        highGain.gain.linearRampToValueAtTime(pulse.gain * 0.35, tCenter);
+        highGain.gain.exponentialRampToValueAtTime(0.0001, tEnd);
+
+        // Sub-mixer node for this fan pulse
+        const pulseMixer = ctx.createGain();
+        pulseMixer.gain.setValueAtTime(1.0, tStart);
+
+        lowOsc.connect(lowGain);
+        lowGain.connect(pulseMixer);
+
+        midNoise.connect(midFilter);
+        midFilter.connect(midGain);
+        midGain.connect(pulseMixer);
+
+        highNoise.connect(highHp);
+        highHp.connect(highLp);
+        highLp.connect(highGain);
+        highGain.connect(pulseMixer);
+
+        // Stereo Panning for physical rotation tracking
+        if (ctx.createStereoPanner) {
+          const panner = ctx.createStereoPanner();
+          panner.pan.setValueAtTime(pulse.pan, tCenter);
+          pulseMixer.connect(panner);
+          panner.connect(masterCompressor);
+        } else {
+          pulseMixer.connect(masterCompressor);
+        }
+
+        lowOsc.start(tStart);
+        lowOsc.stop(tEnd);
+
+        midNoise.start(tStart);
+        midNoise.stop(tEnd);
+
+        highNoise.start(tStart);
+        highNoise.stop(tEnd);
       });
+
+      // --- 4. Final Arrival / Reveal Transition Riser Whoosh (Start time: t = 2.60s, Duration: 1.0s) ---
+      // Triggered at 2.6s as the badge settles into its stationary showcase position
+      const tRiser = t0 + 2.60;
+      const riserDuration = 1.0;
+      const tRiserPeak = tRiser + 0.65;
+      const tRiserEnd = tRiser + riserDuration;
+
+      // 4A. Noise-based fast riser sweep
+      const riserNoise = ctx.createBufferSource();
+      riserNoise.buffer = noiseBuffer;
+
+      const riserFilter = ctx.createBiquadFilter();
+      riserFilter.type = 'bandpass';
+      riserFilter.Q.setValueAtTime(2.0, tRiser);
+      riserFilter.frequency.setValueAtTime(280, tRiser);
+      riserFilter.frequency.exponentialRampToValueAtTime(1550, tRiserPeak);
+      riserFilter.frequency.exponentialRampToValueAtTime(450, tRiserEnd);
+
+      const riserSheen = ctx.createBiquadFilter();
+      riserSheen.type = 'highshelf';
+      riserSheen.frequency.setValueAtTime(3600, tRiser);
+      riserSheen.gain.setValueAtTime(5.0, tRiser);
+
+      const riserGain = ctx.createGain();
+      riserGain.gain.setValueAtTime(0.0001, tRiser);
+      riserGain.gain.exponentialRampToValueAtTime(0.55, tRiserPeak);
+      riserGain.gain.exponentialRampToValueAtTime(0.0001, tRiserEnd);
+
+      // 4B. Subtle low-end arrival weight
+      const riserSub = ctx.createOscillator();
+      riserSub.type = 'sine';
+      riserSub.frequency.setValueAtTime(75, tRiser);
+      riserSub.frequency.exponentialRampToValueAtTime(40, tRiserEnd);
+
+      const riserSubGain = ctx.createGain();
+      riserSubGain.gain.setValueAtTime(0.0001, tRiser);
+      riserSubGain.gain.linearRampToValueAtTime(0.28, tRiserPeak);
+      riserSubGain.gain.exponentialRampToValueAtTime(0.0001, tRiserEnd);
+
+      riserNoise.connect(riserFilter);
+      riserFilter.connect(riserSheen);
+      riserSheen.connect(riserGain);
+      riserGain.connect(masterCompressor);
+
+      riserSub.connect(riserSubGain);
+      riserSubGain.connect(masterCompressor);
+
+      riserNoise.start(tRiser);
+      riserNoise.stop(tRiserEnd);
+
+      riserSub.start(tRiser);
+      riserSub.stop(tRiserEnd);
+
+      // Clean up AudioContext lifecycle after all airflow and the final arrival riser finish
+      setTimeout(() => {
+        if (audioContextRef.current === ctx) {
+          try { ctx.close(); } catch (e) {}
+          audioContextRef.current = null;
+        }
+      }, 4200);
     } catch (e) {
       // Audio blocked or unsupported
     }
   };
 
-  // Main stage progression timer
+  // Main stage progression timer using ANIMATION_TIMELINE single source of truth
   useEffect(() => {
     if (!isOpen) return;
 
@@ -150,16 +346,17 @@ export const BadgeShowcaseModal = ({
     playAudioChime();
     setStage(1);
 
-    const t1 = setTimeout(() => setStage(2), 300);
-    const t2 = setTimeout(() => setStage(3), 800);
-    const t3 = setTimeout(() => setStage(4), 1800);
-    const t4 = setTimeout(() => setStage(5), 3300);
+    const t1 = setTimeout(() => setStage(2), ANIMATION_TIMELINE.STAGE_2_ROTATION * 1000);
+    const t2 = setTimeout(() => setStage(3), ANIMATION_TIMELINE.STAGE_3_REVEAL * 1000);
+    const t3 = setTimeout(() => setStage(4), ANIMATION_TIMELINE.STAGE_4_DETAILS * 1000);
+    const t4 = setTimeout(() => setStage(5), ANIMATION_TIMELINE.STAGE_5_IDLE * 1000);
 
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
       clearTimeout(t3);
       clearTimeout(t4);
+      stopAudio();
     };
   }, [isOpen, reducedMotion]);
 
@@ -236,12 +433,12 @@ export const BadgeShowcaseModal = ({
       // 2. Center Radial Bloom
       const bloomGrad = ctx.createRadialGradient(cx, cy, 20, cx, cy, 280);
       if (isLightMode) {
-        bloomGrad.addColorStop(0, 'rgba(251, 191, 36, 0.45)');
-        bloomGrad.addColorStop(0.4, 'rgba(245, 158, 11, 0.18)');
+        bloomGrad.addColorStop(0, 'rgba(251, 191, 36, 0.28)');
+        bloomGrad.addColorStop(0.4, 'rgba(245, 158, 11, 0.1)');
         bloomGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
       } else {
-        bloomGrad.addColorStop(0, 'rgba(255, 215, 0, 0.38)');
-        bloomGrad.addColorStop(0.4, 'rgba(245, 158, 11, 0.16)');
+        bloomGrad.addColorStop(0, 'rgba(255, 215, 0, 0.22)');
+        bloomGrad.addColorStop(0.4, 'rgba(245, 158, 11, 0.08)');
         bloomGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
       }
       ctx.fillStyle = bloomGrad;
@@ -323,12 +520,12 @@ export const BadgeShowcaseModal = ({
             className="absolute inset-0 pointer-events-none z-0"
           />
 
-          {/* Lens Flare Radial Flash */}
+          {/* Ambient Background Radial Glow */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.5 }}
-            animate={{ opacity: stage >= 3 ? [0, 0.85, 0.3] : 0, scale: stage >= 3 ? [0.8, 1.4, 1.2] : 0.8 }}
-            transition={{ duration: 0.8, ease: 'easeOut' }}
-            className="absolute w-[650px] h-[650px] rounded-full bg-radial from-amber-500/30 via-yellow-400/15 dark:from-amber-400/40 dark:via-yellow-500/15 to-transparent blur-3xl pointer-events-none z-0"
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: stage >= 1 ? 0.35 : 0, scale: stage >= 1 ? 1.1 : 0.8 }}
+            transition={{ duration: 1.2, ease: 'easeOut' }}
+            className="absolute w-[600px] h-[600px] rounded-full bg-radial from-amber-500/20 via-yellow-400/10 dark:from-amber-400/25 dark:via-yellow-500/10 to-transparent blur-3xl pointer-events-none z-0"
           />
 
           {/* Top Subtle Close Hint */}
@@ -344,7 +541,7 @@ export const BadgeShowcaseModal = ({
             {/* Prominent 3D Rotating Badge Container */}
             <div className="relative flex items-center justify-center my-2 py-4 z-20">
               {/* Backlight Glow */}
-              <div className="absolute w-56 h-56 bg-amber-500/25 dark:bg-amber-500/30 rounded-full blur-3xl pointer-events-none z-0" />
+              <div className="absolute w-56 h-56 bg-amber-500/20 dark:bg-amber-500/25 rounded-full blur-3xl pointer-events-none z-0" />
 
               <motion.div
                 initial={{ scale: 0.5, opacity: 0, y: 20 }}
@@ -364,14 +561,6 @@ export const BadgeShowcaseModal = ({
                 }}
                 className="relative z-10 cursor-pointer"
               >
-                {/* Shine Sweep Overlay Effect */}
-                <motion.div
-                  initial={{ x: '-100%', opacity: 0 }}
-                  animate={{ x: stage >= 3 ? ['-100%', '200%'] : '-100%', opacity: stage >= 3 ? [0, 0.9, 0] : 0 }}
-                  transition={{ duration: 0.8, delay: 0.2 }}
-                  className="absolute inset-0 bg-gradient-to-r from-transparent via-white/50 to-transparent transform -skew-x-12 pointer-events-none z-30"
-                />
-
                 <LeagueBadge
                   league={league}
                   xp={currentXP}

@@ -241,8 +241,10 @@ const addFoodToLog = async (req, res, next) => {
         carbs: food.carbs,
         fat: food.fat,
         fiber: food.fiber || 0,
-        quantity: Number(quantity) || 1,
-        imageUrl: food.imageUrl || ''
+        quantity: Number(quantity) > 0 ? Number(quantity) : 1,
+        imageUrl: food.imageUrl || '',
+        servingSize: food.servingSize || 100,
+        servingUnit: food.servingUnit || 'g'
       };
     } else if (customFood) {
       // Log manual food details directly
@@ -253,7 +255,10 @@ const addFoodToLog = async (req, res, next) => {
         carbs: Number(customFood.carbs) || 0,
         fat: Number(customFood.fat) || 0,
         fiber: Number(customFood.fiber) || 0,
-        quantity: Number(quantity) || 1
+        quantity: Number(quantity) > 0 ? Number(quantity) : 1,
+        imageUrl: customFood.imageUrl || '',
+        servingSize: Number(customFood.servingSize) > 0 ? Number(customFood.servingSize) : 1,
+        servingUnit: customFood.servingUnit || 'serving'
       };
     } else {
       return res.status(400).json({ success: false, error: 'Please provide a foodId or custom food details' });
@@ -282,8 +287,8 @@ const updateLogItem = async (req, res, next) => {
     const { itemId } = req.params;
     const { date, quantity } = req.body;
 
-    if (!date || !quantity) {
-      return res.status(400).json({ success: false, error: 'Please provide date and quantity' });
+    if (!date || quantity === undefined || quantity === null || isNaN(Number(quantity)) || Number(quantity) <= 0) {
+      return res.status(400).json({ success: false, error: 'Please provide valid date and positive quantity' });
     }
 
     const log = await DailyLog.findOne({ user: req.user.id, date });

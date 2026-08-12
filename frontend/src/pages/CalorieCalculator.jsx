@@ -22,6 +22,13 @@ import api from '../services/api';
 import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import BrandedLoader from '../components/BrandedLoader';
 import useBodyScrollLock from '../hooks/useBodyScrollLock';
+import {
+  formatServingDisplay,
+  getQuantityStep,
+  validateAndNormalizeQuantity,
+  formatQuantity,
+  pluralizeUnit
+} from '../utils/servingUtils';
 
 const CalorieCalculator = () => {
   const { user } = useAuth();
@@ -187,25 +194,85 @@ const CalorieCalculator = () => {
     }
   };
 
-  // Update Logged Item Quantity
-  const handleUpdateQuantity = async (itemId, newQty) => {
-    if (newQty <= 0) return;
-    try {
-      const res = await api.put(`/calorie/log/item/${itemId}`, {
-        date: selectedDate,
-        quantity: Number(newQty)
+  const debounceTimersRef = useRef({});
+
+  // Cleanup debounce timers on unmount
+  useEffect(() => {
+    return () => {
+      Object.values(debounceTimersRef.current).forEach(t => clearTimeout(t));
+    };
+  }, []);
+
+  // Helper: recalculate totals locally for optimistic UI updates
+  const recalculateLocalTotals = (foods) => {
+    let calories = 0;
+    let protein = 0;
+    let carbs = 0;
+    let fat = 0;
+    let fiber = 0;
+    foods.forEach((item) => {
+      const q = Number(item.quantity) || 0;
+      calories += Math.round((item.calories || 0) * q);
+      protein += Math.round((item.protein || 0) * q);
+      carbs += Math.round((item.carbs || 0) * q);
+      fat += Math.round((item.fat || 0) * q);
+      fiber += Math.round((item.fiber || 0) * q);
+    });
+    return { calories, protein, carbs, fat, fiber };
+  };
+
+  // Update Logged Item Quantity with immediate optimistic state update & debounced API sync
+  const handleUpdateQuantity = (itemId, newQty) => {
+    const itemObj = log?.foods?.find(f => f._id === itemId);
+    const step = getQuantityStep(itemObj);
+    const normalizedQty = validateAndNormalizeQuantity(newQty, step, 0.1);
+
+    // 1. Immediate optimistic UI update
+    setLog(prevLog => {
+      if (!prevLog || !prevLog.foods) return prevLog;
+      const updatedFoods = prevLog.foods.map(item => {
+        if (item._id === itemId) {
+          return { ...item, quantity: normalizedQty };
+        }
+        return item;
       });
-      if (res.data.success) {
-        setLog(res.data.log);
-      }
-    } catch (err) {
-      console.error(err);
-      setErrorMsg('Failed to update quantity.');
+      return {
+        ...prevLog,
+        foods: updatedFoods,
+        totals: recalculateLocalTotals(updatedFoods)
+      };
+    });
+
+    // 2. Clear pending timer for this item
+    if (debounceTimersRef.current[itemId]) {
+      clearTimeout(debounceTimersRef.current[itemId]);
     }
+
+    // 3. Debounced API synchronization to prevent race conditions during rapid clicks
+    debounceTimersRef.current[itemId] = setTimeout(async () => {
+      try {
+        const res = await api.put(`/calorie/log/item/${itemId}`, {
+          date: selectedDate,
+          quantity: normalizedQty
+        });
+        if (res.data.success && res.data.log) {
+          setLog(res.data.log);
+        }
+      } catch (err) {
+        console.error(err);
+        setErrorMsg('Failed to update quantity.');
+      } finally {
+        delete debounceTimersRef.current[itemId];
+      }
+    }, 350);
   };
 
   // Remove Logged Item
   const handleRemoveItem = async (itemId) => {
+    if (debounceTimersRef.current[itemId]) {
+      clearTimeout(debounceTimersRef.current[itemId]);
+      delete debounceTimersRef.current[itemId];
+    }
     try {
       const res = await api.delete(`/calorie/log/item/${itemId}?date=${selectedDate}`);
       if (res.data.success) {
@@ -441,7 +508,7 @@ const CalorieCalculator = () => {
                                     )}
                                   </div>
                                   <p className="text-[10px] text-snow-dim font-medium uppercase tracking-wider mt-0.5 truncate">
-                                    {food.category} • {food.servingSize} {food.servingUnit}
+                                    {food.category} • {food.servingSize} {pluralizeUnit(food.servingUnit, food.servingSize)}
                                   </p>
                                   {/* Aligned Macro Badges */}
                                   <div className="flex items-center gap-1.5 mt-1 text-[10px] font-semibold flex-wrap">
@@ -513,16 +580,18 @@ const CalorieCalculator = () => {
                 <div className="divide-y divide-gold/5 max-h-[480px] overflow-y-auto pr-1">
                   <AnimatePresence initial={false}>
                     {log?.foods?.map((item) => {
-                      const scaledCals = Math.round(item.calories * item.quantity);
-                      const scaledProt = Math.round(item.protein * item.quantity);
-                      const scaledCarbs = Math.round(item.carbs * item.quantity);
-                      const scaledFat = Math.round(item.fat * item.quantity);
-                      const scaledFiber = Math.round((item.fiber || 0) * item.quantity);
+                      const q = Number(item.quantity) || 1;
+                      const scaledCals = Math.round(item.calories * q);
+                      const scaledProt = Math.round(item.protein * q);
+                      const scaledCarbs = Math.round(item.carbs * q);
+                      const scaledFat = Math.round(item.fat * q);
+                      const scaledFiber = Math.round((item.fiber || 0) * q);
 
-                      // Standard values
-                      const stdUnit = item.food?.servingUnit || 'g';
-                      const stdSize = item.food?.servingSize || 100;
-                      const logSize = Math.round(stdSize * item.quantity);
+                      // Standard values & formatted actual logged amount
+                      const stdUnit = item.food?.servingUnit || item.servingUnit || 'serving';
+                      const stdSize = item.food?.servingSize || item.servingSize || 1;
+                      const step = getQuantityStep(item);
+                      const servingSubtitle = formatServingDisplay(stdSize, stdUnit, q);
 
                       return (
                         <motion.div
@@ -535,9 +604,9 @@ const CalorieCalculator = () => {
                           className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4 overflow-hidden"
                         >
                           <div
-                            onClick={() => setSelectedFoodModal(item.food || item)}
+                            onClick={() => setSelectedFoodModal({ ...(item.food || {}), ...item, quantity: item.quantity })}
                             className="flex items-center gap-3.5 min-w-0 cursor-pointer group/item hover:opacity-90 transition-all"
-                            title="Click to view food recipe details"
+                            title="Click to view food details"
                           >
                             {/* Logged Item Image Thumbnail */}
                             <div className="w-12 h-12 rounded-xl overflow-hidden bg-navy-light/60 border border-gold/20 shrink-0 flex items-center justify-center relative shadow-sm group-hover/item:border-gold/50 group-hover/item:scale-105 transition-all">
@@ -557,8 +626,8 @@ const CalorieCalculator = () => {
                               <h4 className="text-sm font-bold text-snow truncate group-hover/item:text-gold transition-colors flex items-center gap-1.5">
                                 <span>{item.name}</span>
                               </h4>
-                              <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-snow-dim">
-                                <span>{logSize} {stdUnit}</span>
+                              <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-snow-dim items-center">
+                                <span className="font-semibold text-snow/90 transition-all duration-200">{servingSubtitle}</span>
                                 <span>•</span>
                                 <span>P: {scaledProt}g</span>
                                 <span>C: {scaledCarbs}g</span>
@@ -570,27 +639,38 @@ const CalorieCalculator = () => {
 
                           <div className="flex items-center gap-4 self-end sm:self-auto">
                             {/* Quantity Selector */}
-                            <div className="flex items-center gap-2">
-                              <button
-                                onClick={() => handleUpdateQuantity(item._id, item.quantity - 0.25)}
-                                className="w-6 h-6 rounded bg-navy-light hover:bg-navy-light/80 text-snow text-xs font-black flex items-center justify-center border border-gold/10"
+                            <div className="flex items-center gap-1.5 bg-navy-light/40 p-1 rounded-xl border border-gold/10">
+                              <motion.button
+                                whileTap={{ scale: 0.88 }}
+                                onClick={() => {
+                                  const nextQty = Number(Math.max(step, Math.round(Number((q - step) + 'e2')) + 'e-2'));
+                                  handleUpdateQuantity(item._id, nextQty);
+                                }}
+                                className="w-6 h-6 rounded-lg bg-navy-light hover:bg-navy-light/80 text-snow text-xs font-black flex items-center justify-center border border-gold/10 hover:border-gold/30 cursor-pointer transition-colors"
+                                title={`Decrease by ${step}`}
                               >
                                 -
-                              </button>
+                              </motion.button>
                               <input
                                 type="number"
-                                step="0.25"
-                                min="0.1"
+                                step={step}
+                                min={step === 1 ? '1' : '0.1'}
                                 value={item.quantity}
                                 onChange={(e) => handleUpdateQuantity(item._id, e.target.value)}
-                                className="w-12 py-1 text-center bg-navy border border-gold/20 text-snow text-xs font-bold rounded focus:outline-none"
+                                onBlur={(e) => handleUpdateQuantity(item._id, e.target.value)}
+                                className="w-14 py-1 text-center bg-navy border border-gold/20 text-snow text-xs font-bold rounded-lg focus:outline-none focus:border-gold/60 transition-all [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                               />
-                              <button
-                                onClick={() => handleUpdateQuantity(item._id, item.quantity + 0.25)}
-                                className="w-6 h-6 rounded bg-navy-light hover:bg-navy-light/80 text-snow text-xs font-black flex items-center justify-center border border-gold/10"
+                              <motion.button
+                                whileTap={{ scale: 0.88 }}
+                                onClick={() => {
+                                  const nextQty = Number(Math.round(Number((q + step) + 'e2')) + 'e-2');
+                                  handleUpdateQuantity(item._id, nextQty);
+                                }}
+                                className="w-6 h-6 rounded-lg bg-navy-light hover:bg-navy-light/80 text-snow text-xs font-black flex items-center justify-center border border-gold/10 hover:border-gold/30 cursor-pointer transition-colors"
+                                title={`Increase by ${step}`}
                               >
                                 +
-                              </button>
+                              </motion.button>
                             </div>
 
                             <div className="text-right min-w-[70px]">
@@ -599,7 +679,8 @@ const CalorieCalculator = () => {
 
                             <button
                               onClick={() => handleRemoveItem(item._id)}
-                              className="p-2 text-red-400/70 hover:text-red-400 hover:bg-red-950/20 rounded-lg transition-colors shrink-0"
+                              className="p-2 text-red-400/70 hover:text-red-400 hover:bg-red-950/20 rounded-lg transition-colors shrink-0 cursor-pointer"
+                              title="Remove item"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -1074,7 +1155,9 @@ const CalorieCalculator = () => {
                     {Math.round((selectedFoodModal.calories || 0) * (selectedFoodModal.quantity || 1))} kcal
                   </p>
                   <p className="text-[10px] text-snow-dim mt-0.5">
-                    {selectedFoodModal.quantity ? `(x${selectedFoodModal.quantity} logged)` : 'per serving'}
+                    {selectedFoodModal.quantity && selectedFoodModal.quantity !== 1
+                      ? `(${formatQuantity(selectedFoodModal.quantity)}x logged)`
+                      : 'per serving'}
                   </p>
                 </div>
                 <div className="text-center border-l border-gold/10">
@@ -1104,9 +1187,26 @@ const CalorieCalculator = () => {
               </div>
 
               {/* Serving Size Info */}
-              <p className="text-xs text-snow-dim bg-navy-light/40 p-3 rounded-lg border border-gold/5">
-                Standard Serving Size: <span className="text-snow font-bold">{selectedFoodModal.food?.servingSize || selectedFoodModal.servingSize || 100} {selectedFoodModal.food?.servingUnit || selectedFoodModal.servingUnit || 'g'}</span>
-              </p>
+              {(() => {
+                const modalStdUnit = selectedFoodModal.food?.servingUnit || selectedFoodModal.servingUnit || 'g';
+                const modalStdSize = selectedFoodModal.food?.servingSize || selectedFoodModal.servingSize || 100;
+                const modalQty = selectedFoodModal.quantity;
+                return (
+                  <div className="text-xs text-snow-dim bg-navy-light/40 p-3 rounded-lg border border-gold/5 flex flex-wrap items-center justify-between gap-2">
+                    <p>
+                      Standard Serving Size:{' '}
+                      <span className="text-snow font-bold">
+                        {modalStdSize} {pluralizeUnit(modalStdUnit, modalStdSize)}
+                      </span>
+                    </p>
+                    {modalQty && modalQty !== 1 && (
+                      <p className="text-gold font-semibold">
+                        Logged Total: <span className="font-bold">{formatServingDisplay(modalStdSize, modalStdUnit, modalQty)}</span>
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Ingredients & Instructions if present */}
               {((selectedFoodModal.ingredients || selectedFoodModal.food?.ingredients)?.length > 0) ? (

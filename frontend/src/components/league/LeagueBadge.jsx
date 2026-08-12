@@ -140,7 +140,7 @@ export const LeagueBadge = ({
   stars = 0,
   size = 'md',
   showStars = true,
-  showLevelTag = true,
+  showLevelTag = false,
   animate = true,
   onClick,
   className = ''
@@ -215,13 +215,6 @@ export const LeagueBadge = ({
           <div className="w-full h-full flex items-center justify-center z-10">
             <IconComp size={sizeConfig.icon} className={`${config.text}`} />
           </div>
-        )}
-
-        {/* Level numeral badge tag (optional) */}
-        {showLevelTag && level > 0 && tierKey !== 'maxxfit_legend' && tierKey !== 'alpha' && tierKey !== 'elite' && tierKey !== 'legend' && (
-          <span className={`absolute -bottom-0.5 -right-0.5 sm:-bottom-1 sm:-right-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-slate-950/90 border ${config.border} font-extrabold ${config.text} ${sizeConfig.levelText} leading-none shadow-xl z-20`}>
-            {['', 'I', 'II', 'III', 'IV'][level] || level}
-          </span>
         )}
       </motion.div>
 

@@ -21,6 +21,7 @@ import {
 import api from '../services/api';
 import BrandedLoader from '../components/BrandedLoader';
 import useBodyScrollLock from '../hooks/useBodyScrollLock';
+import { formatServingDisplay, pluralizeUnit, formatQuantity } from '../utils/servingUtils';
 
 // Bulletproof Food Image Component with 404 / Missing Error Fallback
 function FoodImage({ src, alt, category }) {
@@ -119,7 +120,7 @@ function FoodCard({ item, isLogged, onSelectRecipe, onLogIndividualFood }) {
 
           {/* Serving Size */}
           <p className="text-[11px] text-snow-dim font-medium mt-1">
-            Serving Size: <span className="text-snow font-semibold">{Math.round(f.servingSize * qty)} {f.servingUnit}</span> ({qty}x standard)
+            Serving Size: <span className="text-snow font-semibold">{formatServingDisplay(f.servingSize, f.servingUnit, qty)}</span>{qty !== 1 ? ` (${formatQuantity(qty)}x standard)` : ''}
           </p>
         </div>
 
@@ -755,7 +756,7 @@ export default function MealPlan() {
 
               {/* Servings Info */}
               <p className="text-xs text-snow-dim bg-navy-light/40 p-3 rounded-lg border border-gold/5">
-                Standard Serving Size: <span className="text-snow font-bold">{selectedRecipe.servingSize} {selectedRecipe.servingUnit}</span>
+                Standard Serving Size: <span className="text-snow font-bold">{selectedRecipe.servingSize} {pluralizeUnit(selectedRecipe.servingUnit, selectedRecipe.servingSize)}</span>
               </p>
 
               {/* Recipe Content */}

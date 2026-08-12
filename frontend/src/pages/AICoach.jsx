@@ -1040,6 +1040,20 @@ export default function AICoach() {
       const fat = analysis.fat ?? analysis.estimatedFat ?? 0;
       const fiber = analysis.fiber ?? analysis.estimatedFiber ?? 0;
 
+      // Parse servingSize and servingUnit from analysis if available
+      let servingSize = 1;
+      let servingUnit = 'serving';
+      if (analysis.servingSize && typeof analysis.servingSize === 'string') {
+        const raw = analysis.servingSize.trim();
+        const match = raw.match(/^([\d.]+)\s*(.*)$/);
+        if (match) {
+          servingSize = parseFloat(match[1]) || 1;
+          servingUnit = match[2].trim() || 'serving';
+        } else {
+          servingUnit = raw;
+        }
+      }
+
       // Log to Calorie Counter
       const logRes = await api.post('/calorie/log', {
         date: todayStr,
@@ -1049,7 +1063,9 @@ export default function AICoach() {
           protein: Number(protein),
           carbs: Number(carbs),
           fat: Number(fat),
-          fiber: Number(fiber)
+          fiber: Number(fiber),
+          servingSize,
+          servingUnit
         },
         quantity: 1
       });
