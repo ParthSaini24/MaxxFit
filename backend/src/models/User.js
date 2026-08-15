@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
+const { calculateAge } = require('../utils/calculateAge');
 
 const userSchema = new mongoose.Schema({
   email: { 
@@ -49,7 +50,16 @@ const userSchema = new mongoose.Schema({
   },
   profile: {
     name: { type: String },
-    age: { type: Number },
+    dateOfBirth: { 
+      type: Date,
+      validate: {
+        validator: function(value) {
+          if (!value) return true;
+          return new Date(value) <= new Date();
+        },
+        message: 'Date of birth cannot be in the future'
+      }
+    },
     gender: { type: String, enum: ['male', 'female', 'other'] },
     height: { type: Number }, // in cm
     weight: { type: Number }, // in kg
@@ -257,7 +267,7 @@ userSchema.pre('save', async function(next) {
     if (hasOverride) {
       this.profile.sleepGoal = this.profile.sleepGoalOverride;
     } else {
-      const age = this.profile.age;
+      const age = calculateAge(this.profile.dateOfBirth) || this.profile.age;
       const activityLevel = this.profile.activityLevel || 'sedentary';
 
       let target = 8.0; // Base: 8 hours

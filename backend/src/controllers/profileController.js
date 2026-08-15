@@ -1,11 +1,16 @@
 const User = require('../models/User');
 const { MEDICAL_CONDITIONS } = require('../config/medicalConditionsRules');
+const { calculateAge } = require('../utils/calculateAge');
 
 const calculateMetrics = (profile) => {
-  if (!profile || !profile.weight || !profile.height || !profile.age || !profile.gender) {
+  if (!profile || !profile.weight || !profile.height || !profile.gender) {
     return null;
   }
-  const { weight, height, age, gender, activityLevel, fitnessGoal, experienceLevel, medicalConditions } = profile;
+  const age = calculateAge(profile.dateOfBirth) ?? profile.age ?? null;
+  if (age === null || isNaN(age)) {
+    return null;
+  }
+  const { weight, height, gender, activityLevel, fitnessGoal, experienceLevel, medicalConditions } = profile;
   
   // 1. Calculate Basal Metabolic Rate (BMR)
   let bmr = 0;
@@ -214,6 +219,16 @@ const calculateMetrics = (profile) => {
   };
 };
 
+const formatProfileResponse = (profile) => {
+  if (!profile) return {};
+  const profileObj = profile.toObject ? profile.toObject() : { ...profile };
+  const derivedAge = calculateAge(profileObj.dateOfBirth) ?? profileObj.age ?? null;
+  return {
+    ...profileObj,
+    age: derivedAge
+  };
+};
+
 // @desc    Get user profile & calculated health metrics
 // @route   GET /api/profile
 // @access  Private
@@ -238,7 +253,7 @@ const getUserProfile = async (req, res, next) => {
         linkedAuthProviders: user.linkedAuthProviders && user.linkedAuthProviders.length > 0 
           ? user.linkedAuthProviders 
           : (user.authProvider === 'google' ? ['google'] : ['email']),
-        profile: user.profile,
+        profile: formatProfileResponse(user.profile),
         metrics: metrics || {}
       }
     });
@@ -252,7 +267,7 @@ const getUserProfile = async (req, res, next) => {
 // @access  Private
 const updateUserProfile = async (req, res, next) => {
   try {
-    const { name, age, gender, height, weight, activityLevel, fitnessGoal, dietPreference, experienceLevel, includeSupplements, medicalConditions, restDaysCount, preferredRestDays, sidebarPinned, sidebarWidth } = req.body;
+    const { name, dateOfBirth, age, gender, height, weight, activityLevel, fitnessGoal, dietPreference, experienceLevel, includeSupplements, medicalConditions, restDaysCount, preferredRestDays, sidebarPinned, sidebarWidth } = req.body;
 
     const user = await User.findById(req.user.id);
     if (!user) {
@@ -260,7 +275,22 @@ const updateUserProfile = async (req, res, next) => {
     }
 
     // Backend validation safety net
-    if (age !== undefined && age !== '') {
+    if (dateOfBirth !== undefined && dateOfBirth !== null && dateOfBirth !== '') {
+      const calculatedAge = calculateAge(dateOfBirth);
+      if (calculatedAge === null) {
+        const parsed = new Date(dateOfBirth);
+        if (isNaN(parsed.getTime())) {
+          return res.status(400).json({ success: false, error: 'Invalid Date of Birth' });
+        }
+        if (parsed > new Date()) {
+          return res.status(400).json({ success: false, error: 'Date of Birth cannot be in the future' });
+        }
+        return res.status(400).json({ success: false, error: 'Invalid Date of Birth' });
+      }
+      if (calculatedAge < 16 || calculatedAge > 100) {
+        return res.status(400).json({ success: false, error: 'Age must be between 16 and 100' });
+      }
+    } else if (age !== undefined && age !== '') {
       const numAge = Number(age);
       if (isNaN(numAge) || numAge < 16 || numAge > 100) {
         return res.status(400).json({ success: false, error: 'Age must be between 16 and 100' });
@@ -312,7 +342,12 @@ const updateUserProfile = async (req, res, next) => {
       user.profile = {};
     }
     user.profile.name = name || user.profile.name;
-    user.profile.age = Number(age) || user.profile.age;
+    if (dateOfBirth !== undefined && dateOfBirth !== null && dateOfBirth !== '') {
+      user.profile.dateOfBirth = new Date(dateOfBirth);
+      user.profile.age = undefined;
+    } else if (age !== undefined && age !== '' && !user.profile.dateOfBirth) {
+      user.profile.age = Number(age) || user.profile.age;
+    }
     user.profile.gender = gender || user.profile.gender;
     user.profile.height = Number(height) || user.profile.height;
     user.profile.weight = Number(weight) || user.profile.weight;
@@ -352,7 +387,7 @@ const updateUserProfile = async (req, res, next) => {
     // If all required onboarding fields are filled, mark as onboarded
     if (
       user.profile.name &&
-      user.profile.age &&
+      (user.profile.dateOfBirth || user.profile.age) &&
       user.profile.gender &&
       user.profile.height &&
       user.profile.weight &&
@@ -490,7 +525,7 @@ const updateUserProfile = async (req, res, next) => {
         linkedAuthProviders: user.linkedAuthProviders && user.linkedAuthProviders.length > 0 
           ? user.linkedAuthProviders 
           : (user.authProvider === 'google' ? ['google'] : ['email']),
-        profile: user.profile,
+        profile: formatProfileResponse(user.profile),
         metrics: metrics || {}
       }
     });

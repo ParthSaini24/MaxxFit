@@ -32,7 +32,7 @@ import XpProgressBar from '../components/league/XpProgressBar';
 import AchievementShowcase from '../components/league/AchievementShowcase';
 import BadgeShowcaseModal from '../components/league/BadgeShowcaseModal';
 import LeagueRoadmap from '../components/league/LeagueRoadmap';
-import { validateWeightVal, validateAgeVal, validateHeightVal, validatePasswordVal } from '../utils/validation';
+import { validateWeightVal, validateDOBVal, calculateAge, validateHeightVal, validatePasswordVal } from '../utils/validation';
 import useBodyScrollLock from '../hooks/useBodyScrollLock';
 
 const CONDITION_CATEGORIES = {
@@ -66,12 +66,21 @@ const CONDITION_CATEGORIES = {
   ]
 };
 
+const formatDOBForInput = (dob) => {
+  if (!dob) return '';
+  try {
+    return new Date(dob).toISOString().split('T')[0];
+  } catch {
+    return '';
+  }
+};
+
 const Profile = () => {
   const { user, reloadUser } = useAuth();
 
   const [formData, setFormData] = useState({
     name: user?.profile?.name || '',
-    age: user?.profile?.age || '',
+    dateOfBirth: formatDOBForInput(user?.profile?.dateOfBirth),
     gender: user?.profile?.gender || 'male',
     height: user?.profile?.height || '',
     weight: user?.profile?.weight || '',
@@ -118,7 +127,7 @@ const Profile = () => {
       setFormData(prev => ({
         ...prev,
         name: prev.name || user.profile.name || user.name || '',
-        age: prev.age || user.profile.age || '',
+        dateOfBirth: prev.dateOfBirth || formatDOBForInput(user.profile.dateOfBirth) || '',
         gender: prev.gender || user.profile.gender || 'male',
         height: prev.height || user.profile.height || '',
         weight: prev.weight || user.profile.weight || '',
@@ -227,7 +236,7 @@ const Profile = () => {
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
-  const [ageError, setAgeError] = useState('');
+  const [dobError, setDobError] = useState('');
   const [heightError, setHeightError] = useState('');
   const [weightError, setWeightError] = useState('');
 
@@ -236,13 +245,13 @@ const Profile = () => {
     setFormData(prev => ({ ...prev, [name]: value }));
     
     // Clear validation error when editing
-    if (name === 'age') setAgeError('');
+    if (name === 'dateOfBirth') setDobError('');
     if (name === 'height') setHeightError('');
     if (name === 'weight') setWeightError('');
   };
 
-  const handleAgeBlur = () => {
-    setAgeError(validateAgeVal(formData.age));
+  const handleDOBBlur = () => {
+    setDobError(validateDOBVal(formData.dateOfBirth));
   };
 
   const handleHeightBlur = () => {
@@ -260,13 +269,13 @@ const Profile = () => {
     
     let hasError = false;
 
-    // Validate Age
-    const ageErr = validateAgeVal(formData.age);
-    if (ageErr) {
-      setAgeError(ageErr);
+    // Validate DOB
+    const dobErr = validateDOBVal(formData.dateOfBirth);
+    if (dobErr) {
+      setDobError(dobErr);
       hasError = true;
     } else {
-      setAgeError('');
+      setDobError('');
     }
 
     // Validate Height
@@ -416,7 +425,7 @@ const Profile = () => {
             )}
 
             <form onSubmit={handleSubmit} className="space-y-6">
-              {/* Row 1: Name & Age */}
+              {/* Row 1: Name & Date of Birth */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim mb-2">
@@ -433,23 +442,30 @@ const Profile = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim mb-2">
-                    Age
-                  </label>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim">
+                      Date of Birth
+                    </label>
+                    {(calculateAge(formData.dateOfBirth) !== null || user?.profile?.age) && (
+                      <span className="text-[11px] font-medium text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
+                        Age: {calculateAge(formData.dateOfBirth) ?? user?.profile?.age}
+                      </span>
+                    )}
+                  </div>
                   <input
-                    type="number"
-                    name="age"
-                    min="16"
-                    max="100"
-                    value={formData.age}
+                    type="date"
+                    name="dateOfBirth"
+                    max={new Date().toISOString().split('T')[0]}
+                    value={formData.dateOfBirth}
                     onChange={handleInputChange}
-                    onBlur={handleAgeBlur}
-                    className={`w-full glass-input px-4 py-3 rounded-lg text-snow text-sm focus:outline-none ${ageError ? 'border-red-500/50 focus:border-red-500' : ''}`}
-                    placeholder="e.g. 25"
+                    onClick={(e) => e.target.showPicker?.()}
+                    onBlur={handleDOBBlur}
+                    className={`w-full glass-input px-4 py-3 rounded-lg text-snow text-sm focus:outline-none cursor-pointer ${dobError ? 'border-red-500/50 focus:border-red-500' : ''}`}
+                    placeholder="DD/MM/YYYY"
                     required
                   />
                   <AnimatePresence>
-                    {ageError && (
+                    {dobError && (
                       <motion.p
                         initial={{ opacity: 0, height: 0, marginTop: 0 }}
                         animate={{ opacity: 1, height: 'auto', marginTop: 8 }}
@@ -458,10 +474,16 @@ const Profile = () => {
                         className="text-xs text-red-400 font-medium flex items-center gap-1 overflow-hidden"
                       >
                         <AlertCircle className="h-3.5 w-3.5" />
-                        {ageError}
+                        {dobError}
                       </motion.p>
                     )}
                   </AnimatePresence>
+                  {!formData.dateOfBirth && user?.profile?.age && (
+                    <p className="text-[11px] text-amber-400/80 mt-1.5 flex items-center gap-1">
+                      <AlertCircle className="h-3.5 w-3.5 inline flex-shrink-0" />
+                      Please select your Date of Birth to replace legacy estimated age ({user.profile.age}).
+                    </p>
+                  )}
                 </div>
               </div>
 

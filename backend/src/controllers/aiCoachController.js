@@ -8,6 +8,7 @@ const SleepLog = require('../models/SleepLog');
 const WorkoutPlan = require('../models/WorkoutPlan');
 const WorkoutLog = require('../models/WorkoutLog');
 const ProgressLog = require('../models/ProgressLog');
+const { calculateAge } = require('../utils/calculateAge');
 
 // Helper to detect language of the user's latest message
 const detectLanguage = (message) => {
@@ -200,11 +201,12 @@ const buildSystemInstruction = (context, latestMessageText = null) => {
   const { profile, dailyLog, mealPlan, workoutPlan, workoutLogs, waterIntake, sleepLogs, progressLogs } = context;
 
   // Profile details
+  const age = calculateAge(profile.dateOfBirth) ?? profile.age ?? 'N/A';
   const profileStr = `
 - Name: ${profile.name || 'Athlete'}
 - Goals: ${profile.fitnessGoal || 'general fitness'}
 - Diet Preference: ${profile.dietPreference || 'None'}
-- Age: ${profile.age || 'N/A'}, Weight: ${profile.weight || 'N/A'} kg, Height: ${profile.height || 'N/A'} cm
+- Age: ${age}, Weight: ${profile.weight || 'N/A'} kg, Height: ${profile.height || 'N/A'} cm
 - Activity Level: ${profile.activityLevel || 'N/A'}, Experience Level: ${profile.experienceLevel || 'N/A'}
 - Targets: Calories: ${profile.calorieGoal || 'N/A'} kcal, Water: ${profile.waterGoal || 'N/A'} ml, Sleep: ${profile.sleepGoal || 'N/A'} hours
 `;

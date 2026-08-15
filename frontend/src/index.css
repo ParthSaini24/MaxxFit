@@ -113,17 +113,34 @@
 }
 
 /* Calendar Picker Indicator visibility styles */
+input[type="date"] {
+  color-scheme: dark;
+}
+
+[data-theme='light'] input[type="date"] {
+  color-scheme: light;
+}
+
 input[type="date"]::-webkit-calendar-picker-indicator {
-  filter: invert(1);
   cursor: pointer;
-  opacity: 0.8;
-  transition: opacity 0.2s;
+  border-radius: 4px;
+  padding: 2px;
+  /* Always normalize to pure black first, then apply MaxxFit golden amber accent */
+  filter: brightness(0) saturate(100%) invert(79%) sepia(58%) saturate(1021%) hue-rotate(344deg) brightness(102%) contrast(98%);
+  opacity: 0.9;
+  transition: all 0.2s ease;
 }
 
 input[type="date"]::-webkit-calendar-picker-indicator:hover {
   opacity: 1;
+  filter: brightness(0) invert(1);
+  transform: scale(1.1);
 }
 
 [data-theme='light'] input[type="date"]::-webkit-calendar-picker-indicator {
-  filter: invert(0);
+  filter: brightness(0) saturate(100%) invert(45%) sepia(85%) saturate(1200%) hue-rotate(15deg) brightness(90%) contrast(95%);
+}
+
+[data-theme='light'] input[type="date"]::-webkit-calendar-picker-indicator:hover {
+  filter: brightness(0) saturate(100%) invert(10%);
 }

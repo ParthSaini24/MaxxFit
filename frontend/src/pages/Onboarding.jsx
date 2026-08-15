@@ -35,7 +35,7 @@ const CONDITION_CATEGORIES = {
     { key: 'other', label: 'Other / Not Listed' }
   ]
 };
-import { validateWeightVal, validateAgeVal, validateHeightVal } from '../utils/validation';
+import { validateWeightVal, validateDOBVal, calculateAge, validateHeightVal } from '../utils/validation';
 import useBodyScrollLock from '../hooks/useBodyScrollLock';
 
 const Onboarding = () => {
@@ -46,7 +46,7 @@ const Onboarding = () => {
   const [direction, setDirection] = useState(1);
   const [formData, setFormData] = useState({
     name: user?.profile?.name || user?.name || '',
-    age: '',
+    dateOfBirth: user?.profile?.dateOfBirth ? new Date(user.profile.dateOfBirth).toISOString().split('T')[0] : '',
     gender: 'male',
     height: '',
     weight: '',
@@ -138,7 +138,7 @@ const Onboarding = () => {
   };
   
   const [nameError, setNameError] = useState('');
-  const [ageError, setAgeError] = useState('');
+  const [dobError, setDobError] = useState('');
   const [heightError, setHeightError] = useState('');
   const [weightError, setWeightError] = useState('');
   
@@ -154,7 +154,7 @@ const Onboarding = () => {
 
     // Clear validation error when editing
     if (name === 'name') setNameError('');
-    if (name === 'age') setAgeError('');
+    if (name === 'dateOfBirth') setDobError('');
     if (name === 'height') setHeightError('');
     if (name === 'weight') setWeightError('');
   };
@@ -168,9 +168,9 @@ const Onboarding = () => {
     return true;
   };
 
-  const validateAge = () => {
-    const err = validateAgeVal(formData.age);
-    setAgeError(err);
+  const validateDOB = () => {
+    const err = validateDOBVal(formData.dateOfBirth);
+    setDobError(err);
     return !err;
   };
 
@@ -192,8 +192,8 @@ const Onboarding = () => {
     
     if (step === 1) {
       const isNameValid = validateName();
-      const isAgeValid = validateAge();
-      isValid = isNameValid && isAgeValid;
+      const isDobValid = validateDOB();
+      isValid = isNameValid && isDobValid;
     } else if (step === 2) {
       const isHeightValid = validateHeight();
       const isWeightValid = validateWeight();
@@ -222,14 +222,14 @@ const Onboarding = () => {
     
     // Validate everything just in case
     const isNameValid = validateName();
-    const isAgeValid = validateAge();
+    const isDobValid = validateDOB();
     const isHeightValid = validateHeight();
     const isWeightValid = validateWeight();
     const isRestDaysValid = formData.preferredRestDays.length === formData.restDaysCount;
     
-    if (!isNameValid || !isAgeValid || !isHeightValid || !isWeightValid || !isRestDaysValid) {
+    if (!isNameValid || !isDobValid || !isHeightValid || !isWeightValid || !isRestDaysValid) {
       // Find the first step that has errors and go to it
-      if (!isNameValid || !isAgeValid) {
+      if (!isNameValid || !isDobValid) {
         setDirection(-1);
         setStep(1);
       } else if (!isHeightValid || !isWeightValid) {
@@ -357,23 +357,30 @@ const Onboarding = () => {
                   </AnimatePresence>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 sm:gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                   <div>
-                    <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim mb-2">Age</label>
+                    <div className="flex items-center justify-between mb-2">
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim">Date of Birth</label>
+                      {calculateAge(formData.dateOfBirth) !== null && (
+                        <span className="text-[11px] font-medium text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
+                          Age: {calculateAge(formData.dateOfBirth)}
+                        </span>
+                      )}
+                    </div>
                     <input
-                      type="number"
-                      name="age"
-                      value={formData.age}
+                      type="date"
+                      name="dateOfBirth"
+                      value={formData.dateOfBirth}
                       onChange={handleInputChange}
-                      onBlur={validateAge}
-                      min="16"
-                      max="100"
-                      className={`w-full glass-input px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg text-snow text-sm focus:outline-none ${ageError ? 'border-red-500/50 focus:border-red-500' : ''}`}
-                      placeholder="e.g. 25"
+                      onClick={(e) => e.target.showPicker?.()}
+                      onBlur={validateDOB}
+                      max={new Date().toISOString().split('T')[0]}
+                      className={`w-full glass-input px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg text-snow text-sm focus:outline-none cursor-pointer ${dobError ? 'border-red-500/50 focus:border-red-500' : ''}`}
+                      placeholder="DD/MM/YYYY"
                       required
                     />
                     <AnimatePresence>
-                      {ageError && (
+                      {dobError && (
                         <motion.p
                           initial={{ opacity: 0, height: 0, marginTop: 0 }}
                           animate={{ opacity: 1, height: 'auto', marginTop: 8 }}
@@ -382,7 +389,7 @@ const Onboarding = () => {
                           className="text-xs text-red-400 font-medium flex items-center gap-1 overflow-hidden"
                         >
                           <AlertCircle className="h-3.5 w-3.5" />
-                          {ageError}
+                          {dobError}
                         </motion.p>
                       )}
                     </AnimatePresence>
