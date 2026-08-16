@@ -92,7 +92,10 @@ export const AchievementShowcase = ({
       </div>
 
       {/* Category Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-6 custom-scrollbar">
+      <div
+        className="flex items-center gap-2 overflow-x-auto pb-3 mb-6 no-scrollbar"
+        style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+      >
         {categories.map(cat => (
           <button
             key={cat}

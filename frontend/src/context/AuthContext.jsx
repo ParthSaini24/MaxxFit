@@ -72,6 +72,9 @@ export const AuthProvider = ({ children }) => {
     try {
       const data = await authService.login(email, password);
       sessionStorage.setItem('maxxfit_token', data.token);
+      try {
+        localStorage.removeItem('maxxfit_active_conv_id');
+      } catch (e) {}
       await loadUser();
       return data;
     } catch (err) {
@@ -98,6 +101,9 @@ export const AuthProvider = ({ children }) => {
     try {
       const data = await authService.googleAuth(idToken);
       sessionStorage.setItem('maxxfit_token', data.token);
+      try {
+        localStorage.removeItem('maxxfit_active_conv_id');
+      } catch (e) {}
       await loadUser();
       return data;
     } catch (err) {
@@ -108,6 +114,9 @@ export const AuthProvider = ({ children }) => {
 
   const logout = () => {
     sessionStorage.removeItem('maxxfit_token');
+    try {
+      localStorage.removeItem('maxxfit_active_conv_id');
+    } catch (e) {}
     setUser(null);
     setLoading(false);
   };

@@ -57,7 +57,10 @@ export const AchievementUnlockModal = ({
             <X size={18} />
           </button>
 
-          <div className="overflow-y-auto custom-scrollbar flex-1 px-1">
+          <div
+            className="overflow-y-auto no-scrollbar flex-1 px-1"
+            style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+          >
             {/* Badge & Category */}
             <div className={`inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider mb-4 ${
               isUnlocked 

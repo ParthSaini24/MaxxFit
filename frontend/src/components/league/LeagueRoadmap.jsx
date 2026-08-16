@@ -82,7 +82,10 @@ export const LeagueRoadmap = ({
           </div>
 
           {/* Scrollable Roadmap List */}
-          <div className="overflow-y-auto pr-2 space-y-3.5 custom-scrollbar flex-1">
+          <div
+            className="overflow-y-auto space-y-3.5 no-scrollbar flex-1"
+            style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+          >
             {LEAGUES_CONFIG.map((tier, idx) => {
               const isCurrent = currentXP >= tier.minXP && (currentXP <= tier.maxXP || tier.maxXP === Infinity);
               const isUnlocked = currentXP > tier.maxXP && tier.maxXP !== Infinity;

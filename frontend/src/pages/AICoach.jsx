@@ -10,6 +10,7 @@ import {
   RefreshCw,
   X,
   Camera,
+  Image as ImageIcon,
   Check,
   Plus,
   Mic,
@@ -53,18 +54,23 @@ export default function AICoach() {
   const [successMsg, setSuccessMsg] = useState('');
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [analyzingImage, setAnalyzingImage] = useState(false);
+  const [showPhotoMenu, setShowPhotoMenu] = useState(false);
+  const [selectedImage, setSelectedImage] = useState(null); // { file, previewUrl, name, size, source: 'camera' | 'gallery' }
+  const [isCameraOpen, setIsCameraOpen] = useState(false);
+  const [isCameraStarting, setIsCameraStarting] = useState(false);
+  const [cameraFacingMode, setCameraFacingMode] = useState('environment');
+  const [cameraError, setCameraError] = useState('');
+  const photoMenuRef = useRef(null);
+  const cameraInputRef = useRef(null);
+  const galleryInputRef = useRef(null);
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
   const chatEndRef = useRef(null);
   const textareaRef = useRef(null);
 
   // Conversation Management States
   const [conversations, setConversations] = useState([]);
-  const [activeConvId, setActiveConvId] = useState(() => {
-    try {
-      return localStorage.getItem('maxxfit_active_conv_id') || '';
-    } catch (e) {
-      return '';
-    }
-  });
+  const [activeConvId, setActiveConvId] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [editingConvId, setEditingConvId] = useState(null);
@@ -72,7 +78,55 @@ export default function AICoach() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deletingConvId, setDeletingConvId] = useState(null);
 
-  useBodyScrollLock(sidebarOpen || showClearConfirm || showDeleteConfirm);
+  useBodyScrollLock(sidebarOpen || showClearConfirm || showDeleteConfirm || isCameraOpen);
+
+  // Close photo options menu on click outside or Escape key
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (photoMenuRef.current && !photoMenuRef.current.contains(event.target)) {
+        setShowPhotoMenu(false);
+      }
+    };
+    const handleKeyDownDoc = (event) => {
+      if (event.key === 'Escape') {
+        setShowPhotoMenu(false);
+        if (isCameraOpen) {
+          closeLiveCamera();
+        }
+      }
+    };
+    if (showPhotoMenu || isCameraOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener('keydown', handleKeyDownDoc);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDownDoc);
+    };
+  }, [showPhotoMenu, isCameraOpen]);
+
+  // Bind media stream to video element when camera is opened
+  useEffect(() => {
+    if (isCameraOpen && streamRef.current && videoRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+      videoRef.current.play().catch(() => {});
+    }
+  }, [isCameraOpen, isCameraStarting]);
+
+  // Clean up camera stream and preview object URL on unmount
+  useEffect(() => {
+    return () => {
+      if (streamRef.current) {
+        try {
+          streamRef.current.getTracks().forEach(track => track.stop());
+        } catch (e) {}
+        streamRef.current = null;
+      }
+      if (selectedImage?.previewUrl) {
+        URL.revokeObjectURL(selectedImage.previewUrl);
+      }
+    };
+  }, []);
 
   // Web Speech API support flags
   const SpeechRecognition = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
@@ -447,7 +501,7 @@ export default function AICoach() {
           });
 
           // Fetch conversations list again to update the title & ordering (bump to top)
-          fetchConversations(false);
+          fetchConversations();
 
           // Trigger Auto Speak if enabled
           if (autoSpeak) {
@@ -695,19 +749,14 @@ export default function AICoach() {
   };
 
   // Fetch all conversations from backend
-  const fetchConversations = async (shouldSelectRecent = true) => {
+  const fetchConversations = async () => {
     try {
       const res = await api.get('/conversations');
       if (res.data.success) {
         const convList = res.data.conversations || [];
         setConversations(convList);
 
-        if (convList.length > 0) {
-          const activeExists = convList.some(c => c._id === activeConvId);
-          if (!activeExists && shouldSelectRecent) {
-            setActiveConvId(convList[0]._id);
-          }
-        } else {
+        if (activeConvId && !convList.some(c => c._id === activeConvId)) {
           setActiveConvId('');
         }
       }
@@ -738,20 +787,13 @@ export default function AICoach() {
     }
   };
 
-  // Start new conversation
-  const handleNewChat = async () => {
-    try {
-      const res = await api.post('/conversations', { title: 'New Chat' });
-      if (res.data.success) {
-        const newConv = res.data.conversation;
-        setConversations(prev => [newConv, ...prev]);
-        setActiveConvId(newConv._id);
-        setSidebarOpen(false); // Close mobile drawer
-      }
-    } catch (err) {
-      console.error('Failed to create new chat:', err);
-      setErrorMsg('Failed to start a new chat session.');
-    }
+  // Start new conversation (clean new-chat/welcome state)
+  const handleNewChat = () => {
+    setActiveConvId('');
+    setChatHistory([]);
+    setErrorMsg('');
+    setSuccessMsg('');
+    setSidebarOpen(false); // Close mobile drawer
   };
 
   // Inline edit renaming
@@ -794,12 +836,8 @@ export default function AICoach() {
         setConversations(prev => prev.filter(c => c._id !== deletingConvId));
 
         if (activeConvId === deletingConvId) {
-          const remaining = conversations.filter(c => c._id !== deletingConvId);
-          if (remaining.length > 0) {
-            setActiveConvId(remaining[0]._id);
-          } else {
-            setActiveConvId('');
-          }
+          setActiveConvId('');
+          setChatHistory([]);
         }
         setSuccessMsg('Conversation deleted.');
         setTimeout(() => setSuccessMsg(''), 3000);
@@ -819,7 +857,7 @@ export default function AICoach() {
       if (searchQuery.trim()) {
         handleSearchBackend(searchQuery);
       } else {
-        fetchConversations(false);
+        fetchConversations();
       }
     }, 300);
 
@@ -839,17 +877,15 @@ export default function AICoach() {
 
   // Fetch initial data
   useEffect(() => {
-    fetchConversations(true);
+    fetchConversations();
     fetchInsights();
   }, []);
 
   // Sync active conversation
   useEffect(() => {
     if (activeConvId) {
-      localStorage.setItem('maxxfit_active_conv_id', activeConvId);
       loadConversationMessages(activeConvId);
     } else {
-      localStorage.removeItem('maxxfit_active_conv_id');
       setChatHistory([]);
       setLoadingChat(false);
     }
@@ -880,6 +916,10 @@ export default function AICoach() {
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
+      if (selectedImage && !sendingMessage && !loadingChat && !analyzingImage) {
+        executeAnalyzeImage(selectedImage.file);
+        return;
+      }
       if (!inputMessage.trim() || sendingMessage || loadingChat) return;
       const userMessageText = inputMessage.trim();
       triggerAutoSend(userMessageText);
@@ -892,6 +932,10 @@ export default function AICoach() {
   // Send Message
   const handleSendMessage = async (e) => {
     e.preventDefault();
+    if (selectedImage && !sendingMessage && !loadingChat && !analyzingImage) {
+      executeAnalyzeImage(selectedImage.file);
+      return;
+    }
     if (!inputMessage.trim() || sendingMessage || loadingChat) return;
     const userMessageText = inputMessage.trim();
     triggerAutoSend(userMessageText);
@@ -900,10 +944,210 @@ export default function AICoach() {
     }
   };
 
-  // Handle Food Photo Upload with Canvas Compression
-  const handleImageUpload = async (e) => {
-    const file = e.target.files?.[0];
+  // Stop camera stream tracks
+  const stopCameraStream = () => {
+    if (streamRef.current) {
+      try {
+        streamRef.current.getTracks().forEach(track => track.stop());
+      } catch (err) {
+        console.warn('Error stopping camera tracks:', err);
+      }
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+  };
+
+  // Open Live Camera with getUserMedia
+  const openLiveCamera = async (facingMode = 'environment') => {
+    setShowPhotoMenu(false);
+    setErrorMsg('');
+    setCameraError('');
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      // Fallback to HTML5 file input if getUserMedia is unavailable
+      if (cameraInputRef.current) {
+        cameraInputRef.current.value = '';
+        cameraInputRef.current.click();
+      }
+      return;
+    }
+
+    setIsCameraOpen(true);
+    setIsCameraStarting(true);
+    stopCameraStream();
+
+    try {
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: facingMode },
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          },
+          audio: false
+        });
+      } catch (e) {
+        // Fallback to default video device
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
+
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play().catch(() => {});
+      }
+      setIsCameraStarting(false);
+    } catch (err) {
+      console.warn('Camera access error:', err);
+      setIsCameraStarting(false);
+      const isDenied = err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError';
+      const msg = isDenied
+        ? "Camera permission was denied. Please allow camera access in your browser settings, or choose a photo from your gallery instead."
+        : "Camera access isn't available on this device. You can choose a photo from your gallery instead.";
+      setCameraError(msg);
+      setErrorMsg(msg);
+    }
+  };
+
+  // Close Live Camera
+  const closeLiveCamera = () => {
+    stopCameraStream();
+    setIsCameraOpen(false);
+    setIsCameraStarting(false);
+    setCameraError('');
+  };
+
+  // Toggle between front and rear cameras
+  const toggleCameraFacingMode = () => {
+    const nextMode = cameraFacingMode === 'environment' ? 'user' : 'environment';
+    setCameraFacingMode(nextMode);
+    openLiveCamera(nextMode);
+  };
+
+  // Capture current video frame to JPEG File
+  const capturePhotoFromStream = () => {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth || !video.videoHeight) {
+      setErrorMsg('Camera stream not ready. Please try again.');
+      return;
+    }
+
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext('2d');
+      // If user camera, mirror it back to normal
+      if (cameraFacingMode === 'user') {
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          setErrorMsg('Failed to capture photo from camera.');
+          closeLiveCamera();
+          return;
+        }
+
+        const file = new File([blob], `camera-photo-${Date.now()}.jpg`, { type: 'image/jpeg' });
+        closeLiveCamera();
+        processSelectedFile(file, 'camera');
+      }, 'image/jpeg', 0.92);
+    } catch (err) {
+      console.error('Error capturing photo:', err);
+      setErrorMsg('Failed to capture photo. Please try again.');
+      closeLiveCamera();
+    }
+  };
+
+  // Trigger Native Camera Capture (Live Camera or Fallback)
+  const handleTriggerCamera = () => {
+    setShowPhotoMenu(false);
+    setErrorMsg('');
+    openLiveCamera(cameraFacingMode);
+  };
+
+  // Trigger Device Media / Gallery Picker
+  const handleTriggerGallery = () => {
+    setShowPhotoMenu(false);
+    setErrorMsg('');
+    try {
+      if (galleryInputRef.current) {
+        galleryInputRef.current.value = '';
+        galleryInputRef.current.click();
+      }
+    } catch (err) {
+      console.warn('Gallery trigger failed:', err);
+      setErrorMsg('Failed to open file picker.');
+    }
+  };
+
+  // Process & Validate Selected Image File (Camera / Gallery)
+  const processSelectedFile = (file, source = 'gallery') => {
     if (!file) return;
+
+    // Validate file type
+    if (!file.type || !file.type.startsWith('image/')) {
+      setErrorMsg('Please select a valid image file (JPEG, PNG, WEBP).');
+      return;
+    }
+
+    // Validate file size (20MB limit)
+    const MAX_SIZE_MB = 20;
+    if (file.size > MAX_SIZE_MB * 1024 * 1024) {
+      setErrorMsg(`Image size is too large. Please select a photo under ${MAX_SIZE_MB}MB.`);
+      return;
+    }
+
+    setErrorMsg('');
+
+    // Revoke previous object URL if any
+    if (selectedImage?.previewUrl) {
+      URL.revokeObjectURL(selectedImage.previewUrl);
+    }
+
+    const previewUrl = URL.createObjectURL(file);
+    setSelectedImage({
+      file,
+      previewUrl,
+      name: file.name || (source === 'camera' ? 'Camera Capture' : 'Meal Photo'),
+      size: file.size,
+      source
+    });
+  };
+
+  // Unified Image File Selection Handler (Input change event)
+  const handleImageSelected = (e, source = 'gallery') => {
+    const file = e.target.files?.[0];
+    if (file) {
+      processSelectedFile(file, source);
+    }
+    e.target.value = '';
+  };
+
+  // Retain backward-compatible handleImageUpload alias
+  const handleImageUpload = (e) => {
+    handleImageSelected(e, 'gallery');
+  };
+
+  // Remove / Discard Selected Image
+  const handleRemoveSelectedImage = () => {
+    if (selectedImage?.previewUrl) {
+      URL.revokeObjectURL(selectedImage.previewUrl);
+    }
+    setSelectedImage(null);
+    if (cameraInputRef.current) cameraInputRef.current.value = '';
+    if (galleryInputRef.current) galleryInputRef.current.value = '';
+  };
+
+  // Execute AI Coach Image Analysis with Client-Side Canvas Compression
+  const executeAnalyzeImage = async (file) => {
+    if (!file || analyzingImage || sendingMessage) return;
 
     let currentConvId = activeConvId;
     if (!currentConvId) {
@@ -929,14 +1173,24 @@ export default function AICoach() {
     setAnalyzingImage(true);
     setErrorMsg('');
 
+    // Keep preview URL for optimistic display before clearing state
+    const optimisticPreview = selectedImage?.previewUrl || null;
+
     // Optimistically add user upload placeholder message to history
     const tempUserMsg = {
       _id: Date.now().toString(),
       role: 'user',
       content: '[Uploading Food Photo...]',
+      mediaData: optimisticPreview,
       timestamp: new Date().toISOString()
     };
     setChatHistory(prev => [...prev, tempUserMsg]);
+
+    // Clear preview selection in input bar
+    if (selectedImage?.previewUrl) {
+      URL.revokeObjectURL(selectedImage.previewUrl);
+    }
+    setSelectedImage(null);
 
     try {
       // Compress image client side using canvas
@@ -957,7 +1211,7 @@ export default function AICoach() {
         });
 
         // Refresh conversation sidebar
-        fetchConversations(false);
+        fetchConversations();
 
         // Trigger Auto Speak if enabled
         if (autoSpeak && res.data.coachMessage) {
@@ -979,8 +1233,8 @@ export default function AICoach() {
     } finally {
       setSendingMessage(false);
       setAnalyzingImage(false);
-      // Clear file input value
-      e.target.value = '';
+      if (cameraInputRef.current) cameraInputRef.current.value = '';
+      if (galleryInputRef.current) galleryInputRef.current.value = '';
     }
   };
 
@@ -1099,8 +1353,9 @@ export default function AICoach() {
       const res = await api.delete('/ai-coach/chat');
       if (res.data.success) {
         setChatHistory([]);
+        setActiveConvId('');
         // Re-fetch conversations to update sidebar
-        fetchConversations(true);
+        fetchConversations();
       }
     } catch (err) {
       console.error(err);
@@ -1306,9 +1561,9 @@ export default function AICoach() {
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            className="bg-red-950/40 border border-red-500/20 text-red-200 p-3 rounded-lg text-sm flex items-center gap-2"
+            className="bg-red-500/10 dark:bg-red-950/40 border border-red-500/30 dark:border-red-500/20 text-red-600 dark:text-red-200 p-3 rounded-xl text-sm flex items-center gap-2"
           >
-            <AlertCircle className="h-5 w-5 text-red-400 shrink-0" />
+            <AlertCircle className="h-5 w-5 text-red-600 dark:text-red-400 shrink-0" />
             <span>{errorMsg}</span>
           </motion.div>
         )}
@@ -1820,12 +2075,12 @@ export default function AICoach() {
                             <Brain className="h-3.5 w-3.5" />
                           </div>
                           <div className="max-w-[88%] sm:max-w-[82%] md:max-w-[75%] space-y-1">
-                            <div className="rounded-2xl px-4 py-3 text-xs leading-relaxed shadow-sm bg-amber-950/25 border border-amber-500/25 text-snow rounded-tl-none font-medium space-y-2">
-                              <div className="flex items-center gap-1.5 font-bold text-amber-400 border-b border-amber-500/15 pb-1.5">
-                                <AlertCircle className="h-4 w-4 shrink-0" />
-                                <span>Not a Food Item</span>
+                            <div className="rounded-2xl px-4 py-3.5 text-xs leading-relaxed shadow-sm bg-amber-500/10 dark:bg-amber-950/40 border border-amber-500/30 dark:border-amber-500/25 text-snow rounded-tl-none font-medium space-y-2">
+                              <div className="flex items-center gap-2 font-bold text-amber-600 dark:text-amber-400 border-b border-amber-500/20 pb-2">
+                                <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                                <span className="text-[11px] uppercase tracking-wider font-extrabold">Not a Food Item</span>
                               </div>
-                              <p className="text-snow-dim leading-relaxed">{nonFoodText}</p>
+                              <p className="text-slate-700 dark:text-snow-dim leading-relaxed font-normal">{nonFoodText}</p>
                             </div>
                             {hasSpeechSyn && (
                               <div className="flex items-center justify-start pl-1 pt-0.5">
@@ -2075,24 +2330,192 @@ export default function AICoach() {
             </div>
           )}
 
+          {/* Selected Image Preview Panel */}
+          <AnimatePresence>
+            {selectedImage && (
+              <motion.div
+                initial={{ opacity: 0, height: 0, y: 6 }}
+                animate={{ opacity: 1, height: 'auto', y: 0 }}
+                exit={{ opacity: 0, height: 0, y: 6 }}
+                transition={{ duration: 0.2 }}
+                className="px-3 sm:px-4 pt-3 pb-1 bg-navy-light/40 border-t border-gold/10 overflow-hidden"
+              >
+                <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-navy-card/85 border border-gold/20 shadow-inner">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="relative shrink-0">
+                      <img
+                        src={selectedImage.previewUrl}
+                        alt="Selected meal photo preview"
+                        className="h-12 w-12 sm:h-14 sm:w-14 object-cover rounded-lg border border-gold/25 shadow-md"
+                      />
+                      <span className="absolute -top-1.5 -right-1.5 bg-gold text-navy text-[8px] font-black uppercase px-1.5 py-0.5 rounded-full shadow-md">
+                        {selectedImage.source === 'camera' ? 'Camera' : 'Gallery'}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-snow truncate">{selectedImage.name}</p>
+                      <p className="text-[10px] text-snow-dim">
+                        {(selectedImage.size / (1024 * 1024)).toFixed(2)} MB • Ready for AI nutrition analysis
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {/* Retry / Change Photo */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (selectedImage.source === 'camera') {
+                          handleTriggerCamera();
+                        } else {
+                          handleTriggerGallery();
+                        }
+                      }}
+                      disabled={analyzingImage || sendingMessage}
+                      className="p-2 sm:px-3 sm:py-1.5 bg-navy-light hover:bg-navy-light/80 text-snow-dim hover:text-gold rounded-lg border border-gold/10 text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer disabled:opacity-50"
+                      title="Retake or choose different photo"
+                      aria-label="Retake or choose different photo"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline text-[11px]">Retry</span>
+                    </button>
+
+                    {/* Remove / Discard */}
+                    <button
+                      type="button"
+                      onClick={handleRemoveSelectedImage}
+                      disabled={analyzingImage || sendingMessage}
+                      className="p-2 sm:px-3 sm:py-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-lg border border-red-500/20 text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer disabled:opacity-50"
+                      title="Remove photo"
+                      aria-label="Remove photo"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline text-[11px]">Remove</span>
+                    </button>
+
+                    {/* Analyze Photo Action Button */}
+                    <button
+                      type="button"
+                      onClick={() => executeAnalyzeImage(selectedImage.file)}
+                      disabled={analyzingImage || sendingMessage}
+                      className="px-3 py-1.5 bg-gold hover:bg-gold-hover text-navy font-black rounded-lg text-xs flex items-center gap-1.5 shadow-md shadow-gold/10 transition-all cursor-pointer hover:scale-102 active:scale-98 disabled:opacity-50"
+                      aria-label="Analyze food photo"
+                    >
+                      {analyzingImage ? (
+                        <>
+                          <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                          <span className="text-[11px]">Analyzing...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="h-3.5 w-3.5" />
+                          <span className="text-[11px]">Analyze Photo</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
           {/* Input Text Form */}
-          <form onSubmit={handleSendMessage} className="p-3 sm:p-4 border-t border-gold/10 bg-navy-light/10 flex gap-2 items-end min-w-0 w-full">
+          <form onSubmit={handleSendMessage} className="p-3 sm:p-4 border-t border-gold/10 bg-navy-light/10 flex gap-2 items-end min-w-0 w-full relative">
+            {/* Hidden native inputs for Camera capture and Gallery selection */}
             <input
+              ref={cameraInputRef}
               type="file"
               accept="image/*"
-              id="food-photo-upload"
+              capture="environment"
+              id="food-photo-camera"
               className="hidden"
-              onChange={handleImageUpload}
-              disabled={sendingMessage || loadingChat}
+              onChange={(e) => handleImageSelected(e, 'camera')}
+              disabled={sendingMessage || loadingChat || analyzingImage}
+              aria-label="Capture photo with camera"
             />
-            <label
-              htmlFor="food-photo-upload"
-              className={`h-10 w-10 sm:h-[42px] sm:w-[42px] bg-navy-light/45 hover:bg-navy-light/75 text-gold border border-gold/10 hover:border-gold/25 rounded-xl transition-all flex items-center justify-center shrink-0 cursor-pointer shadow-lg shadow-gold/5 hover:scale-105 active:scale-95 ${(sendingMessage || loadingChat) ? 'opacity-50 pointer-events-none' : ''
-                }`}
-              title="Upload food photo for analysis"
-            >
-              <Camera className="h-4 w-4" />
-            </label>
+            <input
+              ref={galleryInputRef}
+              type="file"
+              accept="image/*"
+              id="food-photo-gallery"
+              className="hidden"
+              onChange={(e) => handleImageSelected(e, 'gallery')}
+              disabled={sendingMessage || loadingChat || analyzingImage}
+              aria-label="Choose photo from gallery"
+            />
+
+            {/* Photo Action Button with Popover Menu */}
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowPhotoMenu(prev => !prev)}
+                disabled={sendingMessage || loadingChat || analyzingImage}
+                className={`h-10 w-10 sm:h-[42px] sm:w-[42px] bg-navy-light/45 hover:bg-navy-light/75 text-gold border border-gold/10 hover:border-gold/25 rounded-xl transition-all flex items-center justify-center shrink-0 cursor-pointer shadow-lg shadow-gold/5 hover:scale-105 active:scale-95 ${
+                  (sendingMessage || loadingChat || analyzingImage) ? 'opacity-50 pointer-events-none' : ''
+                } ${showPhotoMenu ? 'border-gold/50 bg-navy-light/80 text-gold-hover ring-1 ring-gold/30' : ''}`}
+                title="Add photo for meal analysis (Camera / Gallery)"
+                aria-label="Add photo for meal analysis"
+                aria-haspopup="true"
+                aria-expanded={showPhotoMenu}
+              >
+                <Camera className="h-4 w-4" />
+              </button>
+
+              {/* Camera / Gallery Choice Menu Popover */}
+              <AnimatePresence>
+                {showPhotoMenu && (
+                  <motion.div
+                    ref={photoMenuRef}
+                    initial={{ opacity: 0, y: 8, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 8, scale: 0.95 }}
+                    transition={{ duration: 0.15 }}
+                    className="absolute bottom-full left-0 mb-2.5 w-56 glass-panel bg-navy-light/95 border border-gold/25 rounded-2xl p-2 shadow-2xl z-30 space-y-1 backdrop-blur-xl"
+                    role="menu"
+                    aria-label="Photo selection options"
+                  >
+                    <div className="px-2.5 py-1.5 border-b border-gold/10">
+                      <p className="text-[10px] font-black uppercase tracking-wider text-gold">Analyze Food Photo</p>
+                      <p className="text-[9px] text-snow-dim leading-tight">Instant calorie & macro breakdown</p>
+                    </div>
+
+                    {/* Take Photo with Device Camera */}
+                    <button
+                      type="button"
+                      onClick={handleTriggerCamera}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-snow hover:text-gold hover:bg-gold/10 rounded-xl transition-all text-left group cursor-pointer focus:outline-none focus:ring-1 focus:ring-gold/50"
+                      role="menuitem"
+                      aria-label="Take photo with camera"
+                    >
+                      <div className="h-7 w-7 rounded-lg bg-gold/10 group-hover:bg-gold/20 text-gold flex items-center justify-center shrink-0 transition-colors border border-gold/15">
+                        <Camera className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <div className="font-bold text-snow group-hover:text-gold">Take Photo</div>
+                        <div className="text-[9px] text-snow-dim group-hover:text-snow-dim/90">Use device camera</div>
+                      </div>
+                    </button>
+
+                    {/* Choose from Media Gallery */}
+                    <button
+                      type="button"
+                      onClick={handleTriggerGallery}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-snow hover:text-gold hover:bg-gold/10 rounded-xl transition-all text-left group cursor-pointer focus:outline-none focus:ring-1 focus:ring-gold/50"
+                      role="menuitem"
+                      aria-label="Choose photo from gallery"
+                    >
+                      <div className="h-7 w-7 rounded-lg bg-navy-card group-hover:bg-gold/20 text-gold flex items-center justify-center shrink-0 transition-colors border border-gold/10">
+                        <ImageIcon className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <div className="font-bold text-snow group-hover:text-gold">Choose from Gallery</div>
+                        <div className="text-[9px] text-snow-dim group-hover:text-snow-dim/90">Select from photo library</div>
+                      </div>
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
 
             {hasSpeechRec ? (
               <button
@@ -2156,11 +2579,16 @@ export default function AICoach() {
             />
             <button
               type="submit"
-              disabled={!inputMessage.trim() || sendingMessage || loadingChat}
+              disabled={(!inputMessage.trim() && !selectedImage) || sendingMessage || loadingChat || analyzingImage}
               className="h-10 w-10 sm:h-[42px] sm:w-[42px] bg-gold hover:bg-gold-hover text-navy rounded-xl transition-colors disabled:opacity-50 flex items-center justify-center shrink-0 shadow-lg shadow-gold/5 cursor-pointer"
-              title="Send message"
+              title={selectedImage ? "Analyze selected photo" : "Send message"}
+              aria-label={selectedImage ? "Analyze selected photo" : "Send message"}
             >
-              <Send className="h-4 w-4" />
+              {analyzingImage ? (
+                <RefreshCw className="h-4 w-4 animate-spin" />
+              ) : (
+                <Send className="h-4 w-4" />
+              )}
             </button>
           </form>
         </div>
@@ -2199,9 +2627,149 @@ export default function AICoach() {
                       setShowClearConfirm(false);
                       await executeClearHistory();
                     }}
-                    className="px-4 py-2 bg-red-950/20 border border-red-500/20 hover:border-red-500/50 text-red-400 hover:text-red-300 hover:bg-red-950/40 font-bold rounded-xl text-xs transition-all"
+                    className="px-4 py-2 bg-red-500/15 dark:bg-red-950/20 border border-red-500/30 dark:border-red-500/20 hover:border-red-500/50 text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-500/25 font-bold rounded-xl text-xs transition-all cursor-pointer"
                   >
                     Clear History
+                  </button>
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>
+
+        {/* Live Camera Viewfinder Modal */}
+        <AnimatePresence>
+          {isCameraOpen && (
+            <div className="fixed inset-0 bg-navy/90 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-4 overscroll-contain">
+              <motion.div
+                initial={{ opacity: 0, scale: 0.92 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.92 }}
+                transition={{ duration: 0.2 }}
+                className="w-full max-w-lg bg-navy-card border border-gold/25 rounded-3xl overflow-hidden shadow-2xl flex flex-col relative"
+              >
+                {/* Header */}
+                <div className="px-4 py-3 bg-navy-light/60 border-b border-gold/10 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="h-7 w-7 rounded-lg bg-gold/15 border border-gold/25 flex items-center justify-center text-gold">
+                      <Camera className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <h3 className="text-xs sm:text-sm font-bold text-snow">Take Meal Photo</h3>
+                      <p className="text-[9px] text-snow-dim">Frame your food clearly for accurate macro estimation</p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={closeLiveCamera}
+                    className="p-1.5 text-snow-dim hover:text-snow hover:bg-navy-light rounded-xl transition-colors cursor-pointer"
+                    aria-label="Close camera"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+
+                {/* Viewfinder Screen */}
+                <div className="relative bg-black aspect-[4/3] w-full flex items-center justify-center overflow-hidden">
+                  <video
+                    ref={videoRef}
+                    autoPlay
+                    playsInline
+                    muted
+                    className={`w-full h-full object-cover ${cameraFacingMode === 'user' ? 'scale-x-[-1]' : ''}`}
+                  />
+
+                  {/* Loading spinner */}
+                  {isCameraStarting && (
+                    <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center gap-2 text-gold z-10">
+                      <RefreshCw className="h-7 w-7 animate-spin" />
+                      <p className="text-xs font-semibold text-snow">Starting camera...</p>
+                    </div>
+                  )}
+
+                  {/* Camera Error Display */}
+                  {cameraError && (
+                    <div className="absolute inset-0 bg-black/90 p-6 flex flex-col items-center justify-center text-center gap-3 z-20">
+                      <AlertCircle className="h-10 w-10 text-red-400" />
+                      <p className="text-xs text-snow max-w-xs">{cameraError}</p>
+                      <div className="flex gap-2 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => openLiveCamera(cameraFacingMode)}
+                          className="px-3.5 py-1.5 bg-navy-light hover:bg-navy-light/80 text-gold border border-gold/20 rounded-xl text-xs font-semibold transition-all cursor-pointer"
+                        >
+                          Try Again
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            closeLiveCamera();
+                            handleTriggerGallery();
+                          }}
+                          className="px-3.5 py-1.5 bg-gold hover:bg-gold-hover text-navy rounded-xl text-xs font-bold transition-all cursor-pointer"
+                        >
+                          Choose from Gallery
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Framing Overlay (Gold corner brackets) */}
+                  {!isCameraStarting && !cameraError && (
+                    <div className="absolute inset-6 sm:inset-10 pointer-events-none border-2 border-dashed border-gold/40 rounded-2xl flex flex-col justify-between p-2">
+                      <div className="flex justify-between">
+                        <span className="w-4 h-4 border-t-2 border-l-2 border-gold" />
+                        <span className="w-4 h-4 border-t-2 border-r-2 border-gold" />
+                      </div>
+                      <p className="text-center text-[10px] text-gold/80 bg-navy/60 backdrop-blur-sm px-2.5 py-1 rounded-full mx-auto font-medium">
+                        Center your meal plate
+                      </p>
+                      <div className="flex justify-between">
+                        <span className="w-4 h-4 border-b-2 border-l-2 border-gold" />
+                        <span className="w-4 h-4 border-b-2 border-r-2 border-gold" />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Shutter & Controls Toolbar */}
+                <div className="p-4 bg-navy-light/40 border-t border-gold/10 flex items-center justify-around">
+                  {/* Switch Front/Back Camera */}
+                  <button
+                    type="button"
+                    onClick={toggleCameraFacingMode}
+                    disabled={isCameraStarting || !!cameraError}
+                    className="p-3 bg-navy-light hover:bg-navy-light/80 text-snow-dim hover:text-gold rounded-2xl border border-gold/10 transition-all cursor-pointer disabled:opacity-40"
+                    title="Switch front / rear camera"
+                    aria-label="Switch front / rear camera"
+                  >
+                    <RefreshCw className="h-5 w-5" />
+                  </button>
+
+                  {/* Main Shutter Capture Button */}
+                  <button
+                    type="button"
+                    onClick={capturePhotoFromStream}
+                    disabled={isCameraStarting || !!cameraError}
+                    className="h-16 w-16 rounded-full bg-gold hover:bg-gold-hover text-navy border-4 border-navy flex items-center justify-center shadow-xl shadow-gold/25 hover:scale-105 active:scale-95 transition-all cursor-pointer disabled:opacity-40"
+                    title="Capture Photo"
+                    aria-label="Capture Photo"
+                  >
+                    <div className="h-12 w-12 rounded-full border-2 border-navy flex items-center justify-center">
+                      <Camera className="h-6 w-6" />
+                    </div>
+                  </button>
+
+                  {/* Cancel Button */}
+                  <button
+                    type="button"
+                    onClick={closeLiveCamera}
+                    className="p-3 bg-navy-light hover:bg-navy-light/80 text-snow-dim hover:text-red-400 rounded-2xl border border-gold/10 transition-all cursor-pointer"
+                    title="Cancel"
+                    aria-label="Cancel camera capture"
+                  >
+                    <X className="h-5 w-5" />
                   </button>
                 </div>
               </motion.div>
@@ -2241,7 +2809,7 @@ export default function AICoach() {
                   <button
                     type="button"
                     onClick={executeDeleteConversation}
-                    className="px-4 py-2 bg-red-950/20 border border-red-500/20 hover:border-red-500/50 text-red-400 hover:text-red-300 hover:bg-red-950/40 font-bold rounded-xl text-xs transition-all cursor-pointer"
+                    className="px-4 py-2 bg-red-500/15 dark:bg-red-950/20 border border-red-500/30 dark:border-red-500/20 hover:border-red-500/50 text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-500/25 font-bold rounded-xl text-xs transition-all cursor-pointer"
                   >
                     Delete
                   </button>
