@@ -76,7 +76,7 @@ export const LeagueWelcomeModal = ({
               <div>
                 <h5 className="text-xs font-bold text-slate-900 dark:text-white">Daily Midnight XP Engine</h5>
                 <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                  XP is calculated automatically every night after midnight based on your completed workouts (+20), calories (+20), water (+10), and sleep (+2).
+                  XP is calculated automatically every night after midnight based on your completed workouts (+20), calories (+20), and water (+10).
                 </p>
               </div>
             </div>

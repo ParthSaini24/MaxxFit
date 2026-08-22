@@ -120,7 +120,6 @@ const Challenges = () => {
   const getMetricIcon = (type) => {
     switch (type) {
       case 'water': return <Droplet className="h-5 w-5 text-blue-400" />;
-      case 'sleep': return <Moon className="h-5 w-5 text-purple-400" />;
       case 'workout': return <Dumbbell className="h-5 w-5 text-orange-400" />;
       case 'calories': return <Flame className="h-5 w-5 text-emerald-400" />;
       default: return <Award className="h-5 w-5 text-gold" />;
@@ -233,7 +232,7 @@ const Challenges = () => {
 
                 <div className="mt-5 pt-3 border-t border-gold/5 flex items-center justify-between gap-4">
                   <span className="text-[10px] text-snow-dim italic">
-                    Goal: {challenge.type === 'water' ? `${challenge.targetValue} ml/day` : challenge.type === 'sleep' ? `${challenge.targetValue} hrs/night` : challenge.type === 'calories' ? 'Within budget' : '1 workout/day'}
+                    Goal: {challenge.type === 'water' ? `${challenge.targetValue} ml/day` : challenge.type === 'calories' ? 'Within budget' : '1 workout/day'}
                   </span>
                   <motion.button
                     whileHover={{ scale: 1.02 }}
@@ -403,7 +402,6 @@ const Challenges = () => {
                     className="w-full glass-input px-3 py-2 rounded-lg text-sm focus:outline-none bg-navy"
                   >
                     <option value="water">💧 Water Intake (ml)</option>
-                    <option value="sleep">🌙 Sleep duration (hrs)</option>
                     <option value="workout">🏋️ Workouts logged</option>
                     <option value="calories">🔥 Calorie budget compliance</option>
                   </select>
@@ -423,15 +421,15 @@ const Challenges = () => {
                 </div>
 
                 {/* Show target value threshold input conditionally */}
-                {(customForm.type === 'water' || customForm.type === 'sleep') && (
+                {customForm.type === 'water' && (
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim mb-1">
-                      {customForm.type === 'water' ? 'Target Water (ml/day)' : 'Target Sleep (hrs/night)'}
+                      Target Water (ml/day)
                     </label>
                     <input
                       type="number"
                       required
-                      placeholder={customForm.type === 'water' ? 'e.g. 3000' : 'e.g. 8'}
+                      placeholder="e.g. 3000"
                       value={customForm.targetValue}
                       onChange={(e) => setCustomForm(p => ({ ...p, targetValue: e.target.value }))}
                       className="w-full glass-input px-3 py-2 rounded-lg text-sm focus:outline-none"

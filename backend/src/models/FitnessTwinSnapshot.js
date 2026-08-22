@@ -30,7 +30,7 @@ const fitnessTwinSnapshotSchema = new mongoose.Schema({
     calorieAdherence: { type: Number, default: 0 },
     workoutAdherence: { type: Number, default: 0 },
     waterAdherence: { type: Number, default: 0 },
-    sleepAdherence: { type: Number, default: 0 },
+
     weightChangeRate: { type: Number, default: 0 } // kg per week
   }
 }, {

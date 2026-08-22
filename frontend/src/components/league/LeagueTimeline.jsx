@@ -18,7 +18,7 @@ export const LeagueTimeline = ({
           {type === 'promotions' ? 'No Promotions Yet' : 'No Recent XP Activity'}
         </h5>
         <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-          Start logging your daily workouts, nutrition, water, and sleep to begin earning XP and ranking up!
+          Start logging your daily workouts, nutrition, and water to begin earning XP and ranking up!
         </p>
       </div>
     );

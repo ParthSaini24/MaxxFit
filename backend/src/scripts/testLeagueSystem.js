@@ -63,8 +63,7 @@ const runTests = async () => {
       isOnboarded: true,
       profile: {
         name: 'Test Athlete',
-        waterGoal: 3000,
-        sleepGoal: 8
+        waterGoal: 3000
       }
     });
 
@@ -80,7 +79,6 @@ const runTests = async () => {
         workoutCompleted: true,
         caloriesGoalCompleted: true,
         waterGoalCompleted: true,
-        sleepGoalCompleted: true,
         currentStreak: 35
       });
 
@@ -88,14 +86,12 @@ const runTests = async () => {
       assert(fullSuccess.rewards.workout === 20, 'Workout reward is +20 XP');
       assert(fullSuccess.rewards.calories === 20, 'Calories reward is +20 XP');
       assert(fullSuccess.rewards.water === 10, 'Water reward is +10 XP');
-      assert(fullSuccess.rewards.sleep === 2, 'Sleep reward is +2 XP');
       assert(fullSuccess.streakBonus === 50, '30+ day streak bonus is +50 XP');
 
       const allMissed = calculateDailyXP({
         workoutCompleted: false,
         caloriesGoalCompleted: false,
         waterGoalCompleted: false,
-        sleepGoalCompleted: false,
         currentStreak: 0
       });
 
@@ -216,11 +212,10 @@ const runTests = async () => {
       await XPTransaction.deleteMany({ user: testUser._id });
       await User.findByIdAndUpdate(testUser._id, { currentXP: 90, currentLeagueId: 'rookie_1' });
 
-      // Create logs for 2026-07-23 to earn +52 XP (Workout +20, Calories +20, Water +10, Sleep +2)
+      // Create logs for 2026-07-23 to earn +50 XP (Workout +20, Calories +20, Water +10)
       const WorkoutLog = require('../models/WorkoutLog');
       const DailyLog = require('../models/DailyLog');
       const WaterLog = require('../models/WaterLog');
-      const SleepLog = require('../models/SleepLog');
 
       await WorkoutLog.create({
         user: testUser._id,
@@ -244,16 +239,10 @@ const runTests = async () => {
         amount: 4000
       });
 
-      await SleepLog.create({
-        user: testUser._id,
-        date: '2026-07-23',
-        hoursSlept: 8
-      });
-
-      // Award +52 XP -> New XP = 142 XP -> Rookie II
+      // Award +50 XP -> New XP = 140 XP -> Rookie II
       const res = await processDailyXPForUser(testUser._id, '2026-07-23');
 
-      assert(res.newXP === 142, '90 XP + 52 XP = 142 XP');
+      assert(res.newXP === 140, '90 XP + 50 XP = 140 XP');
       assert(res.newLeague === 'Rookie II', 'User promoted from Rookie I to Rookie II');
       assert(res.isPromotion === true, 'isPromotion flagged as true');
 

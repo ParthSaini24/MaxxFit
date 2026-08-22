@@ -1,19 +1,17 @@
 const XP_RULE_VERSION = 1;
-const MAX_DAILY_EARNED_XP = 102;
+const MAX_DAILY_EARNED_XP = 100;
 
 const XP_RULES = {
   REWARDS: {
     WORKOUT: 20,
     CALORIES: 20,
     WATER: 10,
-    SLEEP: 2,
     STREAK_30: 50
   },
   PENALTIES: {
     WORKOUT: -15,
     CALORIES: -15,
-    WATER: -5,
-    SLEEP: 0
+    WATER: -5
   }
 };
 

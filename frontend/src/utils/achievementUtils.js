@@ -3,7 +3,7 @@
  * based on its actionPath, category, ID, title, or description.
  *
  * @param {Object} achievement
- * @returns {string} Target route URL (e.g. '/water', '/workout-plan', '/calculator', '/sleep')
+ * @returns {string} Target route URL (e.g. '/water', '/workout-plan', '/calculator')
  */
 export const getAchievementActionPath = (achievement) => {
   if (!achievement) return '/calculator';
@@ -39,17 +39,7 @@ export const getAchievementActionPath = (achievement) => {
     return '/workout-plan';
   }
 
-  // 3. Sleep & Night Recovery
-  if (
-    id.includes('sleep') || id.includes('night') || id.includes('bedtime') || id.includes('recovery') ||
-    title.includes('sleep') || title.includes('night') || title.includes('recovery') ||
-    desc.includes('sleep') || desc.includes('bedtime') || desc.includes('recovery') ||
-    howToGet.includes('sleep') ||
-    category === 'sleep' || category === 'recovery' ||
-    achievement.sleepReq !== undefined
-  ) {
-    return '/sleep';
-  }
+
 
   // 4. Challenges & Quests
   if (

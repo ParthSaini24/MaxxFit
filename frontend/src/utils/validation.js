@@ -1,9 +1,97 @@
-export const validateWeightVal = (weight) => {
-  const weightVal = Number(weight);
+// -------------------------------------------------------------
+// Unit Conversion & Formatting Utilities (Metric <-> Imperial)
+// -------------------------------------------------------------
+
+export const cmToFeetInches = (cm) => {
+  if (cm === undefined || cm === null || cm === '' || isNaN(Number(cm))) {
+    return { feet: '', inches: '' };
+  }
+  const cmVal = Number(cm);
+  if (cmVal <= 0) return { feet: '', inches: '' };
+  const totalInches = Math.round(cmVal / 2.54);
+  const feet = Math.floor(totalInches / 12);
+  const inches = totalInches % 12;
+  return { feet: String(feet), inches: String(inches) };
+};
+
+export const feetInchesToCm = (feet, inches) => {
+  if ((feet === undefined || feet === '') && (inches === undefined || inches === '')) return '';
+  const f = parseFloat(feet) || 0;
+  const i = parseFloat(inches) || 0;
+  if (f === 0 && i === 0 && feet !== '0' && inches !== '0') {
+    return '';
+  }
+  const totalInches = (f * 12) + i;
+  if (totalInches <= 0) return '';
+  const cm = Math.round(totalInches * 2.54);
+  return cm;
+};
+
+export const kgToLbs = (kg) => {
+  if (kg === undefined || kg === null || kg === '' || isNaN(Number(kg))) {
+    return '';
+  }
+  const kgVal = Number(kg);
+  if (kgVal <= 0) return '';
+  const lbs = Math.round((kgVal * 2.20462262) * 10) / 10;
+  return lbs;
+};
+
+export const lbsToKg = (lbs) => {
+  if (lbs === undefined || lbs === null || lbs === '' || isNaN(Number(lbs))) {
+    return '';
+  }
+  const lbsVal = Number(lbs);
+  if (lbsVal <= 0) return '';
+  const kg = Math.round((lbsVal * 0.45359237) * 100) / 100;
+  return kg;
+};
+
+export const formatHeight = (cm, heightUnit = 'cm') => {
+  if (cm === undefined || cm === null || cm === '' || isNaN(Number(cm))) return '--';
+  const cmVal = Number(cm);
+  if (cmVal <= 0) return '--';
+
+  if (heightUnit === 'ft_in' || heightUnit === 'imperial') {
+    const { feet, inches } = cmToFeetInches(cmVal);
+    if (!feet) return '--';
+    const numInches = Number(inches);
+    if (numInches === 0) return `${feet} ft`;
+    return `${feet} ft ${inches} in`;
+  }
+  return `${Math.round(cmVal * 10) / 10} cm`;
+};
+
+export const formatWeight = (kg, weightUnit = 'kg') => {
+  if (kg === undefined || kg === null || kg === '' || isNaN(Number(kg))) return '--';
+  const kgVal = Number(kg);
+  if (kgVal <= 0) return '--';
+
+  if (weightUnit === 'lbs' || weightUnit === 'imperial') {
+    const lbs = kgToLbs(kgVal);
+    return `${lbs} lbs`;
+  }
+  return `${Math.round(kgVal * 10) / 10} kg`;
+};
+
+export const validateWeightVal = (weight, weightUnit = 'kg') => {
   if (weight === undefined || weight === null || weight === '') {
     return 'Weight is required';
   }
-  if (isNaN(weightVal) || weightVal < 20 || weightVal > 300) {
+  const weightVal = Number(weight);
+  if (isNaN(weightVal) || weightVal <= 0) {
+    return 'Please enter a valid weight';
+  }
+
+  if (weightUnit === 'lbs' || weightUnit === 'imperial') {
+    const kgEquivalent = lbsToKg(weightVal);
+    if (kgEquivalent < 20 || kgEquivalent > 300) {
+      return 'Weight must be between 44 and 660 lbs';
+    }
+    return '';
+  }
+
+  if (weightVal < 20 || weightVal > 300) {
     return 'Weight must be between 20 and 300 kg';
   }
   return '';
@@ -93,7 +181,34 @@ export const validateAgeVal = (age) => {
   return '';
 };
 
-export const validateHeightVal = (height) => {
+export const validateHeightVal = (height, heightUnit = 'cm', imperialHeight = {}) => {
+  if (heightUnit === 'ft_in' || heightUnit === 'imperial') {
+    const feetStr = imperialHeight.feet !== undefined ? String(imperialHeight.feet).trim() : '';
+    const inchesStr = imperialHeight.inches !== undefined ? String(imperialHeight.inches).trim() : '';
+
+    if (!feetStr && !inchesStr) {
+      return 'Height is required';
+    }
+    if (!feetStr) {
+      return 'Height in feet is required';
+    }
+    const feetNum = Number(feetStr);
+    if (isNaN(feetNum) || !Number.isInteger(feetNum) || feetNum < 1) {
+      return 'Feet must be a valid positive integer';
+    }
+
+    const inchesNum = inchesStr === '' ? 0 : Number(inchesStr);
+    if (isNaN(inchesNum) || inchesNum < 0 || inchesNum >= 12) {
+      return 'Inches must be between 0 and 11.9';
+    }
+
+    const cmVal = feetInchesToCm(feetNum, inchesNum);
+    if (!cmVal || isNaN(cmVal) || cmVal < 100 || cmVal > 250) {
+      return 'Height must be between 3 ft 3 in and 8 ft 2 in (100–250 cm)';
+    }
+    return '';
+  }
+
   const heightVal = Number(height);
   if (height === undefined || height === null || height === '') {
     return 'Height is required';

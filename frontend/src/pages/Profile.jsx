@@ -32,7 +32,7 @@ import XpProgressBar from '../components/league/XpProgressBar';
 import AchievementShowcase from '../components/league/AchievementShowcase';
 import BadgeShowcaseModal from '../components/league/BadgeShowcaseModal';
 import LeagueRoadmap from '../components/league/LeagueRoadmap';
-import { validateWeightVal, validateDOBVal, calculateAge, validateHeightVal, validatePasswordVal } from '../utils/validation';
+import { validateWeightVal, validateDOBVal, calculateAge, validateHeightVal, validatePasswordVal, cmToFeetInches, feetInchesToCm, kgToLbs, lbsToKg, formatHeight, formatWeight } from '../utils/validation';
 import useBodyScrollLock from '../hooks/useBodyScrollLock';
 
 const CONDITION_CATEGORIES = {
@@ -78,12 +78,27 @@ const formatDOBForInput = (dob) => {
 const Profile = () => {
   const { user, reloadUser } = useAuth();
 
+  const userHeightUnit = user?.profile?.heightUnit || (user?.profile?.unitSystem === 'imperial' ? 'ft_in' : 'cm');
+  const userWeightUnit = user?.profile?.weightUnit || (user?.profile?.unitSystem === 'imperial' ? 'lbs' : 'kg');
+
+  const initialImperial = userHeightUnit === 'ft_in' && user?.profile?.height
+    ? cmToFeetInches(user.profile.height)
+    : { feet: '', inches: '' };
+  const initialWeightLbs = userWeightUnit === 'lbs' && user?.profile?.weight
+    ? String(kgToLbs(user.profile.weight))
+    : '';
+
   const [formData, setFormData] = useState({
     name: user?.profile?.name || '',
     dateOfBirth: formatDOBForInput(user?.profile?.dateOfBirth),
     gender: user?.profile?.gender || 'male',
+    heightUnit: userHeightUnit,
+    weightUnit: userWeightUnit,
     height: user?.profile?.height || '',
     weight: user?.profile?.weight || '',
+    heightFeet: initialImperial.feet,
+    heightInches: initialImperial.inches,
+    weightLbs: initialWeightLbs,
     activityLevel: user?.profile?.activityLevel || 'moderately_active',
     fitnessGoal: user?.profile?.fitnessGoal || 'fat_loss',
     dietPreference: user?.profile?.dietPreference || 'non-veg',
@@ -124,13 +139,23 @@ const Profile = () => {
 
   React.useEffect(() => {
     if (user?.profile) {
+      const hUnit = user.profile.heightUnit || (user.profile.unitSystem === 'imperial' ? 'ft_in' : 'cm');
+      const wUnit = user.profile.weightUnit || (user.profile.unitSystem === 'imperial' ? 'lbs' : 'kg');
+      const impHeight = hUnit === 'ft_in' && user.profile.height ? cmToFeetInches(user.profile.height) : { feet: '', inches: '' };
+      const impWeight = wUnit === 'lbs' && user.profile.weight ? String(kgToLbs(user.profile.weight)) : '';
+
       setFormData(prev => ({
         ...prev,
         name: prev.name || user.profile.name || user.name || '',
         dateOfBirth: prev.dateOfBirth || formatDOBForInput(user.profile.dateOfBirth) || '',
         gender: prev.gender || user.profile.gender || 'male',
+        heightUnit: prev.heightUnit || hUnit,
+        weightUnit: prev.weightUnit || wUnit,
         height: prev.height || user.profile.height || '',
         weight: prev.weight || user.profile.weight || '',
+        heightFeet: prev.heightFeet || impHeight.feet || '',
+        heightInches: prev.heightInches || impHeight.inches || '',
+        weightLbs: prev.weightLbs || impWeight || '',
         activityLevel: prev.activityLevel || user.profile.activityLevel || 'moderately_active',
         fitnessGoal: prev.fitnessGoal || user.profile.fitnessGoal || 'fat_loss',
         dietPreference: prev.dietPreference || user.profile.dietPreference || 'non-veg',
@@ -246,8 +271,52 @@ const Profile = () => {
     
     // Clear validation error when editing
     if (name === 'dateOfBirth') setDobError('');
-    if (name === 'height') setHeightError('');
-    if (name === 'weight') setWeightError('');
+    if (name === 'height' || name === 'heightFeet' || name === 'heightInches') setHeightError('');
+    if (name === 'weight' || name === 'weightLbs') setWeightError('');
+  };
+
+  const handleHeightUnitChange = (newUnit) => {
+    if (newUnit === formData.heightUnit) return;
+    setHeightError('');
+
+    if (newUnit === 'ft_in') {
+      const cmVal = formData.height;
+      const { feet, inches } = cmToFeetInches(cmVal);
+      setFormData(prev => ({
+        ...prev,
+        heightUnit: 'ft_in',
+        heightFeet: feet,
+        heightInches: inches
+      }));
+    } else {
+      const cmVal = feetInchesToCm(formData.heightFeet, formData.heightInches);
+      setFormData(prev => ({
+        ...prev,
+        heightUnit: 'cm',
+        height: cmVal ? String(cmVal) : ''
+      }));
+    }
+  };
+
+  const handleWeightUnitChange = (newUnit) => {
+    if (newUnit === formData.weightUnit) return;
+    setWeightError('');
+
+    if (newUnit === 'lbs') {
+      const lbsVal = kgToLbs(formData.weight);
+      setFormData(prev => ({
+        ...prev,
+        weightUnit: 'lbs',
+        weightLbs: lbsVal ? String(lbsVal) : ''
+      }));
+    } else {
+      const kgVal = lbsToKg(formData.weightLbs);
+      setFormData(prev => ({
+        ...prev,
+        weightUnit: 'kg',
+        weight: kgVal ? String(kgVal) : ''
+      }));
+    }
   };
 
   const handleDOBBlur = () => {
@@ -255,11 +324,16 @@ const Profile = () => {
   };
 
   const handleHeightBlur = () => {
-    setHeightError(validateHeightVal(formData.height));
+    setHeightError(validateHeightVal(
+      formData.height,
+      formData.heightUnit,
+      { feet: formData.heightFeet, inches: formData.heightInches }
+    ));
   };
 
   const handleWeightBlur = () => {
-    setWeightError(validateWeightVal(formData.weight));
+    const val = formData.weightUnit === 'lbs' ? formData.weightLbs : formData.weight;
+    setWeightError(validateWeightVal(val, formData.weightUnit));
   };
 
   const handleSubmit = async (e) => {
@@ -279,7 +353,11 @@ const Profile = () => {
     }
 
     // Validate Height
-    const heightErr = validateHeightVal(formData.height);
+    const heightErr = validateHeightVal(
+      formData.height,
+      formData.heightUnit,
+      { feet: formData.heightFeet, inches: formData.heightInches }
+    );
     if (heightErr) {
       setHeightError(heightErr);
       hasError = true;
@@ -288,7 +366,8 @@ const Profile = () => {
     }
 
     // Validate Weight
-    const weightErr = validateWeightVal(formData.weight);
+    const weightVal = formData.weightUnit === 'lbs' ? formData.weightLbs : formData.weight;
+    const weightErr = validateWeightVal(weightVal, formData.weightUnit);
     if (weightErr) {
       setWeightError(weightErr);
       hasError = true;
@@ -305,8 +384,26 @@ const Profile = () => {
 
     setLoading(true);
 
+    let normalizedHeight = Number(formData.height);
+    let normalizedWeight = Number(formData.weight);
+
+    if (formData.heightUnit === 'ft_in') {
+      normalizedHeight = feetInchesToCm(formData.heightFeet, formData.heightInches);
+    }
+    if (formData.weightUnit === 'lbs') {
+      normalizedWeight = lbsToKg(formData.weightLbs);
+    }
+
+    const payload = {
+      ...formData,
+      height: normalizedHeight,
+      weight: normalizedWeight,
+      heightUnit: formData.heightUnit,
+      weightUnit: formData.weightUnit
+    };
+
     try {
-      const res = await api.put('/profile', formData);
+      const res = await api.put('/profile', payload);
       if (res.data.success) {
         setSuccessMsg('Profile updated successfully!');
         await reloadUser();
@@ -391,11 +488,13 @@ const Profile = () => {
             animate={{ opacity: 1, y: 0 }}
             className="glass-panel p-6 md:p-8 rounded-2xl shadow-xl border border-gold/15"
           >
-            <div className="flex items-center gap-3 mb-6">
-              <div className="p-2 bg-gold/10 text-gold rounded-lg">
-                <User className="h-5 w-5" />
+            <div className="flex items-center justify-between gap-3 mb-6 flex-wrap">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-gold/10 text-gold rounded-lg">
+                  <User className="h-5 w-5" />
+                </div>
+                <h3 className="text-lg font-bold text-snow">Edit Profile Details</h3>
               </div>
-              <h3 className="text-lg font-bold text-snow">Edit Profile Details</h3>
             </div>
 
             {metrics.requiresSupervision && (
@@ -487,7 +586,7 @@ const Profile = () => {
                 </div>
               </div>
 
-              {/* Row 2: Height & Weight */}
+              {/* Row 2: Gender, Height & Weight */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim mb-2">
@@ -505,26 +604,91 @@ const Profile = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim mb-2">
-                    Height (cm)
-                  </label>
-                  <div className="relative">
-                    <input
-                      type="number"
-                      name="height"
-                      min="100"
-                      max="250"
-                      value={formData.height}
-                      onChange={handleInputChange}
-                      onBlur={handleHeightBlur}
-                      className={`w-full glass-input pl-4 pr-12 py-3 rounded-lg text-snow text-sm focus:outline-none ${heightError ? 'border-red-500/50 focus:border-red-500' : ''}`}
-                      placeholder="e.g. 175"
-                      required
-                    />
-                    <span className="absolute inset-y-0 right-0 flex items-center pr-3 text-xs text-snow-dim font-bold">
-                      cm
-                    </span>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim">
+                      Height
+                    </label>
+                    <div className="flex bg-navy-light/60 p-0.5 rounded-lg border border-gold/20 shadow-inner">
+                      <button
+                        type="button"
+                        onClick={() => handleHeightUnitChange('cm')}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+                          formData.heightUnit === 'cm'
+                            ? 'bg-gold text-navy shadow-md font-extrabold'
+                            : 'text-snow-dim hover:text-snow'
+                        }`}
+                      >
+                        cm
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleHeightUnitChange('ft_in')}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+                          formData.heightUnit === 'ft_in'
+                            ? 'bg-gold text-navy shadow-md font-extrabold'
+                            : 'text-snow-dim hover:text-snow'
+                        }`}
+                      >
+                        ft + in
+                      </button>
+                    </div>
                   </div>
+                  {formData.heightUnit === 'ft_in' ? (
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="relative">
+                        <input
+                          type="number"
+                          name="heightFeet"
+                          min="3"
+                          max="8"
+                          value={formData.heightFeet}
+                          onChange={handleInputChange}
+                          onBlur={handleHeightBlur}
+                          className={`w-full glass-input pl-3 pr-8 py-3 rounded-lg text-snow text-sm focus:outline-none ${heightError ? 'border-red-500/50 focus:border-red-500' : ''}`}
+                          placeholder="5"
+                          required
+                        />
+                        <span className="absolute inset-y-0 right-0 flex items-center pr-2.5 text-xs text-snow-dim font-bold pointer-events-none">
+                          ft
+                        </span>
+                      </div>
+                      <div className="relative">
+                        <input
+                          type="number"
+                          name="heightInches"
+                          min="0"
+                          max="11.9"
+                          step="0.1"
+                          value={formData.heightInches}
+                          onChange={handleInputChange}
+                          onBlur={handleHeightBlur}
+                          className={`w-full glass-input pl-3 pr-8 py-3 rounded-lg text-snow text-sm focus:outline-none ${heightError ? 'border-red-500/50 focus:border-red-500' : ''}`}
+                          placeholder="7"
+                        />
+                        <span className="absolute inset-y-0 right-0 flex items-center pr-2.5 text-xs text-snow-dim font-bold pointer-events-none">
+                          in
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="relative">
+                      <input
+                        type="number"
+                        name="height"
+                        min="100"
+                        max="250"
+                        value={formData.height}
+                        onChange={handleInputChange}
+                        onBlur={handleHeightBlur}
+                        className={`w-full glass-input pl-4 pr-12 py-3 rounded-lg text-snow text-sm focus:outline-none ${heightError ? 'border-red-500/50 focus:border-red-500' : ''}`}
+                        placeholder="e.g. 175"
+                        required
+                      />
+                      <span className="absolute inset-y-0 right-0 flex items-center pr-3 text-xs text-snow-dim font-bold pointer-events-none">
+                        cm
+                      </span>
+                    </div>
+                  )}
                   <AnimatePresence>
                     {heightError && (
                       <motion.p
@@ -541,24 +705,51 @@ const Profile = () => {
                   </AnimatePresence>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim mb-2">
-                    Weight (kg)
-                  </label>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim">
+                      Weight
+                    </label>
+                    <div className="flex bg-navy-light/60 p-0.5 rounded-lg border border-gold/20 shadow-inner">
+                      <button
+                        type="button"
+                        onClick={() => handleWeightUnitChange('kg')}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+                          formData.weightUnit === 'kg'
+                            ? 'bg-gold text-navy shadow-md font-extrabold'
+                            : 'text-snow-dim hover:text-snow'
+                        }`}
+                      >
+                        kg
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleWeightUnitChange('lbs')}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+                          formData.weightUnit === 'lbs'
+                            ? 'bg-gold text-navy shadow-md font-extrabold'
+                            : 'text-snow-dim hover:text-snow'
+                        }`}
+                      >
+                        lbs
+                      </button>
+                    </div>
+                  </div>
                   <div className="relative">
                     <input
                       type="number"
-                      name="weight"
-                      min="20"
-                      max="300"
-                      value={formData.weight}
+                      name={formData.weightUnit === 'lbs' ? 'weightLbs' : 'weight'}
+                      min={formData.weightUnit === 'lbs' ? '44' : '20'}
+                      max={formData.weightUnit === 'lbs' ? '660' : '300'}
+                      step="0.1"
+                      value={formData.weightUnit === 'lbs' ? formData.weightLbs : formData.weight}
                       onChange={handleInputChange}
                       onBlur={handleWeightBlur}
                       className={`w-full glass-input pl-4 pr-12 py-3 rounded-lg text-snow text-sm focus:outline-none ${weightError ? 'border-red-500/50 focus:border-red-500' : ''}`}
-                      placeholder="e.g. 70"
+                      placeholder={formData.weightUnit === 'lbs' ? 'e.g. 154' : 'e.g. 70'}
                       required
                     />
-                    <span className="absolute inset-y-0 right-0 flex items-center pr-3 text-xs text-snow-dim font-bold">
-                      kg
+                    <span className="absolute inset-y-0 right-0 flex items-center pr-3 text-xs text-snow-dim font-bold pointer-events-none">
+                      {formData.weightUnit === 'lbs' ? 'lbs' : 'kg'}
                     </span>
                   </div>
                   <AnimatePresence>
@@ -1187,8 +1378,8 @@ const Profile = () => {
               </h5>
               <p className="leading-relaxed text-slate-600 dark:text-slate-400">
                 {typeof leagueStatus?.currentLeague === 'object'
-                  ? (leagueStatus.currentLeague.description || 'Log workouts, meals, water, and sleep daily to progress through 23 league tiers.')
-                  : 'Log workouts, meals, water, and sleep daily to progress through 23 league tiers.'}
+                  ? (leagueStatus.currentLeague.description || 'Log workouts, meals, and water daily to progress through 23 league tiers.')
+                  : 'Log workouts, meals, and water daily to progress through 23 league tiers.'}
               </p>
             </div>
           </div>

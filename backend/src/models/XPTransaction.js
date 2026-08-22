@@ -13,7 +13,7 @@ const xpTransactionSchema = new mongoose.Schema({
   },
   type: {
     type: String,
-    enum: ['workout', 'calories', 'water', 'sleep', 'streak', 'deduction', 'manual'],
+    enum: ['workout', 'calories', 'water', 'streak', 'deduction', 'manual'],
     required: true
   },
   xpChange: {

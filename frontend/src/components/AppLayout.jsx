@@ -337,7 +337,6 @@ const AppLayout = ({ children }) => {
     { name: 'Meal Plan', path: '/meal-plan', icon: Utensils },
     { name: 'Workout Plan', path: '/workout-plan', icon: Dumbbell },
     { name: 'Water Intake', path: '/water', icon: Droplet },
-    { name: 'Sleep Tracker', path: '/sleep', icon: Moon },
     { name: 'Progress Tracker', path: '/progress', icon: TrendingUp },
     { name: 'AI Coach', path: '/ai-coach', icon: Sparkles },
     { name: 'Fitness Twin', path: '/fitness-twin', icon: Brain },

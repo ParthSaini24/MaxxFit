@@ -10,8 +10,11 @@ import {
 } from 'recharts';
 import api from '../services/api';
 import BrandedLoader from '../components/BrandedLoader';
+import { useAuth } from '../context/AuthContext';
 
 const FitnessTwin = () => {
+  const { user } = useAuth();
+  const weightUnit = user?.profile?.weightUnit || (user?.profile?.unitSystem === 'imperial' ? 'lbs' : 'kg');
   const [snapshot, setSnapshot] = useState(null);
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -192,8 +195,13 @@ const FitnessTwin = () => {
                 <div className="flex justify-between items-center text-xs">
                   <span className="text-snow-dim">Current weight trend:</span>
                   <span className="font-bold text-snow">
-                    {snapshot?.metrics?.weightChangeRate > 0 ? '+' : ''}
-                    {snapshot?.metrics?.weightChangeRate?.toFixed(2) || '0.00'} kg / week
+                    {(() => {
+                      const rate = snapshot?.metrics?.weightChangeRate || 0;
+                      const isImp = weightUnit === 'lbs';
+                      const displayRate = isImp ? (rate * 2.20462) : rate;
+                      const sign = displayRate > 0 ? '+' : '';
+                      return `${sign}${displayRate.toFixed(2)} ${weightUnit} / week`;
+                    })()}
                   </span>
                 </div>
                 <div className="p-3 bg-navy-light/20 rounded-xl border border-gold/5 flex gap-2.5 text-[10px] text-snow-dim leading-relaxed">

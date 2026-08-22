@@ -23,7 +23,6 @@ app.use('/api/workout-plan', require('./routes/workoutPlanRoutes'));
 app.use('/api/progress', require('./routes/progressRoutes'));
 app.use('/api/workout-log', require('./routes/workoutLogRoutes'));
 app.use('/api/water', require('./routes/waterLogRoutes'));
-app.use('/api/sleep', require('./routes/sleepLogRoutes'));
 app.use('/api/notifications', require('./routes/notificationRoutes'));
 app.use('/api/ai-coach', require('./routes/aiCoachRoutes'));
 app.use('/api/conversations', require('./routes/conversationRoutes'));

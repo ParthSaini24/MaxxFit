@@ -15,7 +15,7 @@ const LEAGUES_CONFIG = [
   { id: 'lifter_3', name: 'Lifter III', tier: 'Lifter', level: 3, minXP: 601, maxXP: 750, desc: 'Mastering training split execution.' },
   
   { id: 'athlete_1', name: 'Athlete I', tier: 'Athlete', level: 1, minXP: 751, maxXP: 950, desc: 'Demonstrating solid physical endurance and health.' },
-  { id: 'athlete_2', name: 'Athlete II', tier: 'Athlete', level: 2, minXP: 951, maxXP: 1150, desc: 'Optimizing recovery, hydration, and sleep.' },
+  { id: 'athlete_2', name: 'Athlete II', tier: 'Athlete', level: 2, minXP: 951, maxXP: 1150, desc: 'Optimizing recovery and hydration.' },
   { id: 'athlete_3', name: 'Athlete III', tier: 'Athlete', level: 3, minXP: 1151, maxXP: 1350, desc: 'Peak athletic habit integration.' },
   
   { id: 'warrior_1', name: 'Warrior I', tier: 'Warrior', level: 1, minXP: 1351, maxXP: 1600, desc: 'Relentless dedication and drive.' },

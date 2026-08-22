@@ -3,7 +3,6 @@ const User = require('../models/User');
 const ProgressLog = require('../models/ProgressLog');
 const DailyLog = require('../models/DailyLog');
 const WaterLog = require('../models/WaterLog');
-const SleepLog = require('../models/SleepLog');
 const WorkoutLog = require('../models/WorkoutLog');
 const WorkoutPlan = require('../models/WorkoutPlan');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
@@ -120,15 +119,14 @@ const getWeeklyHealthMetrics = async (userId, userProfile) => {
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
   const startDateStr = getLocalDateString(sevenDaysAgo);
 
-  const [dailyLogs, workoutPlan, workoutLogs, waterLogs, sleepLogs] = await Promise.all([
+  const [dailyLogs, workoutPlan, workoutLogs, waterLogs] = await Promise.all([
     DailyLog.find({ user: userId, date: { $gte: startDateStr } }),
     WorkoutPlan.findOne({ user: userId }),
     WorkoutLog.find({ user: userId, date: { $gte: sevenDaysAgo } }),
-    WaterLog.find({ user: userId, date: { $gte: startDateStr } }),
-    SleepLog.find({ user: userId, date: { $gte: startDateStr } })
+    WaterLog.find({ user: userId, date: { $gte: startDateStr } })
   ]);
 
-  // 1. Calories Adherence (30% weight)
+  // 1. Calories Adherence (35% weight)
   let calorieCompliantDays = 0;
   dailyLogs.forEach(log => {
     if (log.totals.calories > 0 && log.totals.calories <= log.goals.calories) {
@@ -137,7 +135,7 @@ const getWeeklyHealthMetrics = async (userId, userProfile) => {
   });
   const calorieScore = (calorieCompliantDays / 7) * 100;
 
-  // 2. Workout Adherence (30% weight)
+  // 2. Workout Adherence (35% weight)
   let scheduledWorkouts = 3; // Default fallback
   if (workoutPlan && workoutPlan.weekSplit) {
     scheduledWorkouts = Object.values(workoutPlan.weekSplit).filter(w => w.type !== 'Rest').length;
@@ -146,7 +144,7 @@ const getWeeklyHealthMetrics = async (userId, userProfile) => {
   const completedWorkouts = workoutLogs.length;
   const workoutScore = Math.min((completedWorkouts / scheduledWorkouts) * 100, 100);
 
-  // 3. Water Adherence (20% weight)
+  // 3. Water Adherence (30% weight)
   const waterTarget = userProfile.waterGoal || 3000;
   const waterMap = {};
   waterLogs.forEach(w => {
@@ -162,34 +160,16 @@ const getWeeklyHealthMetrics = async (userId, userProfile) => {
   }
   const waterScore = (waterSum / 7) * 100;
 
-  // 4. Sleep Adherence (20% weight)
-  const sleepTarget = userProfile.sleepGoal || 8;
-  const sleepMap = {};
-  sleepLogs.forEach(s => {
-    sleepMap[s.date] = (sleepMap[s.date] || 0) + s.hoursSlept;
-  });
-  let sleepSum = 0;
-  for (let i = 0; i < 7; i++) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    const dStr = getLocalDateString(d);
-    const dailyHrs = sleepMap[dStr] || 0;
-    sleepSum += Math.min(dailyHrs / sleepTarget, 1.0);
-  }
-  const sleepScore = (sleepSum / 7) * 100;
-
   const totalScore = Math.round(
-    0.3 * calorieScore + 
-    0.3 * workoutScore + 
-    0.2 * waterScore + 
-    0.2 * sleepScore
+    0.35 * calorieScore + 
+    0.35 * workoutScore + 
+    0.30 * waterScore
   );
 
   return {
     calorieAdherence: Math.round(calorieScore),
     workoutAdherence: Math.round(workoutScore),
     waterAdherence: Math.round(waterScore),
-    sleepAdherence: Math.round(sleepScore),
     totalScore
   };
 };
@@ -249,7 +229,7 @@ const getLatestSnapshot = async (req, res, next) => {
         const prompt = `You are a fitness twin analysis module in the MaxxFit app.
 Formulate a short, highly personalized, premium narrative feedback (max 100 words).
 Focus on:
-- Health Score: ${health.totalScore}/100 (Calorie adherence: ${health.calorieAdherence}%, Workout: ${health.workoutAdherence}%, Water: ${health.waterAdherence}%, Sleep: ${health.sleepAdherence}%)
+- Health Score: ${health.totalScore}/100 (Calorie adherence: ${health.calorieAdherence}%, Workout: ${health.workoutAdherence}%, Water: ${health.waterAdherence}%)
 - Weight Projection: ${projection.label}
 - Weight Change Rate: ${projection.weeklyRate.toFixed(2)} kg/week
 - Plateau Stalled: ${plateau ? 'YES' : 'NO'}
@@ -280,7 +260,6 @@ Analyze these metrics directly, celebrate high metrics, highlight weak spots, an
         calorieAdherence: health.calorieAdherence,
         workoutAdherence: health.workoutAdherence,
         waterAdherence: health.waterAdherence,
-        sleepAdherence: health.sleepAdherence,
         weightChangeRate: projection.weeklyRate
       }
     });

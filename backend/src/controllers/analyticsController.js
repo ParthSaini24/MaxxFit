@@ -1,5 +1,4 @@
 const DailyLog = require('../models/DailyLog');
-const SleepLog = require('../models/SleepLog');
 const WaterLog = require('../models/WaterLog');
 const WorkoutLog = require('../models/WorkoutLog');
 const ProgressLog = require('../models/ProgressLog');
@@ -27,13 +26,8 @@ const getAnalyticsData = async (req, res, next) => {
     const startDateStr = getLocalDateString(startDate);
 
     // Queries in parallel
-    const [dailyLogs, sleepLogs, waterLogs, workoutLogs, progressLogs, workoutPlan, allWorkoutLogs] = await Promise.all([
+    const [dailyLogs, waterLogs, workoutLogs, progressLogs, workoutPlan, allWorkoutLogs] = await Promise.all([
       DailyLog.find({
-        user: req.user.id,
-        date: { $gte: startDateStr }
-      }).sort({ date: 1 }),
-
-      SleepLog.find({
         user: req.user.id,
         date: { $gte: startDateStr }
       }).sort({ date: 1 }),
@@ -67,7 +61,6 @@ const getAnalyticsData = async (req, res, next) => {
     res.status(200).json({
       success: true,
       dailyLogs,
-      sleepLogs,
       waterLogs,
       workoutLogs,
       progressLogs,

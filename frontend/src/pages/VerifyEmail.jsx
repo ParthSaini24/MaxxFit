@@ -3,12 +3,14 @@ import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CheckCircle, XCircle, Dumbbell, Mail, Loader2, RefreshCw } from 'lucide-react';
 import * as authService from '../services/authService';
+import { useAuth } from '../context/AuthContext';
 import loginBg from '../assets/login-bg.png';
 
 const VerifyEmail = () => {
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token');
   const navigate = useNavigate();
+  const { reloadUser } = useAuth();
 
   const [status, setStatus] = useState('idle'); // idle | verifying | success | error | resending | resent
   const [message, setMessage] = useState('');
@@ -29,6 +31,9 @@ const VerifyEmail = () => {
       if (data.token) {
         // Auto-login: store JWT then redirect
         sessionStorage.setItem('maxxfit_token', data.token);
+        if (reloadUser) {
+          await reloadUser();
+        }
       }
       setStatus('success');
       setTimeout(() => {

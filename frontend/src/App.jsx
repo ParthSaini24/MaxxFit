@@ -17,7 +17,6 @@ import WorkoutPlan from './pages/WorkoutPlan';
 import ProgressTracking from './pages/ProgressTracking';
 import Profile from './pages/Profile';
 import WaterIntake from './pages/WaterIntake';
-import SleepTracking from './pages/SleepTracking';
 import AICoach from './pages/AICoach';
 import Analytics from './pages/Analytics';
 import Challenges from './pages/Challenges';
@@ -107,16 +106,7 @@ function App() {
                 </ProtectedRoute>
               }
             />
-            <Route
-              path="/sleep"
-              element={
-                <ProtectedRoute>
-                  <AppLayout>
-                    <SleepTracking />
-                  </AppLayout>
-                </ProtectedRoute>
-              }
-            />
+
             <Route
               path="/ai-coach"
               element={

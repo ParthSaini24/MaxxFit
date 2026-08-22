@@ -436,7 +436,7 @@ const CalorieCalculator = () => {
             <div className={`glass-panel p-4 sm:p-6 rounded-2xl border border-gold/15 relative ${showDropdown ? 'z-30' : 'z-10'}`} ref={searchRef}>
               <h3 className="text-md font-bold text-snow mb-3 sm:mb-4 flex items-center gap-2">
                 <Search className="h-4 w-4 text-gold" />
-                <span>Search Food Database</span>
+                <span>Search Food</span>
               </h3>
 
               <div className="space-y-3">
@@ -474,7 +474,7 @@ const CalorieCalculator = () => {
                         className="absolute left-0 right-0 top-full bg-navy-card border border-gold/25 rounded-2xl mt-2 shadow-[0_20px_50px_rgba(0,0,0,0.3)] z-50 max-h-72 overflow-y-auto divide-y divide-gold/10 backdrop-blur-xl no-scrollbar"
                       >
                         {searching ? (
-                          <div className="p-4 text-center text-xs text-snow-dim">Searching food database...</div>
+                          <div className="p-4 text-center text-xs text-snow-dim">Searching food...</div>
                         ) : (
                           searchResults.map((food) => (
                             <motion.div

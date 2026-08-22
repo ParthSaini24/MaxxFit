@@ -3,7 +3,6 @@ const User = require('../models/User');
 const DailyLog = require('../models/DailyLog');
 const WorkoutLog = require('../models/WorkoutLog');
 const WaterLog = require('../models/WaterLog');
-const SleepLog = require('../models/SleepLog');
 const WorkoutPlan = require('../models/WorkoutPlan');
 const DailyXP = require('../models/DailyXP');
 const XPTransaction = require('../models/XPTransaction');
@@ -69,14 +68,12 @@ const processDailyXPForUser = async (userId, dateStr, opts = {}) => {
     dailyLog,
     allWorkoutLogs,
     workoutPlan,
-    waterLogs,
-    sleepLogs
+    waterLogs
   ] = await Promise.all([
     DailyLog.findOne({ user: user._id, date: targetDateStr }).session(session),
     WorkoutLog.find({ user: user._id }).sort({ date: -1 }).session(session),
     WorkoutPlan.findOne({ user: user._id }).session(session),
-    WaterLog.find({ user: user._id, date: targetDateStr }).session(session),
-    SleepLog.find({ user: user._id, date: targetDateStr }).session(session)
+    WaterLog.find({ user: user._id, date: targetDateStr }).session(session)
   ]);
 
   // Workout completed
@@ -97,11 +94,6 @@ const processDailyXPForUser = async (userId, dateStr, opts = {}) => {
   const consumedWater = waterLogs.reduce((sum, w) => sum + (w.amount || 0), 0);
   const waterGoalCompleted = consumedWater >= targetWater;
 
-  // Sleep goal completed
-  const targetSleep = user.profile?.sleepGoal || 8;
-  const hoursSlept = sleepLogs.reduce((sum, s) => sum + (s.hoursSlept || 0), 0);
-  const sleepGoalCompleted = hoursSlept >= targetSleep;
-
   // Streak calculation
   const streakRes = calculateWorkoutStreak(allWorkoutLogs, workoutPlan);
   const currentStreak = streakRes.currentStreak || 0;
@@ -111,7 +103,6 @@ const processDailyXPForUser = async (userId, dateStr, opts = {}) => {
     workoutCompleted,
     caloriesGoalCompleted,
     waterGoalCompleted,
-    sleepGoalCompleted,
     currentStreak
   };
 
@@ -155,7 +146,6 @@ const processDailyXPForUser = async (userId, dateStr, opts = {}) => {
         workoutXP: breakdown.rewards.workout,
         calorieXP: breakdown.rewards.calories,
         waterXP: breakdown.rewards.water,
-        sleepXP: breakdown.rewards.sleep,
         streakXP: breakdown.streakBonus,
         deductionXP: breakdown.deductions.workout + breakdown.deductions.calories + breakdown.deductions.water,
         totalXP: breakdown.totalXP,
@@ -228,17 +218,6 @@ const processDailyXPForUser = async (userId, dateStr, opts = {}) => {
       type: 'deduction',
       xpChange: breakdown.deductions.water,
       description: 'Water goal missed',
-      xpRuleVersion: XP_RULE_VERSION
-    });
-  }
-
-  if (sleepGoalCompleted) {
-    transactionsToCreate.push({
-      user: user._id,
-      date: targetDateStr,
-      type: 'sleep',
-      xpChange: breakdown.rewards.sleep,
-      description: 'Sleep goal met',
       xpRuleVersion: XP_RULE_VERSION
     });
   }
@@ -346,7 +325,6 @@ const processDailyXPForUser = async (userId, dateStr, opts = {}) => {
         totalWorkoutsCompleted: workoutCompleted ? 1 : 0,
         totalCaloriesGoalsCompleted: caloriesGoalCompleted ? 1 : 0,
         totalWaterGoalsCompleted: waterGoalCompleted ? 1 : 0,
-        totalSleepGoalsCompleted: sleepGoalCompleted ? 1 : 0,
         totalDaysTracked: existingDailyXP ? 0 : 1,
         totalLeaguePromotions: isPromotion ? 1 : 0
       },
@@ -379,8 +357,8 @@ const processDailyXPForUser = async (userId, dateStr, opts = {}) => {
         totalXPLost: Math.abs(breakdown.deductions.workout + breakdown.deductions.calories + breakdown.deductions.water),
         totalRewards: breakdown.earnedRewards,
         totalDeductions: Math.abs(breakdown.deductions.workout + breakdown.deductions.calories + breakdown.deductions.water),
-        daysActive: (workoutCompleted || caloriesGoalCompleted || waterGoalCompleted || sleepGoalCompleted) ? 1 : 0,
-        daysMissed: (!workoutCompleted && !caloriesGoalCompleted && !waterGoalCompleted && !sleepGoalCompleted) ? 1 : 0,
+        daysActive: (workoutCompleted || caloriesGoalCompleted || waterGoalCompleted) ? 1 : 0,
+        daysMissed: (!workoutCompleted && !caloriesGoalCompleted && !waterGoalCompleted) ? 1 : 0,
         leaguePromotions: isPromotion ? 1 : 0,
         leagueDemotions: isDemotion ? 1 : 0
       },

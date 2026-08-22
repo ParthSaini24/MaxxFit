@@ -1,7 +1,6 @@
 const Notification = require('../models/Notification');
 const DailyLog = require('../models/DailyLog');
 const WaterLog = require('../models/WaterLog');
-const SleepLog = require('../models/SleepLog');
 const WorkoutPlan = require('../models/WorkoutPlan');
 const WorkoutLog = require('../models/WorkoutLog');
 const User = require('../models/User');
@@ -86,33 +85,7 @@ const generateNotifications = async (userId, localHour) => {
       );
     }
 
-    // 3. Fetch Today's Sleep Logs
-    const todaySleepLogs = await SleepLog.find({ user: userId, date: todayStr });
-    const todaySleepHours = todaySleepLogs.reduce((sum, log) => sum + log.hoursSlept, 0);
-    const sleepGoal = user.profile?.sleepGoal || 8;
 
-    // Sleep Goal Achieved
-    if (todaySleepHours >= sleepGoal) {
-      await saveNotif(
-        'goal_sleep',
-        `Fantastic! You logged ${todaySleepHours} hours of sleep, meeting your daily sleep goal of ${sleepGoal} hours!`,
-        `${userId}-goal_sleep-${todayStr}`
-      );
-    }
-
-    // Yesterday's Sleep Reminder: If 9 AM or later and no sleep logged for yesterday
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = getLocalDateString(yesterday);
-    const yesterdaySleep = await SleepLog.findOne({ user: userId, date: yesterdayStr });
-
-    if (currentHour >= 9 && !yesterdaySleep) {
-      await saveNotif(
-        'sleep_reminder',
-        "Did you sleep well last night? Don't forget to log your sleep duration in the Sleep Tracker!",
-        `${userId}-sleep_reminder-${todayStr}`
-      );
-    }
 
     // 4. Fetch Workout Plan and Today's Workout Logs
     const workoutPlan = await WorkoutPlan.findOne({ user: userId });

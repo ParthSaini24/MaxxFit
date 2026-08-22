@@ -43,6 +43,7 @@ import LeagueWelcomeModal from '../components/league/LeagueWelcomeModal';
 import LeagueRoadmap from '../components/league/LeagueRoadmap';
 import { LeagueHeroSkeleton } from '../components/league/LeagueSkeleton';
 import LeagueErrorState from '../components/league/LeagueErrorState';
+import { formatWeight, kgToLbs } from '../utils/validation';
 import useBodyScrollLock from '../hooks/useBodyScrollLock';
 import { getAchievementActionPath } from '../utils/achievementUtils';
 
@@ -75,7 +76,7 @@ const TIME_BASED_QUOTES = {
   ],
   night: [
     'Recovery is where muscle is built.',
-    'Sleep, hydrate, and prepare for tomorrow.',
+    'Rest, hydrate, and prepare for tomorrow.',
     'Great job today. Rest well, Athlete.',
     'Quiet nights lay the foundation for explosive mornings.'
   ]
@@ -1084,11 +1085,29 @@ const Dashboard = () => {
                     );
                   }
 
+                  const weightUnit = user?.profile?.weightUnit || (user?.profile?.unitSystem === 'imperial' ? 'lbs' : 'kg');
+                  let formattedWeightChange = '0 kg';
+                  if (summary?.weightTrajectory?.weightChangeText) {
+                    const parsedNum = parseFloat(summary.weightTrajectory.weightChangeText);
+                    if (!isNaN(parsedNum)) {
+                      if (weightUnit === 'lbs') {
+                        const lbsDiff = Number((parsedNum * 2.20462).toFixed(1));
+                        formattedWeightChange = `${lbsDiff > 0 ? `+${lbsDiff}` : lbsDiff} lbs`;
+                      } else {
+                        formattedWeightChange = `${parsedNum > 0 ? `+${parsedNum}` : parsedNum} kg`;
+                      }
+                    } else {
+                      formattedWeightChange = summary.weightTrajectory.weightChangeText;
+                    }
+                  } else {
+                    formattedWeightChange = weightUnit === 'lbs' ? '0 lbs' : '0 kg';
+                  }
+
                   return (
                     <span className="text-snow">
                       {isToday
-                        ? `Weight Change: ${summary?.weightTrajectory?.weightChangeText || '0 kg'}`
-                        : `${selectedWeight?.day || ''} Weight (${selectedWeight?.date || ''}): ${selectedWeight?.weight ? selectedWeight.weight + ' kg' : 'Not Logged'}`}
+                        ? `Weight Change: ${formattedWeightChange}`
+                        : `${selectedWeight?.day || ''} Weight (${selectedWeight?.date || ''}): ${selectedWeight?.weight ? formatWeight(selectedWeight.weight, weightUnit) : 'Not Logged'}`}
                     </span>
                   );
                 })()}

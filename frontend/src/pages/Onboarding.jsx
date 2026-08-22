@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { motion, AnimatePresence } from 'framer-motion';
-import { User, Activity, Flame, ChevronRight, ChevronLeft, Award, Apple, AlertCircle, Plus, Search, X } from 'lucide-react';
+import { User, Ruler, Scale, Activity, Flame, ChevronRight, ChevronLeft, Award, Apple, AlertCircle, Plus, Search, X } from 'lucide-react';
 import api from '../services/api';
 
 const CONDITION_CATEGORIES = {
@@ -35,7 +35,7 @@ const CONDITION_CATEGORIES = {
     { key: 'other', label: 'Other / Not Listed' }
   ]
 };
-import { validateWeightVal, validateDOBVal, calculateAge, validateHeightVal } from '../utils/validation';
+import { validateWeightVal, validateDOBVal, calculateAge, validateHeightVal, cmToFeetInches, feetInchesToCm, kgToLbs, lbsToKg } from '../utils/validation';
 import useBodyScrollLock from '../hooks/useBodyScrollLock';
 
 const Onboarding = () => {
@@ -48,8 +48,13 @@ const Onboarding = () => {
     name: user?.profile?.name || user?.name || '',
     dateOfBirth: user?.profile?.dateOfBirth ? new Date(user.profile.dateOfBirth).toISOString().split('T')[0] : '',
     gender: 'male',
+    heightUnit: user?.profile?.heightUnit || (user?.profile?.unitSystem === 'imperial' ? 'ft_in' : 'cm'),
+    weightUnit: user?.profile?.weightUnit || (user?.profile?.unitSystem === 'imperial' ? 'lbs' : 'kg'),
     height: '',
     weight: '',
+    heightFeet: '',
+    heightInches: '',
+    weightLbs: '',
     activityLevel: 'moderately_active',
     fitnessGoal: 'fat_loss',
     dietPreference: 'non-veg',
@@ -84,17 +89,21 @@ const Onboarding = () => {
       prediabetes: 'Prediabetes',
       hypertension: 'Hypertension',
       high_cholesterol: 'High Cholesterol',
-      ibs: 'IBS',
-      celiac_disease: 'Celiac Disease',
+      hypothyroidism: 'Hypothyroidism',
+      pcos_pcod: 'PCOS / PCOD',
+      fatty_liver: 'Fatty Liver (NAFLD)',
+      gerd_acid_reflux: 'GERD / Acid Reflux',
+      uric_acid_gout: 'High Uric Acid / Gout',
+      celiac_gluten_sensitivity: 'Celiac / Gluten Sensitivity',
+      ibs: 'IBS (Irritable Bowel Syndrome)',
       lactose_intolerance: 'Lactose Intolerance',
-      pcos: 'PCOS',
-      gout: 'Gout',
-      nut_allergy: 'Nut Allergy',
-      egg_allergy: 'Egg Allergy',
-      seafood_allergy: 'Seafood Allergy',
-      chronic_kidney_disease: 'Chronic Kidney Disease'
+      asthma: 'Asthma / Respiratory',
+      lower_back_pain: 'Lower Back Pain',
+      knee_joint_pain: 'Knee / Joint Pain',
+      chronic_kidney_disease: 'Chronic Kidney Disease',
+      none: 'None / Healthy'
     };
-    return list[key] || key;
+    return list[key] || key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
   };
 
   const handleRemoveCondition = (key) => {
@@ -151,12 +160,63 @@ const Onboarding = () => {
       ...prev,
       [name]: value
     }));
-
-    // Clear validation error when editing
+    setError('');
     if (name === 'name') setNameError('');
     if (name === 'dateOfBirth') setDobError('');
-    if (name === 'height') setHeightError('');
-    if (name === 'weight') setWeightError('');
+    if (name === 'height' || name === 'heightFeet' || name === 'heightInches') setHeightError('');
+    if (name === 'weight' || name === 'weightLbs') setWeightError('');
+  };
+
+  const handleHeightUnitChange = (newUnit) => {
+    if (newUnit === formData.heightUnit) return;
+
+    setError('');
+    setHeightError('');
+
+    if (newUnit === 'ft_in') {
+      // Convert cm -> ft_in
+      const cmVal = formData.height;
+      const { feet, inches } = cmToFeetInches(cmVal);
+      setFormData(prev => ({
+        ...prev,
+        heightUnit: 'ft_in',
+        heightFeet: feet,
+        heightInches: inches
+      }));
+    } else {
+      // Convert ft_in -> cm
+      const cmVal = feetInchesToCm(formData.heightFeet, formData.heightInches);
+      setFormData(prev => ({
+        ...prev,
+        heightUnit: 'cm',
+        height: cmVal ? String(cmVal) : ''
+      }));
+    }
+  };
+
+  const handleWeightUnitChange = (newUnit) => {
+    if (newUnit === formData.weightUnit) return;
+
+    setError('');
+    setWeightError('');
+
+    if (newUnit === 'lbs') {
+      // Convert kg -> lbs
+      const lbsVal = kgToLbs(formData.weight);
+      setFormData(prev => ({
+        ...prev,
+        weightUnit: 'lbs',
+        weightLbs: lbsVal ? String(lbsVal) : ''
+      }));
+    } else {
+      // Convert lbs -> kg
+      const kgVal = lbsToKg(formData.weightLbs);
+      setFormData(prev => ({
+        ...prev,
+        weightUnit: 'kg',
+        weight: kgVal ? String(kgVal) : ''
+      }));
+    }
   };
 
   const validateName = () => {
@@ -175,13 +235,18 @@ const Onboarding = () => {
   };
 
   const validateHeight = () => {
-    const err = validateHeightVal(formData.height);
+    const err = validateHeightVal(
+      formData.height,
+      formData.heightUnit,
+      { feet: formData.heightFeet, inches: formData.heightInches }
+    );
     setHeightError(err);
     return !err;
   };
 
   const validateWeight = () => {
-    const err = validateWeightVal(formData.weight);
+    const val = formData.weightUnit === 'lbs' ? formData.weightLbs : formData.weight;
+    const err = validateWeightVal(val, formData.weightUnit);
     setWeightError(err);
     return !err;
   };
@@ -245,15 +310,44 @@ const Onboarding = () => {
 
     setLoading(true);
     setError('');
+
+    let normalizedHeight = Number(formData.height);
+    let normalizedWeight = Number(formData.weight);
+
+    if (formData.heightUnit === 'ft_in') {
+      normalizedHeight = feetInchesToCm(formData.heightFeet, formData.heightInches);
+    }
+    if (formData.weightUnit === 'lbs') {
+      normalizedWeight = lbsToKg(formData.weightLbs);
+    }
+
+    const payload = {
+      name: formData.name.trim(),
+      dateOfBirth: formData.dateOfBirth,
+      gender: formData.gender,
+      heightUnit: formData.heightUnit,
+      weightUnit: formData.weightUnit,
+      height: normalizedHeight,
+      weight: normalizedWeight,
+      activityLevel: formData.activityLevel,
+      fitnessGoal: formData.fitnessGoal,
+      dietPreference: formData.dietPreference,
+      experienceLevel: formData.experienceLevel,
+      includeSupplements: formData.includeSupplements,
+      medicalConditions: formData.medicalConditions,
+      restDaysCount: formData.restDaysCount,
+      preferredRestDays: formData.preferredRestDays
+    };
+
     try {
-      const res = await api.put('/profile', formData);
+      const res = await api.put('/profile', payload);
       if (res.data.success) {
         await reloadUser();
         navigate('/dashboard');
       }
     } catch (err) {
       console.error(err);
-      setError(err.response?.data?.error || 'Failed to submit onboarding details. Please try again.');
+      setError(err.response?.data?.error || 'Failed to complete onboarding');
     } finally {
       setLoading(false);
     }
@@ -272,48 +366,55 @@ const Onboarding = () => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-navy px-3 sm:px-4 py-6 sm:py-12 relative overflow-hidden">
-      {/* Background radial overlays */}
-      <div className="absolute top-1/4 left-1/4 w-[500px] h-[500px] bg-gold/5 rounded-full blur-[120px] pointer-events-none" />
-      <div className="absolute bottom-1/4 right-1/4 w-[500px] h-[500px] bg-gold/5 rounded-full blur-[120px] pointer-events-none" />
+    <div className="min-h-screen bg-navy text-snow flex flex-col justify-between relative overflow-hidden">
+      {/* Dynamic Ambient Background Glows */}
+      <div className="absolute top-[-10%] left-[-10%] w-[500px] h-[500px] rounded-full bg-gold/5 blur-[120px] pointer-events-none" />
+      <div className="absolute bottom-[-10%] right-[-10%] w-[500px] h-[500px] rounded-full bg-accent/5 blur-[120px] pointer-events-none" />
 
-      <div className="w-full max-w-xl relative z-10">
-        {/* Progress Bar */}
-        <div className="mb-6 sm:mb-8">
-          <div className="flex justify-between items-center text-xs uppercase tracking-wider text-snow-dim mb-2 px-1">
-            <span>Progress</span>
-            <span className="text-gold font-bold">Step {step} of 4</span>
-          </div>
-          <div className="h-2 bg-navy-light rounded-full overflow-hidden border border-gold/10">
+      {/* Top Navigation / Progress */}
+      <header className="p-4 sm:p-6 flex items-center justify-between z-10 border-b border-gold/10">
+        <div className="flex items-center gap-2">
+          <Flame className="h-6 w-6 sm:h-7 sm:w-7 text-gold" />
+          <span className="text-lg sm:text-xl font-black tracking-wider uppercase bg-gradient-to-r from-gold to-gold-hover bg-clip-text text-transparent">
+            MaxxFit
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold text-snow-dim tracking-wider">Step {step} of 4</span>
+          <div className="w-16 sm:w-24 h-1.5 bg-navy-light/40 rounded-full overflow-hidden border border-gold/10">
             <motion.div 
-              className="h-full bg-gold shadow-lg shadow-gold/20"
-              initial={{ width: '0%' }}
+              className="h-full bg-gold rounded-full"
+              initial={{ width: '25%' }}
               animate={{ width: `${(step / 4) * 100}%` }}
               transition={{ duration: 0.3 }}
             />
           </div>
         </div>
+      </header>
 
-        <motion.div 
-          layout
-          className="glass-panel p-5 sm:p-8 md:p-10 rounded-2xl shadow-2xl relative"
-        >
-          <AnimatePresence>
-            {error && (
-              <motion.div 
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                className="bg-red-950/40 border border-red-500/20 text-red-200 p-3 rounded-lg text-sm mb-6 flex items-center gap-2"
-              >
-                <span className="h-2 w-2 rounded-full bg-red-500 animate-pulse"></span>
-                {error}
-              </motion.div>
-            )}
-          </AnimatePresence>
+      {/* Main Form Body */}
+      <main className="flex-1 flex items-center justify-center p-3 sm:p-4 z-10">
+        <div className="w-full max-w-xl">
+          <motion.div 
+            layout
+            className="glass-panel p-5 sm:p-8 md:p-10 rounded-2xl shadow-2xl relative"
+          >
+            <AnimatePresence>
+              {error && (
+                <motion.div 
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="bg-red-950/40 border border-red-500/20 text-red-200 p-3 rounded-lg text-sm mb-6 flex items-center gap-2"
+                >
+                  <span className="h-2 w-2 rounded-full bg-red-500 animate-pulse"></span>
+                  {error}
+                </motion.div>
+              )}
+            </AnimatePresence>
 
-          <AnimatePresence mode="wait">
-            {step === 1 && (
+            <AnimatePresence mode="wait" custom={direction}>
+              {step === 1 && (
               <motion.div
                 key="step1"
                 custom={direction}
@@ -322,65 +423,31 @@ const Onboarding = () => {
                 animate="visible"
                 exit="exit"
                 transition={{ duration: 0.3 }}
-                className="space-y-5 sm:space-y-6"
+                className="space-y-4 sm:space-y-6"
               >
                 <div className="flex items-center gap-3 mb-2">
                   <div className="p-2 bg-gold/10 text-gold rounded-lg"><User className="h-6 w-6" /></div>
                   <h3 className="text-xl font-bold text-snow">Tell us about yourself</h3>
                 </div>
-                
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim mb-2">Full Name</label>
-                  <input
-                    type="text"
-                    name="name"
-                    value={formData.name}
-                    onChange={handleInputChange}
-                    onBlur={validateName}
-                    className={`w-full glass-input px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg text-snow text-sm focus:outline-none ${nameError ? 'border-red-500/50 focus:border-red-500' : ''}`}
-                    placeholder="Enter your name"
-                    required
-                  />
-                  <AnimatePresence>
-                    {nameError && (
-                      <motion.p
-                        initial={{ opacity: 0, height: 0, marginTop: 0 }}
-                        animate={{ opacity: 1, height: 'auto', marginTop: 8 }}
-                        exit={{ opacity: 0, height: 0, marginTop: 0 }}
-                        transition={{ duration: 0.2 }}
-                        className="text-xs text-red-400 font-medium flex items-center gap-1 overflow-hidden"
-                      >
-                        <AlertCircle className="h-3.5 w-3.5" />
-                        {nameError}
-                      </motion.p>
-                    )}
-                  </AnimatePresence>
-                </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                <div className="space-y-4">
+                  {/* Name Input */}
                   <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim">Date of Birth</label>
-                      {calculateAge(formData.dateOfBirth) !== null && (
-                        <span className="text-[11px] font-medium text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-                          Age: {calculateAge(formData.dateOfBirth)}
-                        </span>
-                      )}
-                    </div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim mb-2">Full Name</label>
                     <input
-                      type="date"
-                      name="dateOfBirth"
-                      value={formData.dateOfBirth}
+                      type="text"
+                      name="name"
+                      value={formData.name}
                       onChange={handleInputChange}
-                      onClick={(e) => e.target.showPicker?.()}
-                      onBlur={validateDOB}
-                      max={new Date().toISOString().split('T')[0]}
-                      className={`w-full glass-input px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg text-snow text-sm focus:outline-none cursor-pointer ${dobError ? 'border-red-500/50 focus:border-red-500' : ''}`}
-                      placeholder="DD/MM/YYYY"
+                      onBlur={validateName}
+                      className={`w-full glass-input px-4 py-2.5 sm:py-3 rounded-lg text-snow text-sm focus:outline-none ${
+                        nameError ? 'border-red-500/50 focus:border-red-500' : ''
+                      }`}
+                      placeholder="e.g. John Doe"
                       required
                     />
                     <AnimatePresence>
-                      {dobError && (
+                      {nameError && (
                         <motion.p
                           initial={{ opacity: 0, height: 0, marginTop: 0 }}
                           animate={{ opacity: 1, height: 'auto', marginTop: 8 }}
@@ -389,23 +456,58 @@ const Onboarding = () => {
                           className="text-xs text-red-400 font-medium flex items-center gap-1 overflow-hidden"
                         >
                           <AlertCircle className="h-3.5 w-3.5" />
-                          {dobError}
+                          {nameError}
                         </motion.p>
                       )}
                     </AnimatePresence>
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim mb-2">Gender</label>
-                    <select
-                      name="gender"
-                      value={formData.gender}
-                      onChange={handleInputChange}
-                      className="w-full glass-input px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg text-snow text-sm focus:outline-none"
-                    >
-                      <option value="male" className="bg-navy">Male</option>
-                      <option value="female" className="bg-navy">Female</option>
-                      <option value="other" className="bg-navy">Other</option>
-                    </select>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {/* Date of Birth Input */}
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim mb-2">Date of Birth</label>
+                      <input
+                        type="date"
+                        name="dateOfBirth"
+                        value={formData.dateOfBirth}
+                        onChange={handleInputChange}
+                        onBlur={validateDOB}
+                        max={new Date().toISOString().split('T')[0]}
+                        className={`w-full glass-input px-4 py-2.5 sm:py-3 rounded-lg text-snow text-sm focus:outline-none ${
+                          dobError ? 'border-red-500/50 focus:border-red-500' : ''
+                        }`}
+                        required
+                      />
+                      <AnimatePresence>
+                        {dobError && (
+                          <motion.p
+                            initial={{ opacity: 0, height: 0, marginTop: 0 }}
+                            animate={{ opacity: 1, height: 'auto', marginTop: 8 }}
+                            exit={{ opacity: 0, height: 0, marginTop: 0 }}
+                            transition={{ duration: 0.2 }}
+                            className="text-xs text-red-400 font-medium flex items-center gap-1 overflow-hidden"
+                          >
+                            <AlertCircle className="h-3.5 w-3.5" />
+                            {dobError}
+                          </motion.p>
+                        )}
+                      </AnimatePresence>
+                    </div>
+
+                    {/* Gender Select */}
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim mb-2">Biological Gender</label>
+                      <select
+                        name="gender"
+                        value={formData.gender}
+                        onChange={handleInputChange}
+                        className="w-full glass-input px-4 py-2.5 sm:py-3 rounded-lg text-snow text-sm focus:outline-none"
+                      >
+                        <option value="male" className="bg-navy">Male</option>
+                        <option value="female" className="bg-navy">Female</option>
+                        <option value="other" className="bg-navy">Other</option>
+                      </select>
+                    </div>
                   </div>
                 </div>
               </motion.div>
@@ -427,26 +529,110 @@ const Onboarding = () => {
                   <h3 className="text-xl font-bold text-snow">Your body metrics</h3>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 sm:gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim mb-2">Height (cm)</label>
-                    <input
-                      type="number"
-                      name="height"
-                      value={formData.height}
-                      onChange={handleInputChange}
-                      onBlur={validateHeight}
-                      min="100"
-                      max="250"
-                      className={`w-full glass-input px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg text-snow text-sm focus:outline-none ${heightError ? 'border-red-500/50 focus:border-red-500' : ''}`}
-                      placeholder="e.g. 175"
-                      required
-                    />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+                  {/* Height Input */}
+                  <div className="glass-panel p-4 rounded-2xl border border-gold/15 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-bold uppercase tracking-wider text-snow-dim flex items-center gap-1.5">
+                        <Ruler className="h-3.5 w-3.5 text-gold" />
+                        <span>Height</span>
+                      </label>
+
+                      {/* Height Unit Toggle */}
+                      <div className="flex bg-navy-card/90 p-0.5 rounded-lg border border-gold/20 shadow-inner">
+                        <button
+                          type="button"
+                          onClick={() => handleHeightUnitChange('cm')}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+                            formData.heightUnit === 'cm'
+                              ? 'bg-gold text-navy shadow-md font-extrabold'
+                              : 'text-snow-dim hover:text-snow'
+                          }`}
+                        >
+                          cm
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleHeightUnitChange('ft_in')}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+                            formData.heightUnit === 'ft_in'
+                              ? 'bg-gold text-navy shadow-md font-extrabold'
+                              : 'text-snow-dim hover:text-snow'
+                          }`}
+                        >
+                          ft + in
+                        </button>
+                      </div>
+                    </div>
+
+                    {formData.heightUnit === 'ft_in' ? (
+                      <div className="grid grid-cols-2 gap-2 pt-1">
+                        <div className="relative">
+                          <input
+                            type="number"
+                            name="heightFeet"
+                            value={formData.heightFeet}
+                            onChange={handleInputChange}
+                            onBlur={validateHeight}
+                            min="3"
+                            max="8"
+                            className={`w-full glass-input pl-3 pr-8 py-2.5 sm:py-3 rounded-xl text-snow text-sm focus:outline-none ${
+                              heightError ? 'border-red-500/50 focus:border-red-500' : ''
+                            }`}
+                            placeholder="5"
+                            required
+                          />
+                          <span className="absolute inset-y-0 right-0 flex items-center pr-2.5 text-xs text-snow-dim font-bold pointer-events-none">
+                            ft
+                          </span>
+                        </div>
+                        <div className="relative">
+                          <input
+                            type="number"
+                            name="heightInches"
+                            value={formData.heightInches}
+                            onChange={handleInputChange}
+                            onBlur={validateHeight}
+                            min="0"
+                            max="11.9"
+                            step="0.1"
+                            className={`w-full glass-input pl-3 pr-8 py-2.5 sm:py-3 rounded-xl text-snow text-sm focus:outline-none ${
+                              heightError ? 'border-red-500/50 focus:border-red-500' : ''
+                            }`}
+                            placeholder="7"
+                          />
+                          <span className="absolute inset-y-0 right-0 flex items-center pr-2.5 text-xs text-snow-dim font-bold pointer-events-none">
+                            in
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="relative pt-1">
+                        <input
+                          type="number"
+                          name="height"
+                          value={formData.height}
+                          onChange={handleInputChange}
+                          onBlur={validateHeight}
+                          min="100"
+                          max="250"
+                          className={`w-full glass-input pl-3 pr-10 py-2.5 sm:py-3 rounded-xl text-snow text-sm focus:outline-none ${
+                            heightError ? 'border-red-500/50 focus:border-red-500' : ''
+                          }`}
+                          placeholder="e.g. 175"
+                          required
+                        />
+                        <span className="absolute inset-y-0 right-0 flex items-center pr-3 text-xs text-snow-dim font-bold pointer-events-none">
+                          cm
+                        </span>
+                      </div>
+                    )}
+
                     <AnimatePresence>
                       {heightError && (
                         <motion.p
                           initial={{ opacity: 0, height: 0, marginTop: 0 }}
-                          animate={{ opacity: 1, height: 'auto', marginTop: 8 }}
+                          animate={{ opacity: 1, height: 'auto', marginTop: 6 }}
                           exit={{ opacity: 0, height: 0, marginTop: 0 }}
                           transition={{ duration: 0.2 }}
                           className="text-xs text-red-400 font-medium flex items-center gap-1 overflow-hidden"
@@ -457,25 +643,68 @@ const Onboarding = () => {
                       )}
                     </AnimatePresence>
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold uppercase tracking-wider text-snow-dim mb-2">Weight (kg)</label>
-                    <input
-                      type="number"
-                      name="weight"
-                      value={formData.weight}
-                      onChange={handleInputChange}
-                      onBlur={validateWeight}
-                      min="20"
-                      max="300"
-                      className={`w-full glass-input px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg text-snow text-sm focus:outline-none ${weightError ? 'border-red-500/50 focus:border-red-500' : ''}`}
-                      placeholder="e.g. 70"
-                      required
-                    />
+
+                  {/* Weight Input */}
+                  <div className="glass-panel p-4 rounded-2xl border border-gold/15 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-bold uppercase tracking-wider text-snow-dim flex items-center gap-1.5">
+                        <Scale className="h-3.5 w-3.5 text-gold" />
+                        <span>Weight</span>
+                      </label>
+
+                      {/* Weight Unit Toggle */}
+                      <div className="flex bg-navy-card/90 p-0.5 rounded-lg border border-gold/20 shadow-inner">
+                        <button
+                          type="button"
+                          onClick={() => handleWeightUnitChange('kg')}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+                            formData.weightUnit === 'kg'
+                              ? 'bg-gold text-navy shadow-md font-extrabold'
+                              : 'text-snow-dim hover:text-snow'
+                          }`}
+                        >
+                          kg
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleWeightUnitChange('lbs')}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+                            formData.weightUnit === 'lbs'
+                              ? 'bg-gold text-navy shadow-md font-extrabold'
+                              : 'text-snow-dim hover:text-snow'
+                          }`}
+                        >
+                          lbs
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="relative pt-1">
+                      <input
+                        type="number"
+                        name={formData.weightUnit === 'lbs' ? 'weightLbs' : 'weight'}
+                        value={formData.weightUnit === 'lbs' ? formData.weightLbs : formData.weight}
+                        onChange={handleInputChange}
+                        onBlur={validateWeight}
+                        min={formData.weightUnit === 'lbs' ? '44' : '20'}
+                        max={formData.weightUnit === 'lbs' ? '660' : '300'}
+                        step="0.1"
+                        className={`w-full glass-input pl-3 pr-10 py-2.5 sm:py-3 rounded-xl text-snow text-sm focus:outline-none ${
+                          weightError ? 'border-red-500/50 focus:border-red-500' : ''
+                        }`}
+                        placeholder={formData.weightUnit === 'lbs' ? 'e.g. 154' : 'e.g. 70'}
+                        required
+                      />
+                      <span className="absolute inset-y-0 right-0 flex items-center pr-3 text-xs text-snow-dim font-bold pointer-events-none">
+                        {formData.weightUnit === 'lbs' ? 'lbs' : 'kg'}
+                      </span>
+                    </div>
+
                     <AnimatePresence>
                       {weightError && (
                         <motion.p
                           initial={{ opacity: 0, height: 0, marginTop: 0 }}
-                          animate={{ opacity: 1, height: 'auto', marginTop: 8 }}
+                          animate={{ opacity: 1, height: 'auto', marginTop: 6 }}
                           exit={{ opacity: 0, height: 0, marginTop: 0 }}
                           transition={{ duration: 0.2 }}
                           className="text-xs text-red-400 font-medium flex items-center gap-1 overflow-hidden"
@@ -752,6 +981,7 @@ const Onboarding = () => {
           </div>
         </motion.div>
       </div>
+    </main>
 
       {/* Searchable Modal for Medical Conditions */}
       <AnimatePresence>

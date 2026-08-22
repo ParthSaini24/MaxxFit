@@ -1,7 +1,6 @@
 const Challenge = require('../models/Challenge');
 const UserChallenge = require('../models/UserChallenge');
 const DailyLog = require('../models/DailyLog');
-const SleepLog = require('../models/SleepLog');
 const WaterLog = require('../models/WaterLog');
 const WorkoutLog = require('../models/WorkoutLog');
 
@@ -34,14 +33,6 @@ const seedTemplates = async () => {
         isTemplate: true
       },
       {
-        name: "14-Day Sleep Reset",
-        description: "Get at least 8 hours of sleep every night for 14 days to maximize recovery and performance.",
-        type: "sleep",
-        targetValue: 8,
-        duration: 14,
-        isTemplate: true
-      },
-      {
         name: "21-Day Workout Consistency",
         description: "Log at least one workout on scheduled training days for 21 days straight.",
         type: "workout",
@@ -55,14 +46,6 @@ const seedTemplates = async () => {
         type: "water",
         targetValue: 2500,
         duration: 14,
-        isTemplate: true
-      },
-      {
-        name: "30-Day Sleep Mastery",
-        description: "Get at least 7 hours of sleep every night for 30 days for sustained mental acuity.",
-        type: "sleep",
-        targetValue: 7,
-        duration: 30,
         isTemplate: true
       },
       {
@@ -107,9 +90,8 @@ const recalculateProgress = async (userChallenge, userId) => {
   checkEndDate.setDate(startDate.getDate() + totalDays);
   
   // Fetch logs
-  const [dailyLogs, sleepLogs, waterLogs, workoutLogs] = await Promise.all([
+  const [dailyLogs, waterLogs, workoutLogs] = await Promise.all([
     DailyLog.find({ user: userId, date: { $gte: startDateStr, $lt: getLocalDateString(checkEndDate) } }),
-    SleepLog.find({ user: userId, date: { $gte: startDateStr, $lt: getLocalDateString(checkEndDate) } }),
     WaterLog.find({ user: userId, date: { $gte: startDateStr, $lt: getLocalDateString(checkEndDate) } }),
     WorkoutLog.find({ user: userId, date: { $gte: startDate, $lt: checkEndDate } })
   ]);
@@ -117,11 +99,6 @@ const recalculateProgress = async (userChallenge, userId) => {
   // Maps for efficient lookup
   const dailyMap = {};
   dailyLogs.forEach(l => dailyMap[l.date] = l);
-
-  const sleepMap = {};
-  sleepLogs.forEach(s => {
-    sleepMap[s.date] = (sleepMap[s.date] || 0) + s.hoursSlept;
-  });
 
   const waterMap = {};
   waterLogs.forEach(w => {
@@ -150,8 +127,6 @@ const recalculateProgress = async (userChallenge, userId) => {
 
     if (challenge.type === 'water') {
       isAdherent = (waterMap[dateStr] || 0) >= challenge.targetValue;
-    } else if (challenge.type === 'sleep') {
-      isAdherent = (sleepMap[dateStr] || 0) >= challenge.targetValue;
     } else if (challenge.type === 'workout') {
       isAdherent = (workoutMap[dateStr] || 0) >= 1;
     } else if (challenge.type === 'calories') {
@@ -281,7 +256,6 @@ const startCustomChallenge = async (req, res, next) => {
     let val = targetValue;
     if (!val) {
       if (type === 'water') val = 3000;
-      else if (type === 'sleep') val = 8;
       else val = 1; // workout & calories
     }
 

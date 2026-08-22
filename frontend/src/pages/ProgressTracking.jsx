@@ -22,7 +22,7 @@ import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianG
 import api from '../services/api';
 import ConfirmModal from '../components/ConfirmModal';
 import BrandedLoader from '../components/BrandedLoader';
-import { validateWeightVal } from '../utils/validation';
+import { validateWeightVal, kgToLbs, lbsToKg, formatWeight } from '../utils/validation';
 
 export default function ProgressTracking() {
   const { user, reloadUser } = useAuth();
@@ -48,6 +48,7 @@ export default function ProgressTracking() {
   });
 
   const profile = user?.profile || {};
+  const weightUnit = profile.weightUnit || (profile.unitSystem === 'imperial' ? 'lbs' : 'kg');
   const fitnessGoal = profile.fitnessGoal || 'general_health';
 
   // Fetch all logs
@@ -83,7 +84,7 @@ export default function ProgressTracking() {
   };
 
   const handleWeightBlur = () => {
-    setWeightError(validateWeightVal(formData.weight));
+    setWeightError(validateWeightVal(formData.weight, weightUnit));
   };
 
   // Reset Form
@@ -106,9 +107,13 @@ export default function ProgressTracking() {
   const handleEditClick = (log) => {
     setEditingId(log._id);
     const dateStr = log.date ? new Date(log.date).toISOString().split('T')[0] : '';
+    let displayWeight = log.weight || '';
+    if (weightUnit === 'lbs' && log.weight) {
+      displayWeight = String(kgToLbs(log.weight));
+    }
     setFormData({
       date: dateStr,
-      weight: log.weight || '',
+      weight: displayWeight,
       chest: log.measurements?.chest || '',
       biceps: log.measurements?.biceps || '',
       waist: log.measurements?.waist || '',
@@ -130,10 +135,15 @@ export default function ProgressTracking() {
     setSuccessMsg('');
     setWeightError('');
 
-    const error = validateWeightVal(formData.weight);
+    const error = validateWeightVal(formData.weight, weightUnit);
     if (error) {
       setWeightError(error);
       return;
+    }
+
+    let normalizedWeight = Number(formData.weight);
+    if (weightUnit === 'lbs') {
+      normalizedWeight = lbsToKg(formData.weight);
     }
 
     // Find the log being edited to preserve historical fields (hips, arms) if they exist
@@ -143,7 +153,7 @@ export default function ProgressTracking() {
 
     const payload = {
       date: formData.date,
-      weight: Number(formData.weight),
+      weight: normalizedWeight,
       measurements: {
         chest: formData.chest ? Number(formData.chest) : undefined,
         biceps: formData.biceps ? Number(formData.biceps) : undefined,
@@ -210,18 +220,34 @@ export default function ProgressTracking() {
   };
 
   // Calculations for stats
-  const getLatestWeight = () => {
+  const getLatestWeightDetails = () => {
     if (logs.length > 0) {
-      return logs[logs.length - 1].weight;
+      const rawW = logs[logs.length - 1].weight;
+      if (weightUnit === 'lbs') {
+        return { val: kgToLbs(rawW), unit: 'lbs' };
+      }
+      return { val: rawW, unit: 'kg' };
     }
-    return profile.weight || '--';
+    if (profile.weight) {
+      if (weightUnit === 'lbs') {
+        return { val: kgToLbs(profile.weight), unit: 'lbs' };
+      }
+      return { val: profile.weight, unit: 'kg' };
+    }
+    return { val: '--', unit: weightUnit };
   };
 
   const getWeightChangeDetails = () => {
     if (logs.length < 2) return null;
     const latest = logs[logs.length - 1];
     const prev = logs[logs.length - 2];
-    const diff = latest.weight - prev.weight;
+    
+    let diff = 0;
+    if (weightUnit === 'lbs') {
+      diff = Number((kgToLbs(latest.weight) - kgToLbs(prev.weight)).toFixed(1));
+    } else {
+      diff = Number((latest.weight - prev.weight).toFixed(1));
+    }
 
     // Determine target success based on user onboarding goals
     let isGood = false;
@@ -234,18 +260,20 @@ export default function ProgressTracking() {
     }
 
     return {
-      diff: diff.toFixed(1),
+      diff: diff > 0 ? `+${diff}` : `${diff}`,
+      unit: weightUnit,
       isGood,
       direction: diff > 0 ? 'up' : diff < 0 ? 'down' : 'flat'
     };
   };
 
   const changeInfo = getWeightChangeDetails();
+  const latestWeight = getLatestWeightDetails();
 
   // Prepare chart data format
   const chartData = logs.map(log => ({
     date: new Date(log.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-    weight: log.weight,
+    weight: weightUnit === 'lbs' ? kgToLbs(log.weight) : log.weight,
     rawDate: log.date
   })).sort((a, b) => new Date(a.rawDate) - new Date(b.rawDate));
 
@@ -347,14 +375,16 @@ export default function ProgressTracking() {
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-snow-dim mb-2">Weight (kg)</label>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-snow-dim mb-2">
+                    Weight ({weightUnit})
+                  </label>
                   <input
                     type="number"
                     step="0.1"
                     name="weight"
-                    min="20"
-                    max="300"
-                    placeholder="e.g. 72.5"
+                    min={weightUnit === 'lbs' ? "44" : "20"}
+                    max={weightUnit === 'lbs' ? "660" : "300"}
+                    placeholder={weightUnit === 'lbs' ? "e.g. 154.5" : "e.g. 72.5"}
                     value={formData.weight}
                     onChange={handleInputChange}
                     onBlur={handleWeightBlur}
@@ -451,17 +481,18 @@ export default function ProgressTracking() {
                 </AnimatePresence>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-gold/5">
+              {/* Submit Buttons */}
+              <div className="flex justify-end gap-3 pt-2">
                 <button
                   type="button"
                   onClick={resetForm}
-                  className="px-4 py-2 bg-navy-light/45 text-snow-dim rounded-xl hover:bg-navy-light/65 text-xs font-semibold"
+                  className="px-4 py-2.5 rounded-xl border border-gold/20 text-snow-dim text-xs font-bold hover:bg-navy-light/40 transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-gold hover:bg-gold-hover text-navy font-bold rounded-xl text-xs flex items-center gap-1.5"
+                  className="flex items-center gap-2 bg-gold hover:bg-gold-hover text-navy text-xs font-bold px-6 py-2.5 rounded-xl transition-colors shadow-md shadow-gold/5"
                 >
                   <Save className="h-4 w-4" />
                   <span>{editingId ? 'Update Entry' : 'Save Entry'}</span>
@@ -482,8 +513,8 @@ export default function ProgressTracking() {
           <div>
             <span className="text-[10px] font-bold text-snow-dim uppercase tracking-wider block">Current Body Weight</span>
             <div className="flex items-baseline gap-1 mt-1">
-              <span className="text-3xl font-black text-snow">{getLatestWeight()}</span>
-              <span className="text-sm font-bold text-snow-dim">kg</span>
+              <span className="text-3xl font-black text-snow">{latestWeight.val}</span>
+              <span className="text-sm font-bold text-snow-dim">{latestWeight.unit}</span>
             </div>
             <span className="text-[10px] text-snow-dim/75 block mt-1">
               Goal: {fitnessGoal.replace('_', ' ')}
@@ -518,9 +549,9 @@ export default function ProgressTracking() {
                       ? 'text-emerald-400'
                       : 'text-rose-400'
                     }`}>
-                    {changeInfo.diff > 0 ? `+${changeInfo.diff}` : changeInfo.diff}
+                    {changeInfo.diff}
                   </span>
-                  <span className="text-sm font-bold text-snow-dim">kg</span>
+                  <span className="text-sm font-bold text-snow-dim">{changeInfo.unit}</span>
                 </div>
                 <span className="text-[10px] text-snow-dim/75 block mt-1">
                   {changeInfo.isGood ? '🎉 Moving in target direction!' : '💪 Keep pushing towards target.'}
@@ -562,7 +593,7 @@ export default function ProgressTracking() {
           {/* Recharts chart wrapper */}
           <div className="glass-panel p-6 rounded-2xl border border-gold/15">
             <span className="text-xs font-bold uppercase tracking-wider text-snow-dim block border-b border-gold/5 pb-2 mb-4">
-              Weight Trajectory (kg)
+              Weight Trajectory ({weightUnit})
             </span>
             <div className="h-[280px] w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -593,6 +624,7 @@ export default function ProgressTracking() {
                       fontSize: '11px'
                     }}
                     labelStyle={{ color: 'rgb(var(--color-snow-dim))', fontWeight: 'bold' }}
+                    formatter={(value) => [`${value} ${weightUnit}`, 'Weight']}
                   />
                   <Area
                     type="monotone"
@@ -691,7 +723,7 @@ export default function ProgressTracking() {
                             <span>{localDate}</span>
                           </td>
                           <td className="py-4 pr-2 text-snow font-bold">
-                            {log.weight} kg
+                            {formatWeight(log.weight, weightUnit)}
                           </td>
                           <td className="py-4 pr-2 text-snow-dim hidden sm:table-cell">
                             {hasMs ? (

@@ -220,11 +220,19 @@ const calculateMetrics = (profile) => {
 };
 
 const formatProfileResponse = (profile) => {
-  if (!profile) return {};
+  if (!profile) return { heightUnit: 'cm', weightUnit: 'kg' };
   const profileObj = profile.toObject ? profile.toObject() : { ...profile };
   const derivedAge = calculateAge(profileObj.dateOfBirth) ?? profileObj.age ?? null;
+
+  // Fallback migration for legacy users with unitSystem
+  const legacyUnit = profileObj.unitSystem;
+  const heightUnit = profileObj.heightUnit || (legacyUnit === 'imperial' ? 'ft_in' : 'cm');
+  const weightUnit = profileObj.weightUnit || (legacyUnit === 'imperial' ? 'lbs' : 'kg');
+
   return {
     ...profileObj,
+    heightUnit,
+    weightUnit,
     age: derivedAge
   };
 };
@@ -267,7 +275,7 @@ const getUserProfile = async (req, res, next) => {
 // @access  Private
 const updateUserProfile = async (req, res, next) => {
   try {
-    const { name, dateOfBirth, age, gender, height, weight, activityLevel, fitnessGoal, dietPreference, experienceLevel, includeSupplements, medicalConditions, restDaysCount, preferredRestDays, sidebarPinned, sidebarWidth } = req.body;
+    const { name, dateOfBirth, age, gender, height, weight, activityLevel, fitnessGoal, dietPreference, experienceLevel, includeSupplements, medicalConditions, restDaysCount, preferredRestDays, sidebarPinned, sidebarWidth, heightUnit, weightUnit, unitSystem } = req.body;
 
     const user = await User.findById(req.user.id);
     if (!user) {
@@ -311,6 +319,14 @@ const updateUserProfile = async (req, res, next) => {
       }
     }
 
+    if (heightUnit !== undefined && !['cm', 'ft_in'].includes(heightUnit)) {
+      return res.status(400).json({ success: false, error: 'Invalid height unit. Must be cm or ft_in' });
+    }
+
+    if (weightUnit !== undefined && !['kg', 'lbs'].includes(weightUnit)) {
+      return res.status(400).json({ success: false, error: 'Invalid weight unit. Must be kg or lbs' });
+    }
+
     if (restDaysCount !== undefined) {
       const numRestDays = Number(restDaysCount);
       if (isNaN(numRestDays) || numRestDays < 1 || numRestDays > 4) {
@@ -351,6 +367,19 @@ const updateUserProfile = async (req, res, next) => {
     user.profile.gender = gender || user.profile.gender;
     user.profile.height = Number(height) || user.profile.height;
     user.profile.weight = Number(weight) || user.profile.weight;
+    
+    if (heightUnit !== undefined && ['cm', 'ft_in'].includes(heightUnit)) {
+      user.profile.heightUnit = heightUnit;
+    } else if (unitSystem !== undefined && !user.profile.heightUnit) {
+      user.profile.heightUnit = unitSystem === 'imperial' ? 'ft_in' : 'cm';
+    }
+
+    if (weightUnit !== undefined && ['kg', 'lbs'].includes(weightUnit)) {
+      user.profile.weightUnit = weightUnit;
+    } else if (unitSystem !== undefined && !user.profile.weightUnit) {
+      user.profile.weightUnit = unitSystem === 'imperial' ? 'lbs' : 'kg';
+    }
+
     user.profile.activityLevel = activityLevel || user.profile.activityLevel;
     user.profile.fitnessGoal = fitnessGoal || user.profile.fitnessGoal;
     user.profile.dietPreference = dietPreference || user.profile.dietPreference;

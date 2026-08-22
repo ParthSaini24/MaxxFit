@@ -8,7 +8,6 @@ const { XP_RULES, MAX_DAILY_EARNED_XP } = require('../config/leagueConfig');
  * @param {boolean} activity.workoutCompleted
  * @param {boolean} activity.caloriesGoalCompleted
  * @param {boolean} activity.waterGoalCompleted
- * @param {boolean} activity.sleepGoalCompleted
  * @param {number} activity.currentStreak
  * @returns {object} Breakdown object with totalXP, rewards, deductions, streakBonus
  */
@@ -17,7 +16,6 @@ const calculateDailyXP = (activity = {}) => {
     workoutCompleted = false,
     caloriesGoalCompleted = false,
     waterGoalCompleted = false,
-    sleepGoalCompleted = false,
     currentStreak = 0
   } = activity;
 
@@ -25,13 +23,12 @@ const calculateDailyXP = (activity = {}) => {
   const rewards = {
     workout: workoutCompleted ? XP_RULES.REWARDS.WORKOUT : 0,
     calories: caloriesGoalCompleted ? XP_RULES.REWARDS.CALORIES : 0,
-    water: waterGoalCompleted ? XP_RULES.REWARDS.WATER : 0,
-    sleep: sleepGoalCompleted ? XP_RULES.REWARDS.SLEEP : 0
+    water: waterGoalCompleted ? XP_RULES.REWARDS.WATER : 0
   };
 
   const streakBonus = (currentStreak >= 30) ? XP_RULES.REWARDS.STREAK_30 : 0;
 
-  const rawPositiveRewards = rewards.workout + rewards.calories + rewards.water + rewards.sleep + streakBonus;
+  const rawPositiveRewards = rewards.workout + rewards.calories + rewards.water + streakBonus;
   
   // Apply daily XP cap
   const earnedRewards = Math.min(MAX_DAILY_EARNED_XP, rawPositiveRewards);

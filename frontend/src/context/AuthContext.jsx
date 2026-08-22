@@ -21,7 +21,13 @@ export const AuthProvider = ({ children }) => {
     try {
       const res = await api.get('/profile');
       if (res.data && res.data.success) {
-        setUser(res.data.user);
+        const u = res.data.user;
+        if (u && u.profile) {
+          const legacyUnit = u.profile.unitSystem;
+          u.profile.heightUnit = u.profile.heightUnit || (legacyUnit === 'imperial' ? 'ft_in' : 'cm');
+          u.profile.weightUnit = u.profile.weightUnit || (legacyUnit === 'imperial' ? 'lbs' : 'kg');
+        }
+        setUser(u);
       } else {
         logout();
       }

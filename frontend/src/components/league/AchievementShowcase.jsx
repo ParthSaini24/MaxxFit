@@ -29,7 +29,7 @@ const ACHIEVEMENTS_DATA = [
 
   // Hidden / Special Achievements
   { id: 'ach_night_owl', category: 'Hidden', title: 'Midnight Warrior', desc: 'Log a workout late at night', icon: EyeOff, hidden: true, workoutReq: 5, rarity: 'Epic' },
-  { id: 'ach_perfect_day', category: 'Hidden', title: 'Perfectionist', desc: 'Hit 100% on workouts, water, and sleep in a single day', icon: Sparkles, hidden: true, minXP: 1000, rarity: 'Legendary' }
+  { id: 'ach_perfect_day', category: 'Hidden', title: 'Perfectionist', desc: 'Hit 100% on workouts and water in a single day', icon: Sparkles, hidden: true, minXP: 1000, rarity: 'Legendary' }
 ];
 
 export const AchievementShowcase = ({

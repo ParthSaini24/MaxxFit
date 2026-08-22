@@ -24,10 +24,7 @@ const lifetimeStatsSchema = new mongoose.Schema({
     type: Number,
     default: 0
   },
-  totalSleepGoalsCompleted: {
-    type: Number,
-    default: 0
-  },
+
   totalLeaguePromotions: {
     type: Number,
     default: 0

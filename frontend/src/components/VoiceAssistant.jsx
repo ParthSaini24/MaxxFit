@@ -125,7 +125,7 @@ const VoiceAssistant = () => {
 
   const parseCommand = async (transcript, recInstance) => {
     // 1. Navigation Commands Map
-    const navMatch = transcript.match(/^(?:open|go to|take me to|show me|navigate to)\s+(dashboard|calorie counter|meal plan|workout plan|water intake|sleep tracker|progress tracker|ai coach|analytics|challenges|profile|fitness twin|twin)$/i);
+    const navMatch = transcript.match(/^(?:open|go to|take me to|show me|navigate to)\s+(dashboard|calorie counter|meal plan|workout plan|water intake|progress tracker|ai coach|analytics|challenges|profile|fitness twin|twin)$/i);
     
     if (navMatch) {
       const target = navMatch[1].toLowerCase();
@@ -152,10 +152,6 @@ const VoiceAssistant = () => {
         case 'water intake':
           path = '/water';
           label = 'Water Intake';
-          break;
-        case 'sleep tracker':
-          path = '/sleep';
-          label = 'Sleep Tracker';
           break;
         case 'progress tracker':
           path = '/progress';
@@ -217,25 +213,7 @@ const VoiceAssistant = () => {
         showToast('error', 'Failed to log water', 'API error encountered.');
       }
       return;
-    }
 
-    // 3. Logging Command - Sleep (accepts log, add, I slept, and optional "of" sleep)
-    const sleepMatch = transcript.match(/^(?:(?:log|add)\s+(\d+(?:\.\d+)?)\s*hours?(?:\s+of)?\s+sleep|i slept\s+(\d+(?:\.\d+)?)\s*hours?)$/i);
-    if (sleepMatch) {
-      const hours = parseFloat(sleepMatch[1] || sleepMatch[2]);
-
-      try {
-        const res = await api.post('/sleep', { hoursSlept: hours });
-        if (res.data.success) {
-          showToast('success', `Logged ${hours} hours sleep`, `Updated daily sleep log. Recognized: "${transcript}"`);
-          window.dispatchEvent(new CustomEvent('sleep-logged'));
-        }
-      } catch (err) {
-        console.error(err);
-        showToast('error', 'Failed to log sleep', 'API error encountered.');
-      }
-      return;
-    }
 
     // 4. Logging Command - Workout Completion (accepts workout done, finished, completed)
     const workoutMatch = transcript.match(/^(?:mark\s+workout\s+complete|mark\s+today's\s+workout\s+done|workout\s+done|i\s+finished\s+my\s+workout|completed\s+today's\s+workout)$/i);

@@ -52,7 +52,6 @@ export default function AICoach() {
 
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
-  const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [analyzingImage, setAnalyzingImage] = useState(false);
   const [showPhotoMenu, setShowPhotoMenu] = useState(false);
   const [selectedImage, setSelectedImage] = useState(null); // { file, previewUrl, name, size, source: 'camera' | 'gallery' }
@@ -78,7 +77,7 @@ export default function AICoach() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deletingConvId, setDeletingConvId] = useState(null);
 
-  useBodyScrollLock(sidebarOpen || showClearConfirm || showDeleteConfirm || isCameraOpen);
+  useBodyScrollLock(sidebarOpen || showDeleteConfirm || isCameraOpen);
 
   // Close photo options menu on click outside or Escape key
   useEffect(() => {
@@ -828,7 +827,17 @@ export default function AICoach() {
   };
 
   const executeDeleteConversation = async () => {
-    if (!deletingConvId) return;
+    stopSpeech();
+    if (!deletingConvId) {
+      // Unsaved / local new chat session
+      setChatHistory([]);
+      setActiveConvId('');
+      setShowDeleteConfirm(false);
+      setDeletingConvId(null);
+      setSuccessMsg('Conversation deleted.');
+      setTimeout(() => setSuccessMsg(''), 3000);
+      return;
+    }
 
     try {
       const res = await api.delete(`/conversations/${deletingConvId}`);
@@ -1342,27 +1351,6 @@ export default function AICoach() {
     }
   };
 
-  // Clear Chat History
-  const handleClearHistory = () => {
-    setShowClearConfirm(true);
-  };
-
-  const executeClearHistory = async () => {
-    setErrorMsg('');
-    try {
-      const res = await api.delete('/ai-coach/chat');
-      if (res.data.success) {
-        setChatHistory([]);
-        setActiveConvId('');
-        // Re-fetch conversations to update sidebar
-        fetchConversations();
-      }
-    } catch (err) {
-      console.error(err);
-      setErrorMsg('Failed to clear chat history.');
-    }
-  };
-
   const formatUpdatedTime = (updatedAt) => {
     try {
       const date = new Date(updatedAt);
@@ -1611,7 +1599,7 @@ export default function AICoach() {
             ))}
             {insights.length === 0 && (
               <div className="col-span-full py-4 text-center text-xs text-snow-dim italic">
-                No insights logged today yet. Update your calories, sleep, or workout logs to generate advice!
+                No insights logged today yet. Update your calories, water, or workout logs to generate advice!
               </div>
             )}
           </div>
@@ -1720,9 +1708,11 @@ export default function AICoach() {
 
               {chatHistory.length > 0 && (
                 <button
-                  onClick={handleClearHistory}
-                  className="p-2 text-snow-dim hover:text-red-400 rounded-lg hover:bg-red-500/10 transition-colors"
-                  title="Clear Conversation"
+                  type="button"
+                  onClick={() => handleDeleteClick(activeConvId || null)}
+                  className="p-2 text-snow-dim hover:text-red-400 rounded-lg hover:bg-red-500/10 transition-colors cursor-pointer"
+                  title="Delete Conversation"
+                  aria-label="Delete current conversation"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -1868,7 +1858,7 @@ export default function AICoach() {
                     <div className="flex flex-wrap gap-2 justify-center max-w-md">
                       {[
                         "What adjustments should I make to my meals today?",
-                        "Am I hitting my daily sleep and water target?",
+                        "Am I hitting my daily calorie and water target?",
                         "How can I improve my workout streak recovery?"
                       ].map((sample, sIdx) => (
                         <button
@@ -2340,28 +2330,64 @@ export default function AICoach() {
                 transition={{ duration: 0.2 }}
                 className="px-3 sm:px-4 pt-3 pb-1 bg-navy-light/40 border-t border-gold/10 overflow-hidden"
               >
-                <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-navy-card/85 border border-gold/20 shadow-inner">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="relative shrink-0">
-                      <img
-                        src={selectedImage.previewUrl}
-                        alt="Selected meal photo preview"
-                        className="h-12 w-12 sm:h-14 sm:w-14 object-cover rounded-lg border border-gold/25 shadow-md"
-                      />
-                      <span className="absolute -top-1.5 -right-1.5 bg-gold text-navy text-[8px] font-black uppercase px-1.5 py-0.5 rounded-full shadow-md">
-                        {selectedImage.source === 'camera' ? 'Camera' : 'Gallery'}
-                      </span>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 p-2.5 sm:p-3 rounded-2xl bg-navy-card/90 border border-gold/25 shadow-xl backdrop-blur-md">
+                  {/* Top / Left Section: Thumbnail + File Info + Mobile Quick Action Buttons */}
+                  <div className="flex items-center justify-between gap-2.5 min-w-0 flex-1">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <div className="relative shrink-0">
+                        <img
+                          src={selectedImage.previewUrl}
+                          alt="Selected meal photo preview"
+                          className="h-11 w-11 sm:h-12 sm:w-12 object-cover rounded-xl border border-gold/30 shadow-md ring-1 ring-gold/10"
+                        />
+                        <span className="absolute -top-1.5 -right-1.5 bg-gold text-navy text-[8px] font-black uppercase px-1.5 py-0.5 rounded-full shadow-md tracking-wider">
+                          {selectedImage.source === 'camera' ? 'Camera' : 'Gallery'}
+                        </span>
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs sm:text-sm font-bold text-snow truncate">{selectedImage.name}</p>
+                        <p className="text-[11px] text-snow-dim truncate flex items-center gap-1.5 mt-0.5">
+                          <span className="text-snow-dim font-medium">{(selectedImage.size / (1024 * 1024)).toFixed(2)} MB</span>
+                          <span className="text-gold/40">•</span>
+                          <span className="text-gold font-medium truncate">Ready for AI analysis</span>
+                        </p>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-snow truncate">{selectedImage.name}</p>
-                      <p className="text-[10px] text-snow-dim">
-                        {(selectedImage.size / (1024 * 1024)).toFixed(2)} MB • Ready for AI nutrition analysis
-                      </p>
+
+                    {/* Mobile-only compact action icon buttons */}
+                    <div className="flex sm:hidden items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (selectedImage.source === 'camera') {
+                            handleTriggerCamera();
+                          } else {
+                            handleTriggerGallery();
+                          }
+                        }}
+                        disabled={analyzingImage || sendingMessage}
+                        className="p-2 bg-navy-light/70 hover:bg-navy-light text-snow-dim hover:text-gold rounded-xl border border-gold/15 transition-all cursor-pointer disabled:opacity-50"
+                        title="Retake or choose different photo"
+                        aria-label="Retake or choose different photo"
+                      >
+                        <RefreshCw className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleRemoveSelectedImage}
+                        disabled={analyzingImage || sendingMessage}
+                        className="p-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 rounded-xl border border-red-500/20 transition-all cursor-pointer disabled:opacity-50"
+                        title="Remove photo"
+                        aria-label="Remove photo"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {/* Retry / Change Photo */}
+                  {/* Actions: Full-width button on mobile, inline button group on desktop */}
+                  <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
+                    {/* Desktop Retry / Change Photo */}
                     <button
                       type="button"
                       onClick={() => {
@@ -2372,25 +2398,25 @@ export default function AICoach() {
                         }
                       }}
                       disabled={analyzingImage || sendingMessage}
-                      className="p-2 sm:px-3 sm:py-1.5 bg-navy-light hover:bg-navy-light/80 text-snow-dim hover:text-gold rounded-lg border border-gold/10 text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer disabled:opacity-50"
+                      className="hidden sm:flex px-3 py-2 bg-navy-light/70 hover:bg-navy-light text-snow-dim hover:text-gold rounded-xl border border-gold/15 text-xs font-semibold items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
                       title="Retake or choose different photo"
                       aria-label="Retake or choose different photo"
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline text-[11px]">Retry</span>
+                      <span className="text-[11px]">Retake</span>
                     </button>
 
-                    {/* Remove / Discard */}
+                    {/* Desktop Remove / Discard */}
                     <button
                       type="button"
                       onClick={handleRemoveSelectedImage}
                       disabled={analyzingImage || sendingMessage}
-                      className="p-2 sm:px-3 sm:py-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-lg border border-red-500/20 text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer disabled:opacity-50"
+                      className="hidden sm:flex px-3 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 rounded-xl border border-red-500/20 text-xs font-semibold items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
                       title="Remove photo"
                       aria-label="Remove photo"
                     >
                       <X className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline text-[11px]">Remove</span>
+                      <span className="text-[11px]">Remove</span>
                     </button>
 
                     {/* Analyze Photo Action Button */}
@@ -2398,18 +2424,18 @@ export default function AICoach() {
                       type="button"
                       onClick={() => executeAnalyzeImage(selectedImage.file)}
                       disabled={analyzingImage || sendingMessage}
-                      className="px-3 py-1.5 bg-gold hover:bg-gold-hover text-navy font-black rounded-lg text-xs flex items-center gap-1.5 shadow-md shadow-gold/10 transition-all cursor-pointer hover:scale-102 active:scale-98 disabled:opacity-50"
+                      className="w-full sm:w-auto py-2.5 sm:py-2 px-4 bg-gradient-to-r from-gold to-gold-hover hover:from-gold-hover hover:to-gold text-navy font-black rounded-xl text-xs flex items-center justify-center gap-2 shadow-md shadow-gold/15 transition-all cursor-pointer hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50"
                       aria-label="Analyze food photo"
                     >
                       {analyzingImage ? (
                         <>
                           <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                          <span className="text-[11px]">Analyzing...</span>
+                          <span className="text-xs font-bold">Analyzing Nutrients...</span>
                         </>
                       ) : (
                         <>
                           <Sparkles className="h-3.5 w-3.5" />
-                          <span className="text-[11px]">Analyze Photo</span>
+                          <span className="text-xs font-bold">Analyze Food Photo</span>
                         </>
                       )}
                     </button>
@@ -2593,50 +2619,6 @@ export default function AICoach() {
           </form>
         </div>
 
-        {/* Clear History Custom Modal */}
-        <AnimatePresence>
-          {showClearConfirm && (
-            <div className="fixed inset-0 bg-navy/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                className="w-full max-w-sm glass-panel p-6 rounded-2xl relative border border-gold/25 space-y-4 max-h-[90vh] overflow-y-auto overscroll-contain"
-              >
-                <button
-                  onClick={() => setShowClearConfirm(false)}
-                  className="absolute top-4 right-4 text-snow-dim hover:text-snow"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-
-                <h3 className="text-lg font-bold text-snow">Clear Chat History</h3>
-                <p className="text-xs text-snow-dim">Are you sure you want to clear your conversation history? This action cannot be undone.</p>
-
-                <div className="flex justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowClearConfirm(false)}
-                    className="px-4 py-2 bg-navy-light/45 text-snow-dim rounded-xl hover:bg-navy-light/65 text-xs font-semibold"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      setShowClearConfirm(false);
-                      await executeClearHistory();
-                    }}
-                    className="px-4 py-2 bg-red-500/15 dark:bg-red-950/20 border border-red-500/30 dark:border-red-500/20 hover:border-red-500/50 text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-500/25 font-bold rounded-xl text-xs transition-all cursor-pointer"
-                  >
-                    Clear History
-                  </button>
-                </div>
-              </motion.div>
-            </div>
-          )}
-        </AnimatePresence>
-
         {/* Live Camera Viewfinder Modal */}
         <AnimatePresence>
           {isCameraOpen && (
@@ -2788,20 +2770,26 @@ export default function AICoach() {
                 className="w-full max-w-sm glass-panel p-6 rounded-2xl relative border border-gold/25 space-y-4 max-h-[90vh] overflow-y-auto overscroll-contain"
               >
                 <button
-                  onClick={() => setShowDeleteConfirm(false)}
+                  onClick={() => {
+                    setShowDeleteConfirm(false);
+                    setDeletingConvId(null);
+                  }}
                   className="absolute top-4 right-4 text-snow-dim hover:text-snow cursor-pointer"
                   aria-label="Close"
                 >
                   <X className="h-5 w-5" />
                 </button>
 
-                <h3 className="text-lg font-bold text-snow">Delete this conversation?</h3>
-                <p className="text-xs text-snow-dim">This action cannot be undone. All messages in this chat will be permanently removed.</p>
+                <h3 className="text-lg font-bold text-snow">Delete Conversation</h3>
+                <p className="text-xs text-snow-dim">Are you sure you want to delete this conversation? All messages in this chat will be permanently removed.</p>
 
                 <div className="flex justify-end gap-2 pt-2">
                   <button
                     type="button"
-                    onClick={() => setShowDeleteConfirm(false)}
+                    onClick={() => {
+                      setShowDeleteConfirm(false);
+                      setDeletingConvId(null);
+                    }}
                     className="px-4 py-2 bg-navy-light/45 text-snow-dim rounded-xl hover:bg-navy-light/65 text-xs font-semibold cursor-pointer"
                   >
                     Cancel

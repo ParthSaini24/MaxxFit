@@ -23,10 +23,7 @@ const dailyXpSchema = new mongoose.Schema({
     type: Number,
     default: 0
   },
-  sleepXP: {
-    type: Number,
-    default: 0
-  },
+
   streakXP: {
     type: Number,
     default: 0

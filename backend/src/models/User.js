@@ -63,6 +63,16 @@ const userSchema = new mongoose.Schema({
     gender: { type: String, enum: ['male', 'female', 'other'] },
     height: { type: Number }, // in cm
     weight: { type: Number }, // in kg
+    heightUnit: {
+      type: String,
+      enum: ['cm', 'ft_in'],
+      default: 'cm'
+    },
+    weightUnit: {
+      type: String,
+      enum: ['kg', 'lbs'],
+      default: 'kg'
+    },
     activityLevel: { 
       type: String, 
       enum: ['sedentary', 'lightly_active', 'moderately_active', 'very_active', 'extra_active'] 
@@ -88,14 +98,7 @@ const userSchema = new mongoose.Schema({
       type: Number,
       default: null
     },
-    sleepGoal: {
-      type: Number,
-      default: 8
-    },
-    sleepGoalOverride: {
-      type: Number,
-      default: null
-    },
+
     includeSupplements: {
       type: Boolean,
       default: true
@@ -258,42 +261,7 @@ userSchema.pre('save', async function(next) {
   next();
 });
 
-// Calculate dynamic sleep target and check overrides
-userSchema.pre('save', async function(next) {
-  if (this.profile) {
-    const hasOverride = this.profile.sleepGoalOverride !== undefined && this.profile.sleepGoalOverride !== null;
 
-    // If overridden, use the override value
-    if (hasOverride) {
-      this.profile.sleepGoal = this.profile.sleepGoalOverride;
-    } else {
-      const age = calculateAge(this.profile.dateOfBirth) || this.profile.age;
-      const activityLevel = this.profile.activityLevel || 'sedentary';
-
-      let target = 8.0; // Base: 8 hours
-
-      // 1. Activity Level adjustment
-      if (activityLevel === 'very_active' || activityLevel === 'extra_active') {
-        target += 0.5; // More recovery needed
-      } else if (activityLevel === 'sedentary') {
-        target -= 0.5; // Less physical recovery needed
-      }
-
-      // 2. Age adjustment
-      if (age && age < 18) {
-        target += 0.5; // Younger users need more sleep
-      } else if (age && age > 60) {
-        target -= 0.5; // Older users need slightly less sleep
-      }
-
-      // 3. Keep within standard 7-9 hours target recommendations
-      target = Math.max(7.0, Math.min(9.0, target));
-
-      this.profile.sleepGoal = target;
-    }
-  }
-  next();
-});
 
 // Match user entered password to hashed password in database
 userSchema.methods.matchPassword = async function(enteredPassword) {

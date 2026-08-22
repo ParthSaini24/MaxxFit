@@ -4,7 +4,6 @@ const Conversation = require('../models/Conversation');
 const User = require('../models/User');
 const DailyLog = require('../models/DailyLog');
 const WaterLog = require('../models/WaterLog');
-const SleepLog = require('../models/SleepLog');
 const WorkoutPlan = require('../models/WorkoutPlan');
 const WorkoutLog = require('../models/WorkoutLog');
 const ProgressLog = require('../models/ProgressLog');
@@ -151,7 +150,7 @@ const getLocalDateString = (d) => {
   return localDate.toISOString().split('T')[0];
 };
 
-// Aggregates user logs, targets, schedules, sleep and progress data
+// Aggregates user logs, targets, schedules, and progress data
 const getAIContext = async (userId) => {
   const todayStr = getLocalDateString(new Date());
 
@@ -178,10 +177,7 @@ const getAIContext = async (userId) => {
   const waterLogs = await WaterLog.find({ user: userId, date: todayStr });
   const waterIntake = waterLogs.reduce((sum, log) => sum + log.amount, 0);
 
-  // 6. Fetch recent sleep logs (last 3 entries)
-  const sleepLogs = await SleepLog.find({ user: userId }).sort({ date: -1 }).limit(3);
-
-  // 7. Fetch recent weight logs (last 5 progress logs)
+  // 6. Fetch recent weight logs (last 5 progress logs)
   const progressLogs = await ProgressLog.find({ user: userId }).sort({ date: -1 }).limit(5);
 
   return {
@@ -191,24 +187,41 @@ const getAIContext = async (userId) => {
     workoutPlan,
     workoutLogs,
     waterIntake,
-    sleepLogs,
     progressLogs
   };
 };
 
 // Formats compiled data into a concise, token-efficient system instruction
 const buildSystemInstruction = (context, latestMessageText = null) => {
-  const { profile, dailyLog, mealPlan, workoutPlan, workoutLogs, waterIntake, sleepLogs, progressLogs } = context;
+  const { profile, dailyLog, mealPlan, workoutPlan, workoutLogs, waterIntake, progressLogs } = context;
 
   // Profile details
   const age = calculateAge(profile.dateOfBirth) ?? profile.age ?? 'N/A';
+  const heightUnit = profile.heightUnit || (profile.unitSystem === 'imperial' ? 'ft_in' : 'cm');
+  const weightUnit = profile.weightUnit || (profile.unitSystem === 'imperial' ? 'lbs' : 'kg');
+
+  let formattedHeight = profile.height ? `${profile.height} cm` : 'N/A';
+  let formattedWeight = profile.weight ? `${profile.weight} kg` : 'N/A';
+
+  if (heightUnit === 'ft_in' && profile.height) {
+    const totalInches = Math.round(profile.height / 2.54);
+    const feet = Math.floor(totalInches / 12);
+    const inches = totalInches % 12;
+    formattedHeight = `${feet} ft ${inches > 0 ? `${inches} in ` : ''}(${profile.height} cm)`;
+  }
+  if (weightUnit === 'lbs' && profile.weight) {
+    const lbs = Math.round((profile.weight * 2.20462262) * 10) / 10;
+    formattedWeight = `${lbs} lbs (${profile.weight} kg)`;
+  }
+
   const profileStr = `
 - Name: ${profile.name || 'Athlete'}
+- Preferred Units: Height: ${heightUnit === 'ft_in' ? 'ft/in' : 'cm'}, Weight: ${weightUnit === 'lbs' ? 'lbs' : 'kg'}
 - Goals: ${profile.fitnessGoal || 'general fitness'}
 - Diet Preference: ${profile.dietPreference || 'None'}
-- Age: ${age}, Weight: ${profile.weight || 'N/A'} kg, Height: ${profile.height || 'N/A'} cm
+- Age: ${age}, Weight: ${formattedWeight}, Height: ${formattedHeight}
 - Activity Level: ${profile.activityLevel || 'N/A'}, Experience Level: ${profile.experienceLevel || 'N/A'}
-- Targets: Calories: ${profile.calorieGoal || 'N/A'} kcal, Water: ${profile.waterGoal || 'N/A'} ml, Sleep: ${profile.sleepGoal || 'N/A'} hours
+- Targets: Calories: ${profile.calorieGoal || 'N/A'} kcal, Water: ${profile.waterGoal || 'N/A'} ml
 `;
 
   // Nutrition
@@ -237,9 +250,8 @@ const buildSystemInstruction = (context, latestMessageText = null) => {
 - Recent Completions: ${workoutLogs.map(w => `${new Date(w.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}: Completed ${w.workoutType}`).join(', ') || 'None'}
 `;
 
-  // Water, Sleep, Progress Weight Logs
+  // Water & Progress Weight Logs
   const waterStr = `- Water Logged Today: ${waterIntake} ml / ${profile.waterGoal || 3000} ml`;
-  const sleepStr = `- Recent Sleep Logs: ${sleepLogs.map(s => `${s.date}: ${s.hoursSlept} hrs (Quality ${s.quality}/5)`).join(', ') || 'None'}`;
   const weightStr = `- Recent Weight Logs: ${progressLogs.map(p => `${new Date(p.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}: ${p.weight} kg`).join(', ') || 'None'}`;
 
   let languageEnforcement = '';
@@ -281,9 +293,6 @@ ${workoutStr}
 
 [Hydration Status (Today)]
 ${waterStr}
-
-[Sleep Status]
-${sleepStr}
 
 [Weight logs]
 ${weightStr}
@@ -329,7 +338,7 @@ const getInsights = async (req, res, next) => {
     const prompt = `${systemInstruction}
 
 Based on the User Metrics Summary above, compile 2 to 4 short, highly personalized, actionable coach insights (each under 25 words).
-Highlights can celebrate streaks or water targets met, or warn about missed targets (e.g. low hydration, missed sleep).
+Highlights can celebrate streaks or water targets met, or warn about missed targets (e.g. low hydration, missed workouts).
 Return the result strictly as a JSON array of strings. Do not include any code fences, markdown indicators, backticks, or other text outside the JSON array.`;
 
     const result = await model.generateContent({
@@ -594,6 +603,18 @@ Do NOT add any text outside the JSON.`;
 // @access  Private
 const clearChatHistory = async (req, res, next) => {
   try {
+    const conversationId = req.query?.conversationId || req.body?.conversationId;
+    if (conversationId) {
+      const conv = await Conversation.findOne({ _id: conversationId, user: req.user.id });
+      if (conv) {
+        await ChatMessage.deleteMany({ conversation: conv._id });
+        await conv.deleteOne();
+      }
+      return res.status(200).json({
+        success: true,
+        message: 'Conversation deleted successfully'
+      });
+    }
     await ChatMessage.deleteMany({ user: req.user.id });
     await Conversation.deleteMany({ user: req.user.id });
     res.status(200).json({

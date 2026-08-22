@@ -12,12 +12,17 @@ import api from '../services/api';
 import leagueService from '../services/leagueService';
 import LeagueBadge from '../components/league/LeagueBadge';
 import BrandedLoader from '../components/BrandedLoader';
+import { useAuth } from '../context/AuthContext';
+import { kgToLbs } from '../utils/validation';
 
 const Analytics = () => {
+  const { user } = useAuth();
+  const weightUnit = user?.profile?.weightUnit || (user?.profile?.unitSystem === 'imperial' ? 'lbs' : 'kg');
+  const heightUnit = user?.profile?.heightUnit || (user?.profile?.unitSystem === 'imperial' ? 'ft_in' : 'cm');
+
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState({
     dailyLogs: [],
-    sleepLogs: [],
     waterLogs: [],
     workoutLogs: [],
     progressLogs: [],
@@ -77,7 +82,6 @@ const Analytics = () => {
     const cutoffStr = getLocalDateString(cutoffDate);
 
     const filteredDaily = data.dailyLogs.filter(log => log.date >= cutoffStr);
-    const filteredSleep = data.sleepLogs.filter(log => log.date >= cutoffStr);
     const filteredWater = data.waterLogs.filter(log => log.date >= cutoffStr);
 
     const filteredWorkout = data.workoutLogs.filter(log => {
@@ -92,7 +96,6 @@ const Analytics = () => {
 
     return {
       dailyLogs: filteredDaily,
-      sleepLogs: filteredSleep,
       waterLogs: filteredWater,
       workoutLogs: filteredWorkout,
       progressLogs: filteredProgress
@@ -118,13 +121,7 @@ const Analytics = () => {
       waterByDate[w.date] = (waterByDate[w.date] || 0) + w.amount;
     });
 
-    // 2. Sleep Streak & compliance (goal = 8 hrs default)
-    const sleepByDate = {};
-    logs.sleepLogs.forEach(s => {
-      sleepByDate[s.date] = (sleepByDate[s.date] || 0) + s.hoursSlept;
-    });
-
-    // 3. Workouts by Date
+    // 2. Workouts by Date
     const workoutsByDate = {};
     logs.workoutLogs.forEach(w => {
       const dateStr = getLocalDateString(new Date(w.date));
@@ -133,7 +130,6 @@ const Analytics = () => {
 
     // Calculate streaks going back from today
     let waterStreak = 0;
-    let sleepStreak = 0;
     let workoutStreak = data.workoutStreak || 0;
 
     // Water streak
@@ -153,22 +149,6 @@ const Analytics = () => {
       }
     }
 
-    // Sleep streak
-    checkDate = new Date();
-    while (true) {
-      const dateStr = getLocalDateString(checkDate);
-      if ((sleepByDate[dateStr] || 0) >= 8) {
-        sleepStreak++;
-        checkDate.setDate(checkDate.getDate() - 1);
-      } else {
-        if (dateStr === getLocalDateString(new Date())) {
-          checkDate.setDate(checkDate.getDate() - 1);
-          continue;
-        }
-        break;
-      }
-    }
-
     // Overall compliance (percentage of days with goals met)
     let compliantDays = 0;
     let totalMetricsChecked = 0;
@@ -178,10 +158,9 @@ const Analytics = () => {
       if (d === getLocalDateString(new Date())) return;
 
       const waterMet = (waterByDate[d] || 0) >= 3000;
-      const sleepMet = (sleepByDate[d] || 0) >= 8;
 
-      compliantDays += (waterMet ? 1 : 0) + (sleepMet ? 1 : 0);
-      totalMetricsChecked += 2;
+      compliantDays += (waterMet ? 1 : 0);
+      totalMetricsChecked += 1;
     });
 
     const compliancePercent = totalMetricsChecked > 0
@@ -199,9 +178,8 @@ const Analytics = () => {
       weekDates.forEach(d => {
         if (d === getLocalDateString(new Date())) return;
         const waterMet = (waterByDate[d] || 0) >= 3000;
-        const sleepMet = (sleepByDate[d] || 0) >= 8;
-        weekComplianceSum += (waterMet ? 1 : 0) + (sleepMet ? 1 : 0);
-        checkCount += 2;
+        weekComplianceSum += (waterMet ? 1 : 0);
+        checkCount += 1;
       });
 
       if (checkCount > 0) {
@@ -218,7 +196,6 @@ const Analytics = () => {
 
     return {
       waterStreak,
-      sleepStreak,
       workoutStreak,
       compliancePercent,
       bestWeek,
@@ -254,9 +231,14 @@ const Analytics = () => {
       if (dates[d].weight) {
         lastWeight = dates[d].weight;
       }
+      const rawW = dates[d].weight || lastWeight;
+      const displayW = (rawW !== null && rawW !== undefined)
+        ? (weightUnit === 'lbs' ? kgToLbs(rawW) : rawW)
+        : null;
+
       return {
         date: formatDateLabel(d),
-        weight: dates[d].weight || lastWeight, // Fill forward last weight if missing
+        weight: displayW, // Fill forward last weight if missing
         calories: dates[d].calories || 0
       };
     });
@@ -304,39 +286,19 @@ const Analytics = () => {
       const item = weeksMap[index];
       const avgWeight = item.weightCount > 0 ? Math.round((item.weightSum / item.weightCount) * 10) / 10 : null;
       if (avgWeight) lastWeight = avgWeight;
+      const rawW = avgWeight || lastWeight;
+      const displayW = (rawW !== null && rawW !== undefined)
+        ? (weightUnit === 'lbs' ? kgToLbs(rawW) : rawW)
+        : null;
 
       return {
         name: item.label === 'Wk -0' ? 'Current' : item.label,
         Workouts: item.workouts,
-        Weight: avgWeight || lastWeight
+        Weight: displayW
       };
     });
 
     return weeklyData.filter(d => d.Weight !== null);
-  };
-
-  // CHART 3: Sleep Hours vs Workout Compliance
-  const getSleepVsWorkoutData = () => {
-    // Group by days
-    const sleepMap = {};
-    logs.sleepLogs.forEach(s => {
-      sleepMap[s.date] = (sleepMap[s.date] || 0) + s.hoursSlept;
-    });
-
-    const workoutMap = {};
-    logs.workoutLogs.forEach(w => {
-      const dStr = getLocalDateString(new Date(w.date));
-      workoutMap[dStr] = (workoutMap[dStr] || 0) + 1;
-    });
-
-    // Create unique list of dates in range
-    const dates = Array.from(new Set([...Object.keys(sleepMap), ...Object.keys(workoutMap)])).sort();
-
-    return dates.map(d => ({
-      date: formatDateLabel(d),
-      Sleep: sleepMap[d] || 0,
-      Workout: (workoutMap[d] || 0) > 0 ? 1 : 0 // 1 if workout completed, 0 otherwise
-    }));
   };
 
   // CHART 4: Macro Adherence Over Time
@@ -368,11 +330,10 @@ const Analytics = () => {
 
   const chartWeightCalories = getWeightVsCaloriesData();
   const chartWorkoutWeight = getWorkoutVsWeightData();
-  const chartSleepWorkout = getSleepVsWorkoutData();
   const chartMacroAdherence = getMacroAdherenceData();
   const chartXpTrend = getXpTrendData();
 
-  const totalDataEntries = logs.dailyLogs.length + logs.sleepLogs.length + logs.workoutLogs.length + logs.progressLogs.length;
+  const totalDataEntries = logs.dailyLogs.length + logs.workoutLogs.length + logs.progressLogs.length;
 
   return (
     <div className="space-y-6">
@@ -498,11 +459,11 @@ const Analytics = () => {
           <AlertCircle className="h-12 w-12 text-gold opacity-45 mb-4" />
           <h3 className="text-lg font-bold text-snow mb-2">Insufficient History Logged</h3>
           <p className="text-xs text-snow-dim max-w-md mb-6">
-            We require historical entries across calorie tracker, workouts, sleep tracker, and progress weights for at least 3-5 days to unlock advanced analytics.
+            We require historical entries across calorie tracker, workouts, and progress weights for at least 3-5 days to unlock advanced analytics.
           </p>
           <div className="flex flex-col sm:flex-row gap-3">
             <span className="text-[10px] text-gold font-bold px-3 py-1.5 rounded-lg bg-gold/10 border border-gold/10">
-              Log calories, sleep, and weights to see analytics!
+              Log calories, workouts, and weights to see analytics!
             </span>
           </div>
         </div>
@@ -514,11 +475,10 @@ const Analytics = () => {
           className="space-y-6"
         >
           {/* Summary Stats Row */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {[
               { label: 'Workout Streak', value: `${stats.workoutStreak} Days`, icon: Dumbbell, desc: 'Consecutive log days' },
               { label: 'Water Streak', value: `${stats.waterStreak} Days`, icon: Droplet, desc: 'Met daily 3000ml goal' },
-              { label: 'Sleep Compliance', value: `${stats.sleepStreak} Days`, icon: Moon, desc: 'Met daily 8hr goal' },
               { label: 'Overall Compliance', value: `${stats.compliancePercent}%`, icon: Award, desc: `Best: ${stats.bestWeek}` }
             ].map((stat, i) => (
               <motion.div
@@ -541,7 +501,6 @@ const Analytics = () => {
           </div>
 
           {/* Grid of correlation charts */}
-          {/* Grid of correlation charts */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 min-w-0">
 
             {/* Chart 1: Weight vs Calories */}
@@ -561,7 +520,7 @@ const Analytics = () => {
                     <ComposedChart data={chartWeightCalories}>
                       <CartesianGrid strokeDasharray="3 3" stroke="rgba(191, 161, 129, 0.05)" />
                       <XAxis dataKey="date" stroke="rgba(var(--color-snow-dim), 0.4)" tick={{ fill: 'rgb(var(--color-snow-dim))', fontSize: 9 }} />
-                      <YAxis yAxisId="left" domain={['dataMin - 2', 'dataMax + 2']} stroke="rgba(var(--color-snow-dim), 0.4)" tick={{ fill: 'rgb(var(--color-snow-dim))', fontSize: 9 }} label={{ value: 'Weight (kg)', angle: -90, position: 'insideLeft', fill: 'rgb(var(--color-snow-dim))', fontSize: 10 }} />
+                      <YAxis yAxisId="left" domain={['dataMin - 2', 'dataMax + 2']} stroke="rgba(var(--color-snow-dim), 0.4)" tick={{ fill: 'rgb(var(--color-snow-dim))', fontSize: 9 }} label={{ value: `Weight (${weightUnit})`, angle: -90, position: 'insideLeft', fill: 'rgb(var(--color-snow-dim))', fontSize: 10 }} />
                       <YAxis yAxisId="right" orientation="right" stroke="rgba(var(--color-snow-dim), 0.4)" tick={{ fill: 'rgb(var(--color-snow-dim))', fontSize: 9 }} label={{ value: 'Calories (kcal)', angle: 90, position: 'insideRight', fill: 'rgb(var(--color-snow-dim))', fontSize: 10 }} />
                       <Tooltip
                         contentStyle={{
@@ -572,9 +531,10 @@ const Analytics = () => {
                           color: 'rgb(var(--color-snow))'
                         }}
                         labelStyle={{ color: 'rgb(var(--color-snow-dim))', fontWeight: 'bold' }}
+                        formatter={(val, name) => [name.includes('Weight') ? `${val} ${weightUnit}` : `${val} kcal`, name]}
                       />
                       <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '10px' }} />
-                      <Area yAxisId="left" type="monotone" dataKey="weight" name="Weight (kg)" stroke="rgb(var(--color-accent))" fill="rgba(var(--color-accent), 0.05)" strokeWidth={2} />
+                      <Area yAxisId="left" type="monotone" dataKey="weight" name={`Weight (${weightUnit})`} stroke="rgb(var(--color-accent))" fill="rgba(var(--color-accent), 0.05)" strokeWidth={2} />
                       <Line yAxisId="right" type="monotone" dataKey="calories" name="Intake (kcal)" stroke="#10b981" strokeWidth={2} dot={false} />
                     </ComposedChart>
                   </ResponsiveContainer>
@@ -600,7 +560,7 @@ const Analytics = () => {
                       <CartesianGrid strokeDasharray="3 3" stroke="rgba(191, 161, 129, 0.05)" />
                       <XAxis dataKey="name" stroke="rgba(var(--color-snow-dim), 0.4)" tick={{ fill: 'rgb(var(--color-snow-dim))', fontSize: 9 }} />
                       <YAxis yAxisId="left" orientation="left" stroke="rgba(var(--color-snow-dim), 0.4)" tick={{ fill: 'rgb(var(--color-snow-dim))', fontSize: 9 }} label={{ value: 'Workouts Completed', angle: -90, position: 'insideLeft', fill: 'rgb(var(--color-snow-dim))', fontSize: 10 }} />
-                      <YAxis yAxisId="right" orientation="right" domain={['dataMin - 1', 'dataMax + 1']} stroke="rgba(var(--color-snow-dim), 0.4)" tick={{ fill: 'rgb(var(--color-snow-dim))', fontSize: 9 }} label={{ value: 'Avg Weight (kg)', angle: 90, position: 'insideRight', fill: 'rgb(var(--color-snow-dim))', fontSize: 10 }} />
+                      <YAxis yAxisId="right" orientation="right" domain={['dataMin - 1', 'dataMax + 1']} stroke="rgba(var(--color-snow-dim), 0.4)" tick={{ fill: 'rgb(var(--color-snow-dim))', fontSize: 9 }} label={{ value: `Avg Weight (${weightUnit})`, angle: 90, position: 'insideRight', fill: 'rgb(var(--color-snow-dim))', fontSize: 10 }} />
                       <Tooltip
                         contentStyle={{
                           backgroundColor: 'rgb(var(--color-navy-card))',
@@ -610,53 +570,18 @@ const Analytics = () => {
                           color: 'rgb(var(--color-snow))'
                         }}
                         labelStyle={{ color: 'rgb(var(--color-snow-dim))', fontWeight: 'bold' }}
+                        formatter={(val, name) => [name.includes('Weight') ? `${val} ${weightUnit}` : val, name]}
                       />
                       <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '10px' }} />
                       <Bar yAxisId="left" dataKey="Workouts" name="Completed Workouts" fill="rgb(var(--color-accent))" opacity={0.65} radius={[4, 4, 0, 0]} />
-                      <Line yAxisId="right" type="monotone" dataKey="Weight" name="Weight (kg)" stroke="#60A5FA" strokeWidth={2} />
+                      <Line yAxisId="right" type="monotone" dataKey="Weight" name={`Avg Weight (${weightUnit})`} stroke="#60A5FA" strokeWidth={2} />
                     </ComposedChart>
                   </ResponsiveContainer>
                 </div>
               )}
             </div>
 
-            {/* Chart 3: Sleep Hours vs Workout Completion */}
-            <div className="glass-panel p-4 sm:p-6 rounded-2xl border border-gold/15 flex flex-col overflow-hidden min-w-0">
-              <div className="flex items-center gap-2 border-b border-gold/5 pb-2 mb-4">
-                <Moon className="h-4 w-4 text-gold" />
-                <span className="text-xs font-bold uppercase tracking-wider text-snow-dim truncate">Sleep Hours vs. Workout Activity</span>
-              </div>
-              {chartSleepWorkout.length < 2 ? (
-                <div className="flex-1 flex flex-col items-center justify-center py-12 text-center text-xs text-snow-dim">
-                  <Info className="h-5 w-5 text-gold opacity-50 mb-2" />
-                  Log sleep hours and workouts to see details.
-                </div>
-              ) : (
-                <div className="h-[260px] w-full min-w-0">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <ComposedChart data={chartSleepWorkout}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(191, 161, 129, 0.05)" />
-                      <XAxis dataKey="date" stroke="rgba(var(--color-snow-dim), 0.4)" tick={{ fill: 'rgb(var(--color-snow-dim))', fontSize: 9 }} />
-                      <YAxis yAxisId="left" stroke="rgba(var(--color-snow-dim), 0.4)" tick={{ fill: 'rgb(var(--color-snow-dim))', fontSize: 9 }} label={{ value: 'Sleep Duration (hrs)', angle: -90, position: 'insideLeft', fill: 'rgb(var(--color-snow-dim))', fontSize: 10 }} />
-                      <YAxis yAxisId="right" orientation="right" domain={[0, 1]} tickCount={2} stroke="rgba(var(--color-snow-dim), 0.4)" tick={{ fill: 'rgb(var(--color-snow-dim))', fontSize: 9 }} label={{ value: 'Workout (Yes/No)', angle: 90, position: 'insideRight', fill: 'rgb(var(--color-snow-dim))', fontSize: 10 }} />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: 'rgb(var(--color-navy-card))',
-                          border: '1px solid var(--border-color)',
-                          borderRadius: '8px',
-                          fontSize: '11px',
-                          color: 'rgb(var(--color-snow))'
-                        }}
-                        labelStyle={{ color: 'rgb(var(--color-snow-dim))', fontWeight: 'bold' }}
-                      />
-                      <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '10px' }} />
-                      <Bar yAxisId="left" dataKey="Sleep" name="Sleep Duration (hrs)" fill="#8b5cf6" opacity={0.6} radius={[4, 4, 0, 0]} />
-                      <Line yAxisId="right" type="step" dataKey="Workout" name="Workout Done" stroke="#10b981" strokeWidth={2} dot={true} />
-                    </ComposedChart>
-                  </ResponsiveContainer>
-                </div>
-              )}
-            </div>
+
 
             {/* Chart 4: Macro Adherence */}
             <div className="glass-panel p-4 sm:p-6 rounded-2xl border border-gold/15 flex flex-col overflow-hidden min-w-0">
@@ -717,11 +642,12 @@ const Analytics = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+              {/* Personal Records Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
                 <div className="p-3 sm:p-4 rounded-2xl bg-navy-light/40 border border-gold/15 overflow-hidden min-w-0">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-snow-dim block truncate">Longest Streak</span>
-                  <h4 className="text-lg sm:text-xl font-black text-amber-500 dark:text-amber-400 mt-1 truncate">{data.workoutStreak || leagueStats?.highestStreak || 0} Days</h4>
-                  <span className="text-[10px] text-snow-dim block truncate">Unstoppable consistency</span>
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-snow-dim block truncate">Current XP Balance</span>
+                  <h4 className="text-lg sm:text-xl font-black text-gold mt-1 truncate">{user?.currentXP || 0} XP</h4>
+                  <span className="text-[10px] text-snow-dim block truncate">Active season total</span>
                 </div>
 
                 <div className="p-3 sm:p-4 rounded-2xl bg-navy-light/40 border border-gold/15 overflow-hidden min-w-0">
@@ -736,14 +662,6 @@ const Analytics = () => {
                     {Math.max(...(data.waterLogs?.map(l => l.amount) || [0]), 3000)} ml
                   </h4>
                   <span className="text-[10px] text-snow-dim block truncate">Peak hydration record</span>
-                </div>
-
-                <div className="p-3 sm:p-4 rounded-2xl bg-navy-light/40 border border-gold/15 overflow-hidden min-w-0">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-snow-dim block truncate">Max Sleep Logged</span>
-                  <h4 className="text-lg sm:text-xl font-black text-purple-500 dark:text-purple-400 mt-1 truncate">
-                    {Math.max(...(data.sleepLogs?.map(l => l.hoursSlept) || [0]), 8)} Hours
-                  </h4>
-                  <span className="text-[10px] text-snow-dim block truncate">Optimal recovery record</span>
                 </div>
               </div>
             </motion.div>

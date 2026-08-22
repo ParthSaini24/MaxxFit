@@ -11,7 +11,7 @@ const challengeSchema = new mongoose.Schema({
   },
   type: {
     type: String,
-    enum: ['calories', 'water', 'sleep', 'workout'],
+    enum: ['calories', 'water', 'workout'],
     required: true
   },
   targetValue: {
