@@ -98,7 +98,7 @@ export const AuthProvider = ({ children }) => {
       return data;
     } catch (err) {
       setLoading(false);
-      throw err.response?.data?.error || 'Registration failed';
+      throw err.response?.data?.error || (err.request && !err.response ? 'Unable to reach the server. Please make sure the backend is running.' : 'Registration failed');
     }
   };
 
@@ -114,7 +114,7 @@ export const AuthProvider = ({ children }) => {
       return data;
     } catch (err) {
       setLoading(false);
-      throw err.response?.data?.error || 'Google sign-in failed';
+      throw err.response?.data?.error || (err.request && !err.response ? 'Unable to reach the server. Please make sure the backend is running.' : 'Google sign-in failed');
     }
   };
 

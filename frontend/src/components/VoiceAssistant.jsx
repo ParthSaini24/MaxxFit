@@ -213,9 +213,9 @@ const VoiceAssistant = () => {
         showToast('error', 'Failed to log water', 'API error encountered.');
       }
       return;
+    }
 
-
-    // 4. Logging Command - Workout Completion (accepts workout done, finished, completed)
+    // 3. Logging Command - Workout Completion (accepts workout done, finished, completed)
     const workoutMatch = transcript.match(/^(?:mark\s+workout\s+complete|mark\s+today's\s+workout\s+done|workout\s+done|i\s+finished\s+my\s+workout|completed\s+today's\s+workout)$/i);
     if (workoutMatch) {
       try {

@@ -5,11 +5,14 @@ const express = require('express');
 const cors = require('cors');
 const connectDB = require('./config/db');
 const errorHandler = require('./middleware/errorHandler');
+const { startScheduler } = require('./services/scheduler');
 
 const app = express();
 
-// Connect Database
-connectDB();
+// Connect Database, then start Scheduler once DB is ready
+connectDB()
+  .then(() => startScheduler())
+  .catch(err => console.error('[Scheduler Init Error]', err));
 
 // Middleware
 app.use(cors());
@@ -32,10 +35,6 @@ app.use('/api/fitness-twin', require('./routes/fitnessTwinRoutes'));
 app.use('/api/dashboard', require('./routes/dashboardRoutes'));
 app.use('/api/league', require('./routes/leagueRoutes'));
 app.use('/api', require('./routes/calorieRoutes'));
-
-// Scheduler initialization
-const { startScheduler } = require('./services/scheduler');
-startScheduler().catch(err => console.error('[Scheduler Init Error]', err));
 
 // Root Endpoint for verification
 app.get('/api/health', (req, res) => {

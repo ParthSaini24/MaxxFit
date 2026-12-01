@@ -115,7 +115,11 @@ const Login = () => {
         setError('EMAIL_NOT_VERIFIED');
       } else {
         setUnverifiedEmail('');
-        setError(err.response?.data?.error || err || 'Invalid email or password');
+        setError(
+          err.response?.data?.error ||
+          (typeof err === 'string' ? err : err?.request && !err?.response ? 'Unable to reach the server. Please make sure the backend is running.' : err?.message) ||
+          'Invalid email or password'
+        );
       }
     } finally {
       setLoading(false);
